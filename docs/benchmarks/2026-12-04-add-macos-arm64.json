@@ -1,0 +1,107 @@
+{
+  "canonical_reference_matches": true,
+  "compile_ms": 0.798584,
+  "fuel_limit": 1000,
+  "host": {
+    "arch": "aarch64",
+    "available_parallelism": 18,
+    "os": "macos"
+  },
+  "inputs": [
+    17,
+    25
+  ],
+  "keygen_ms": 17.073708,
+  "outcome": {
+    "fuel_consumed": 4,
+    "fuel_remaining": 996,
+    "result": 42,
+    "trap": null
+  },
+  "proof": {
+    "airs": [
+      {
+        "cells": 192,
+        "columns": 12,
+        "name": "ProgramAir",
+        "rows": 16
+      },
+      {
+        "cells": 12,
+        "columns": 6,
+        "name": "VmConnectorAir",
+        "rows": 2
+      },
+      {
+        "cells": 672,
+        "columns": 21,
+        "name": "PersistentBoundaryAir<8>",
+        "rows": 32
+      },
+      {
+        "cells": 4224,
+        "columns": 33,
+        "name": "MemoryMerkleAir<8>",
+        "rows": 128
+      },
+      {
+        "cells": 1572864,
+        "columns": 3,
+        "name": "RangeTupleCheckerAir<2>",
+        "rows": 524288
+      },
+      {
+        "cells": 328,
+        "columns": 41,
+        "name": "VmAirWrapper<Rv32LoadStoreAdapterAir, LoadStoreCoreAir<4>",
+        "rows": 8
+      },
+      {
+        "cells": 36,
+        "columns": 36,
+        "name": "VmAirWrapper<Rv32BaseAluAdapterAir, BaseAluCoreAir<4, 8>",
+        "rows": 1
+      },
+      {
+        "cells": 1179648,
+        "columns": 18,
+        "name": "BitwiseOperationLookupAir<8>",
+        "rows": 65536
+      },
+      {
+        "cells": 38400,
+        "columns": 300,
+        "name": "Poseidon2PeripheryAir<BabyBearParameters>, 1>",
+        "rows": 128
+      },
+      {
+        "cells": 1048576,
+        "columns": 4,
+        "name": "VariableRangeCheckerAir",
+        "rows": 262144
+      }
+    ],
+    "lowering": {
+      "canonical_opcodes": 12,
+      "openvm_instructions": 10,
+      "peak_stack_slots": 4,
+      "visited_opcodes": 10
+    },
+    "padded_trace_cells": 3844952,
+    "preparation_ms": 80.739958,
+    "proving_ms": 827.785917,
+    "receipt_bytes": 525883,
+    "segments": 1
+  },
+  "reference_compile_and_execute_ms": 0.090916,
+  "schema": "rwasm-openvm/demo/v1",
+  "scope": "single CPU workload; no comparative speedup claim",
+  "verification_ms": 106.448375,
+  "workload": "add-i32",
+  "process": {
+    "wall_ms": 1742.8558749999997,
+    "peak_rss_bytes": 1487405056,
+    "includes": "demo compilation, reference execution, keygen, proving, verification and serialization; excludes Cargo build"
+  },
+  "source_sha256": "8cbfc9a23cca227f3acfc10f3e2c8fc08bab34d2a57b390bb4f70dae40654562"
+}

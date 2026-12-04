@@ -1,0 +1,82 @@
+use std::{env, fs, path::Path, time::Instant};
+
+use anyhow::{bail, ensure, Context, Result};
+use rwasm_openvm::{CpuProver, Receipt, RwasmProgram};
+use serde_json::json;
+
+fn main() -> Result<()> {
+    let args: Vec<_> = env::args().skip(1).collect();
+    match args.first().map(String::as_str) {
+        Some("demo") if args.len() <= 2 => demo(args.get(1).map_or("artifacts/demo", String::as_str)),
+        Some(command @ ("prove" | "verify")) if args.len() >= 5 => {
+            let wasm = wat::parse_file(&args[1]).context("read Wasm/WAT program")?;
+            let program = RwasmProgram::compile(&wasm, &args[2])?;
+            let fuel: u64 = args[3].parse().context("fuel must be a u64")?;
+            let inputs: Vec<u32> = args[5..].iter().map(|x| x.parse())
+                .collect::<std::result::Result<_, _>>().context("inputs must be u32 values")?;
+            let mut prover = CpuProver::new()?;
+            if command == "prove" {
+                let (receipt, metrics) = prover.prove(&program, &inputs, fuel)?;
+                let outcome = prover.verify(&program, &inputs, fuel, &receipt)?;
+                fs::write(&args[4], receipt.to_bytes()?)?;
+                println!("{}", serde_json::to_string_pretty(&json!({
+                    "outcome": outcome, "metrics": metrics, "keygen_ms": prover.keygen_ms,
+                }))?);
+            } else {
+                ensure!(fs::metadata(&args[4])?.len() <= 64 * 1024 * 1024, "receipt exceeds prototype size limit");
+                let receipt = Receipt::from_bytes(&fs::read(&args[4])?)?;
+                let start = Instant::now();
+                let outcome = prover.verify(&program, &inputs, fuel, &receipt)?;
+                println!("{}", serde_json::to_string_pretty(&json!({
+                    "verified": true, "outcome": outcome,
+                    "verification_ms": start.elapsed().as_secs_f64() * 1000.0,
+                }))?);
+            }
+            Ok(())
+        }
+        _ => bail!("usage:\n  rwasm-openvm demo [output-directory]\n  rwasm-openvm prove <wasm-or-wat> <entrypoint> <fuel> <receipt.bin> [u32-inputs...]\n  rwasm-openvm verify <wasm-or-wat> <entrypoint> <fuel> <receipt.bin> [u32-inputs...]"),
+    }
+}
+
+fn demo(output: &str) -> Result<()> {
+    let wasm = wat::parse_str(include_str!("../fixtures/add.wat"))?;
+    let start = Instant::now();
+    let program = RwasmProgram::compile(&wasm, "main")?;
+    let compile_ms = start.elapsed().as_secs_f64() * 1000.0;
+    let inputs = [17, 25];
+    let fuel = 1000;
+    let start = Instant::now();
+    let reference = program.execute_reference(&inputs, fuel)?;
+    let reference_ms = start.elapsed().as_secs_f64() * 1000.0;
+    eprintln!("Generating a CPU proof using OpenVM App production parameters...");
+    let mut prover = CpuProver::new()?;
+    let (receipt, metrics) = prover.prove(&program, &inputs, fuel)?;
+    let bytes = receipt.to_bytes()?;
+    let decoded = Receipt::from_bytes(&bytes)?;
+    let start = Instant::now();
+    let verified = prover.verify(&program, &inputs, fuel, &decoded)?;
+    let verification_ms = start.elapsed().as_secs_f64() * 1000.0;
+    ensure!(
+        verified == reference,
+        "proof output differs from the canonical interpreter"
+    );
+    let report = json!({
+        "schema": "rwasm-openvm/demo/v1",
+        "workload": "add-i32", "inputs": inputs, "fuel_limit": fuel,
+        "outcome": verified, "canonical_reference_matches": true,
+        "compile_ms": compile_ms, "reference_compile_and_execute_ms": reference_ms,
+        "keygen_ms": prover.keygen_ms, "verification_ms": verification_ms,
+        "proof": metrics,
+        "scope": "single CPU workload; no comparative speedup claim",
+        "host": { "os": env::consts::OS, "arch": env::consts::ARCH,
+            "available_parallelism": std::thread::available_parallelism()?.get() },
+    });
+    fs::create_dir_all(output)?;
+    fs::write(Path::new(output).join("receipt.bin"), bytes)?;
+    fs::write(
+        Path::new(output).join("report.json"),
+        serde_json::to_vec_pretty(&report)?,
+    )?;
+    println!("{}", serde_json::to_string_pretty(&report)?);
+    Ok(())
+}
