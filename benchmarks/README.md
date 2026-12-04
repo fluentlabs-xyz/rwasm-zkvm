@@ -11,6 +11,8 @@ SP1 v6.0.2 matches the installed local toolchain; this is not a benchmark of the
 
 This measures the rWasm proving architecture. It is not a general ranking of OpenVM versus SP1, a native Rust program benchmark, or an EVM/block throughput benchmark.
 
+The separate [native rWasm SP1 fork diagnostic](sp1-native/README.md) tests the dedicated rWasm AIR implementation. It must not be confused with the interpreter baseline above, and its legacy public statement is not yet aligned with this comparison.
+
 ## Build and run
 
 Requires the existing Rust prerequisites, Python 3.7+ on macOS/Linux, and `cargo-prove`/the `succinct` Rust toolchain compatible with SP1 v6.0.2. The SP1 host and guest have separate manifests and committed lockfiles so they do not add SP1 to normal prototype builds.

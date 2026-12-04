@@ -4,6 +4,8 @@ Measured on 2026-12-04 on an Apple M5 Max, 48 GiB RAM, macOS/arm64. Both runners
 
 These results compare direct rWasm lowering on OpenVM v2.1.0 with the same canonical rWasm programs executed by an interpreter inside SP1 v6.0.2 (the installed toolchain). They are unaggregated CPU proofs, not settlement proofs or benchmarks of each VM's best native Rust execution. SP1 v6.0.2 is not the latest release.
 
+These ratios do not apply to the dedicated rWasm AIR fork `fluentlabs-xyz/rwasm-sp1-zkvm`. See its separate [native fork assessment](2026-12-04-sp1-native.md) for the pinned revision, successful controls and add-chain proof failures.
+
 | i32 additions | Native proving | SP1 interpreter proving | Proving ratio |
 |---:|---:|---:|---:|
 | 1 | 0.788 s | 10.740 s | 13.6x |
