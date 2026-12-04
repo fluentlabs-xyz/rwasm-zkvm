@@ -1,4 +1,4 @@
-.PHONY: build clippy test demo fmt bench
+.PHONY: build clippy test demo fmt bench e2e e2e-full
 
 build:
 	cargo check --locked --all-targets
@@ -8,6 +8,12 @@ clippy:
 
 test:
 	cargo test --release --locked --all-targets
+
+e2e:
+	cargo test --release --locked --test wasm_e2e --test wasm_cli_e2e -- --test-threads=1 --nocapture
+
+e2e-full:
+	cargo test --release --locked --test wasm_e2e every_supported_official_i32_assertion_has_a_real_proof -- --ignored --exact --nocapture
 
 demo:
 	cargo build --release --locked

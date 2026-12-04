@@ -44,7 +44,7 @@ Fresh invocations commit an absent pending signature. Guest memory stores cannot
 
 ## Validation and compatibility
 
-The suite has 25 tests, including 16 real STARK proof generations across the proof tests and signature-state component test. Differential tests check values, status, consumed/remaining fuel and complete memory contents for unaligned accesses, cross-word writes, sign extension, zero pages, page boundaries, large/overflowing addresses, immediate offsets, overlapping initialization and atomic trapping stores.
+At the store-state milestone, the suite had 25 tests, including 16 real STARK proof generations across the proof tests and signature-state component test. The later [Wasm e2e suite](../e2e/README.md) adds upstream vectors and CLI coverage. Differential tests check values, status, consumed/remaining fuel and complete memory contents for unaligned accesses, cross-word writes, sign extension, zero pages, page boundaries, large/overflowing addresses, immediate offsets, overlapping initialization and atomic trapping stores.
 
 Real proofs cover successful unaligned word and narrow accesses, `memory.size`, end-of-page access, dynamic bounds traps, and signature absence/match/mismatch. Adversarial checks reject changes to initial data, memory size, code, inputs, fuel and output claims. Component proofs made with a nonempty signature latch are rejected by the public fresh-invocation verifier, even when their result and fuel match a fresh run.
 

@@ -2535,7 +2535,9 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2",
+ "tempfile",
  "wasmparser 0.248.0",
+ "wast",
  "wat",
 ]
 

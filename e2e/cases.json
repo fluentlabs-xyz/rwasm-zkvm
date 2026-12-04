@@ -1,0 +1,22 @@
+{
+  "cases": [
+    {"id":"add-wrap","fixture":"fixtures/add.wat","inputs":[4294967295,2],"fuel":1000,"result":1},
+    {"id":"mul-wrap","fixture":"e2e/fixtures/multiply.wat","inputs":[2147483647,2147483647],"fuel":1000,"result":1},
+    {"id":"add-out-of-fuel","fixture":"fixtures/add.wat","inputs":[17,25],"fuel":3,"result":0,"trap":"out_of_fuel","consumed":0},
+    {"id":"add-exact-fuel","fixture":"fixtures/add.wat","inputs":[17,25],"fuel":4,"result":42,"consumed":4},
+    {"id":"bitmix","fixture":"fixtures/bitmix.wat","inputs":[2147483648,4294967295,2],"fuel":1000,"result":1073741793},
+    {"id":"memory-unaligned","fixture":"fixtures/memory.wat","inputs":[1,2271560481],"fuel":1000,"result":2271560481},
+    {"id":"memory-boundary-trap","fixture":"fixtures/memory.wat","inputs":[65533,25],"fuel":1000,"result":0,"trap":"memory_out_of_bounds"},
+    {"id":"memory-overflow-trap","fixture":"fixtures/memory.wat","inputs":[4294967295,25],"fuel":1000,"result":0,"trap":"memory_out_of_bounds"},
+    {"id":"narrow-signed-memory","fixture":"e2e/fixtures/narrow-memory.wat","inputs":[3,33023],"fuel":1000,"result":4294934783},
+    {"id":"unreachable","fixture":"e2e/fixtures/unreachable.wat","inputs":[],"fuel":1000,"result":0,"trap":"unreachable"},
+    {"id":"zero-pages","fixture":"e2e/fixtures/zero-pages.wat","inputs":[],"fuel":1000,"result":0}
+  ],
+  "rejections": [
+    {"id":"memory-grow","wat":"(module (memory 1) (func (export \"main\") (result i32) i32.const 1 memory.grow))"},
+    {"id":"globals","wat":"(module (global (mut i32) (i32.const 0)) (func (export \"main\") (result i32) global.get 0))"},
+    {"id":"conditional","wat":"(module (func (export \"main\") (param i32) (result i32) local.get 0 if (result i32) i32.const 1 else i32.const 2 end))"},
+    {"id":"indirect-call","wat":"(module (type (func (result i32))) (table 1 funcref) (func (export \"main\") (result i32) i32.const 0 call_indirect (type 0)))"},
+    {"id":"host-import","wat":"(module (import \"host\" \"f\" (func)) (func (export \"main\") (result i32) call 0 i32.const 0))"}
+  ]
+}

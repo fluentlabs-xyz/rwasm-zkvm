@@ -79,6 +79,8 @@ OpenVM's production App parameter constructor is used, targeting its documented 
 
 `tests/differential.rs` executes the OpenVM instructions without proving so it can cover many cases quickly. `tests/proof.rs` produces cryptographic proofs; it does not substitute a mock constraint check.
 
+`make e2e` runs the [Wasm end-to-end suite](e2e/README.md): pinned official i32 assertions, real proofs for every supported export, and binary Wasm scenarios proved and verified in separate CLI processes. `make e2e-full` proves all 302 supported upstream invocations. Standard e2e coverage is included in `make test`; unsupported cases are counted explicitly.
+
 ## Performance comparison
 
 See the [measured CPU comparison](docs/benchmarks/2026-12-04-openvm-sp1-cpu.md) and [benchmark methodology](benchmarks/README.md) for the matched native OpenVM versus SP1-interpreter runs, pinned versions, build commands and limitations. The SP1 integration is optional and has separate dependency lockfiles.
