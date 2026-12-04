@@ -14,7 +14,7 @@ use crate::{
 };
 
 pub(crate) const PUBLIC_VALUES: usize = 32;
-pub(crate) const REGISTER_BYTES: usize = 1 << 16;
+pub(crate) const REGISTER_BYTES: usize = 32 * 4;
 const METADATA_ADDRESS: u32 = 1 << 15;
 pub(crate) type F = BabyBear;
 
@@ -68,24 +68,45 @@ pub(crate) struct LoweredProgram {
     pub stats: LoweringStats,
 }
 
-/// Stack locations are resolved statically to immutable OpenVM register-memory locations.
+/// Stack locations are resolved statically to physical RV32 registers, preserving live aliases.
 /// No input-dependent computation is evaluated by the lowerer.
 struct Lowerer {
     exe: VmExe<F>,
-    next_register: u32,
+    next_constant: u32,
     stack: Vec<u32>,
     peak: usize,
 }
 
 impl Lowerer {
     fn register(&mut self, initial: Option<u32>) -> Result<u32> {
-        let address = self.next_register;
-        ensure!(address + 4 <= METADATA_ADDRESS, "register budget exceeded");
-        self.next_register += 4;
+        if initial == Some(0) {
+            return Ok(0);
+        }
+        // The RV32 executors precompute register operands into u8 fields. Expanding the
+        // host memory allocation cannot expand that encoding. Reuse a register only after
+        // every stack alias is dead; rd may equal a consumed source, as in ordinary RV32.
+        let address = (4..REGISTER_BYTES as u32)
+            .step_by(4)
+            .find(|address| !self.stack.contains(address))
+            .context(
+                "prototype register pressure exceeds 31 live values; spilling is unsupported",
+            )?;
         if let Some(value) = initial {
+            ensure!(
+                self.next_constant + 4 <= METADATA_ADDRESS,
+                "constant pool budget exceeded"
+            );
+            let constant_address = self.next_constant;
+            self.next_constant += 4;
             for (i, byte) in value.to_le_bytes().into_iter().enumerate() {
-                self.exe.init_memory.insert((1, address + i as u32), byte);
+                self.exe
+                    .init_memory
+                    .insert((2, constant_address + i as u32), byte);
             }
+            self.emit(Instruction::from_usize(
+                Rv32LoadStoreOpcode::LOADW.global_opcode(),
+                [address as usize, 0, constant_address as usize, 1, 2, 1, 0],
+            ));
         }
         Ok(address)
     }
@@ -136,7 +157,7 @@ pub(crate) fn lower(
     ensure!(inputs.len() == program.input_count, "input count mismatch");
     let mut lowerer = Lowerer {
         exe: VmExe::new(Program::new_empty(0)),
-        next_register: 4,
+        next_constant: 0,
         stack: Vec::new(),
         peak: 0,
     };
@@ -146,7 +167,7 @@ pub(crate) fn lower(
     }
     // Initial-memory commitment binds the canonical code identity and the entire invocation,
     // including unused inputs. The verifier reconstructs this memory and the lowered program.
-    let mut metadata = b"rwasm-openvm/statement/v1\0".to_vec();
+    let mut metadata = b"rwasm-openvm/statement/v2\0".to_vec();
     metadata.extend_from_slice(&program.code_hash);
     metadata.extend_from_slice(&fuel_limit.to_le_bytes());
     metadata.extend_from_slice(&(inputs.len() as u32).to_le_bytes());
@@ -157,7 +178,7 @@ pub(crate) fn lower(
         lowerer
             .exe
             .init_memory
-            .insert((1, METADATA_ADDRESS + i as u32), byte);
+            .insert((2, METADATA_ADDRESS + i as u32), byte);
     }
 
     let mut pc = program.module.source_pc as usize;

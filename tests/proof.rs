@@ -91,3 +91,19 @@ fn out_of_fuel_and_unreachable_have_verified_status_and_fuel() -> Result<()> {
     }
     Ok(())
 }
+
+#[test]
+fn long_chain_generates_a_real_proof_with_reused_registers() -> Result<()> {
+    let body = "local.get 0 local.get 1 i32.add local.set 0\n".repeat(256) + "local.get 0";
+    let wasm = wat::parse_str(format!(
+        "(module (func (export \"main\") (param i32 i32) (result i32) {body}))"
+    ))?;
+    let program = RwasmProgram::compile(&wasm, "main")?;
+    let mut prover = CpuProver::new()?;
+    let (receipt, _) = prover.prove(&program, &[17, 25], 1_000_000)?;
+    assert_eq!(
+        prover.verify(&program, &[17, 25], 1_000_000, &receipt)?,
+        program.execute_reference(&[17, 25], 1_000_000)?
+    );
+    Ok(())
+}

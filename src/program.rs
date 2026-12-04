@@ -157,6 +157,12 @@ impl RwasmProgram {
         self.code_hash
     }
 
+    /// Canonical artifact for external interpreter baselines. Its identity must be authenticated
+    /// by those baselines; decoding these bytes alone does not validate their structure.
+    pub fn canonical_module_bytes(&self) -> Vec<u8> {
+        self.module.serialize()
+    }
+
     pub fn input_count(&self) -> usize {
         self.input_count
     }

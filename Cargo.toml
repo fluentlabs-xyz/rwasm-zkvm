@@ -7,6 +7,7 @@ license = "Apache-2.0"
 description = "Experimental proof-oriented rWasm lowering to OpenVM"
 repository = "https://github.com/fluentlabs-xyz/rwasm-zkvm"
 publish = false
+default-run = "rwasm-openvm"
 
 [dependencies]
 anyhow = "1.0"

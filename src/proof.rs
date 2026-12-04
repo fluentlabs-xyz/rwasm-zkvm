@@ -83,8 +83,8 @@ impl CpuProver {
     pub fn new() -> Result<Self> {
         let start = Instant::now();
         let mut config = Rv32ImConfig::with_public_values(PUBLIC_VALUES);
-        // OpenVM's default RV32 register space contains only 32 registers. rWasm lowering
-        // assigns immutable memory locations to stack values and needs a larger space.
+        // Keep the physical register window within the RV32 executors' operand encoding.
+        // The lowerer reuses dead registers and loads constants from committed main memory.
         config.rv32i.system.memory_config.addr_spaces[1].num_cells = REGISTER_BYTES;
         let engine = Engine::new(app_params_with_100_bits_security(20));
         let (vm, pk) = VirtualMachine::new_with_keygen(engine, Rv32ImCpuBuilder, config)?;

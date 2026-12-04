@@ -28,8 +28,8 @@ Receipt claims must equal these authenticated values. A rWasm trap is an ordinar
 
 - Wasm validation and the pinned canonical compiler are trusted. Arbitrary decoded or hand-built rWasm modules are not an input API.
 - The deterministic lowerer is trusted and is run by both prover and verifier. Its correctness is not itself proved inside a circuit. Differential tests check it against canonical execution but are not a formal proof.
-- No input-dependent computation chooses the lowered path in the supported subset. The lowerer maps stack aliases and emits arithmetic instructions, and statically determines fuel and terminal traps. Conditional branches and dynamic fuel are rejected. Future support must constrain those transitions or establish another secure binding.
-- The proof relies on the pinned OpenVM circuits, memory argument, transcript, parameters and cryptographic assumptions. Modifying register-space capacity is part of the fixed verifier configuration.
+- The lowerer maps stack aliases and emits guest arithmetic as OpenVM instructions; it does not evaluate that arithmetic on the host. It may represent publicly specified zero values with the zero register, and the verifier regenerates that representation from the expected invocation. Fuel and terminal traps are static within the supported guest control flow. Conditional branches and dynamic fuel are rejected. Future support must constrain those transitions or establish another secure binding.
+- The proof relies on the pinned OpenVM circuits, memory argument, transcript, parameters and cryptographic assumptions. Physical register operands remain within the RV32 register encoding: changing host memory capacity alone cannot widen those operands. The lowerer preserves live register aliases, reuses dead registers, and rejects excessive register pressure. Constants and invocation metadata live in committed main memory.
 - The side-effect-free initialization prologue may reserve stack capacity but cannot initialize host or Wasm state. More general initialization is rejected.
 
 ## Scope limits
@@ -39,3 +39,5 @@ No claim is made about private input hiding, full Wasm/rWasm coverage, Fluent bl
 The CLI is a research tool, not a hardened untrusted-proof verification service. It bounds receipt file size and rejects trailing or truncated encodings; upstream verifier/parser resource limits and malformed-proof robustness need further review before exposing it as a service.
 
 Keeping the present hash-based STARK path separate from a future elliptic-curve settlement wrapper avoids conflating their assumptions. This is not a post-quantum security assessment of Fluent or its full proof pipeline.
+
+The native statement domain is now `rwasm-openvm/statement/v2`. The register reuse/constant-pool layout changes executable commitments, so receipts from the initial local `f0c0559` implementation are incompatible and must be regenerated.

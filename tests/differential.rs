@@ -79,3 +79,31 @@ fn unsupported_programs_and_signatures_fail_explicitly() -> Result<()> {
     assert!(CpuProver::lowering_stats(&compile("local.get 0")?, &[], 1000).is_err());
     Ok(())
 }
+
+#[test]
+fn long_chains_reuse_registers_without_overwriting_live_aliases() -> Result<()> {
+    let prover = CpuProver::new()?;
+    for count in [1, 32, 64, 128, 512] {
+        let body = "local.get 0 local.get 1 i32.add local.set 0\n".repeat(count) + "local.get 0";
+        let program = compile(&body)?;
+        for inputs in [[17, 25], [u32::MAX, 0x8000_0001]] {
+            assert_eq!(
+                prover.execute_lowered(&program, &inputs, 1_000_000)?,
+                program.execute_reference(&inputs, 1_000_000)?
+            );
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn excessive_register_pressure_is_rejected_before_execution() -> Result<()> {
+    let mut body = (1..=40)
+        .map(|value| format!("i32.const {value}\n"))
+        .collect::<String>();
+    body.push_str(&"i32.add\n".repeat(39));
+    let program = compile(&body)?;
+    let error = CpuProver::lowering_stats(&program, &[17, 25], 1_000_000).unwrap_err();
+    assert!(error.to_string().contains("register pressure"));
+    Ok(())
+}

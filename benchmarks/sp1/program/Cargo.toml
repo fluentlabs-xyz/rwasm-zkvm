@@ -1,0 +1,15 @@
+[package]
+name = "rwasm-sp1-interpreter"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[workspace]
+
+[dependencies]
+sp1-zkvm = { git = "https://github.com/succinctlabs/sp1.git", tag = "v6.0.2" }
+rwasm = { git = "https://github.com/fluentlabs-xyz/rwasm.git", rev = "56625487d1afbcf4cc6eba9391ea48b2bb6b59d9", default-features = false }
+sha2 = { git = "https://github.com/sp1-patches/RustCrypto-hashes", package = "sha2", tag = "patch-sha2-0.10.9-sp1-6.0.0", default-features = false }
+
+[profile.release]
+debug = 1

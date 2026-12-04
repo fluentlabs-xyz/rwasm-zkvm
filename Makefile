@@ -1,4 +1,4 @@
-.PHONY: build clippy test demo fmt
+.PHONY: build clippy test demo fmt bench
 
 build:
 	cargo check --locked --all-targets
@@ -15,3 +15,10 @@ demo:
 
 fmt:
 	cargo fmt --all --check
+
+bench:
+	cargo build --release --locked --bin rwasm-native-bench
+	python3 scripts/prepare-sp1-bench.py
+	cd benchmarks/sp1/program && cargo prove build --locked --output-directory ../../../artifacts/sp1 --elf-name rwasm-interpreter.elf
+	cargo build --release --locked --manifest-path benchmarks/sp1/host/Cargo.toml
+	python3 scripts/compare-zkvms.py --sp1-binary benchmarks/sp1/host/target/release/rwasm-sp1-bench --sp1-elf artifacts/sp1/rwasm-interpreter.elf
