@@ -16,6 +16,7 @@ use crate::{
     RwasmProgram,
 };
 
+pub(crate) mod general;
 pub(crate) mod integer;
 pub(crate) mod memory;
 
@@ -83,6 +84,8 @@ struct Lowerer {
     scratch: Vec<u32>,
     peak: usize,
     exits: Vec<TrapExit>,
+    reserved: Vec<u32>,
+    constants: Option<std::collections::BTreeMap<u32, u32>>,
 }
 
 struct TrapExit {
@@ -101,7 +104,11 @@ impl Lowerer {
         // every stack alias is dead; rd may equal a consumed source, as in ordinary RV32.
         let address = (4..REGISTER_BYTES as u32)
             .step_by(4)
-            .find(|address| !self.stack.contains(address) && !self.scratch.contains(address))
+            .find(|address| {
+                !self.stack.contains(address)
+                    && !self.scratch.contains(address)
+                    && !self.reserved.contains(address)
+            })
             .context(
                 "prototype register pressure exceeds 31 live values; spilling is unsupported",
             )?;
@@ -113,17 +120,28 @@ impl Lowerer {
 
     fn constant(&mut self, address: u32, value: u32) -> Result<()> {
         ensure!(address != 0, "cannot overwrite the zero register");
-        ensure!(
-            self.next_constant + 4 <= METADATA_ADDRESS,
-            "constant pool budget exceeded"
-        );
-        let constant_address = self.next_constant;
-        self.next_constant += 4;
-        for (i, byte) in value.to_le_bytes().into_iter().enumerate() {
-            self.exe
-                .init_memory
-                .insert((2, constant_address + i as u32), byte);
-        }
+        let cached = self
+            .constants
+            .as_ref()
+            .and_then(|pool| pool.get(&value))
+            .copied();
+        let constant_address = if let Some(address) = cached {
+            address
+        } else {
+            ensure!(
+                self.next_constant + 4 <= METADATA_ADDRESS,
+                "constant pool budget exceeded"
+            );
+            let address = self.next_constant;
+            self.next_constant += 4;
+            for (i, byte) in value.to_le_bytes().into_iter().enumerate() {
+                self.exe.init_memory.insert((2, address + i as u32), byte);
+            }
+            if let Some(pool) = &mut self.constants {
+                pool.insert(value, address);
+            }
+            address
+        };
         self.emit(Instruction::from_usize(
             Rv32LoadStoreOpcode::LOADW.global_opcode(),
             [address as usize, 0, constant_address as usize, 1, 2, 1, 0],
@@ -208,20 +226,20 @@ impl Lowerer {
     }
 
     fn patch_branch(&mut self, at: usize, target: usize) -> Result<()> {
-        let distance = target
-            .checked_sub(at)
-            .context("backward internal branch is unsupported")?
-            .checked_mul(DEFAULT_PC_STEP as usize)
-            .context("branch offset overflow")?;
+        let distance = (target as i64 - at as i64) * i64::from(DEFAULT_PC_STEP);
         ensure!(
-            distance < (1 << 20),
+            distance.unsigned_abs() < (1 << 20),
             "internal branch exceeds prototype bound"
         );
         self.exe.program.instructions_and_debug_infos[at]
             .as_mut()
             .unwrap()
             .0
-            .c = F::new(distance as u32);
+            .c = if distance < 0 {
+            -F::new((-distance) as u32)
+        } else {
+            F::new(distance as u32)
+        };
         Ok(())
     }
 }
@@ -232,6 +250,28 @@ pub(crate) fn lower(
     fuel_limit: u64,
 ) -> Result<LoweredProgram> {
     ensure!(inputs.len() == program.input_count, "input count mismatch");
+    if program.general {
+        return general::lower(program, inputs, fuel_limit);
+    }
+    match lower_static(program, inputs, fuel_limit) {
+        Ok(lowered) => Ok(lowered),
+        Err(error)
+            if [
+                "register pressure",
+                "constant pool budget",
+                "prototype stack",
+                "prototype locals",
+            ]
+            .iter()
+            .any(|message| error.to_string().contains(message)) =>
+        {
+            general::lower(program, inputs, fuel_limit)
+        }
+        Err(error) => Err(error),
+    }
+}
+
+fn lower_static(program: &RwasmProgram, inputs: &[u32], fuel_limit: u64) -> Result<LoweredProgram> {
     let mut lowerer = Lowerer {
         exe: VmExe::new(Program::new_empty(0)),
         next_constant: 0,
@@ -239,6 +279,8 @@ pub(crate) fn lower(
         scratch: Vec::new(),
         peak: 0,
         exits: Vec::new(),
+        reserved: Vec::new(),
+        constants: None,
     };
     for &value in inputs {
         let reg = lowerer.register(Some(value))?;
@@ -328,7 +370,7 @@ pub(crate) fn lower(
                     lowerer.push(0)?;
                 }
             }
-            opcode if integer::supported(opcode) => lowerer.integer(opcode)?,
+            opcode if integer::supported(opcode) => lowerer.integer(opcode, remaining)?,
             opcode if memory::supported(opcode) => lowerer.memory(opcode, remaining)?,
             Opcode::Unreachable => {
                 trap = Some(TrapCode::UnreachableCodeReached);

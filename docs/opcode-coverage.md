@@ -1,0 +1,25 @@
+# Opcode implementation coverage
+
+Pinned runtime: `56625487d1afbcf4cc6eba9391ea48b2bb6b59d9`, default build (`std`, without `fpu`). Its base ISA contains 94 opcode variants. All 92 pure variants have native lowerings; `Call` and `ReturnCall` are host ABI boundaries and remain rejected. A unit inventory checks these exact 94 classifications. This count describes implemented variants, not exhaustive execution/proof coverage.
+
+| Family | Implemented semantics | Main validation |
+|---|---|---|
+| Stack/control | Constants, references, locals, drop/select, bulk locals, stack checks, branches, branch tables, returns | `control_flow`, `differential`, `integer` |
+| Calls/signatures | Internal/indirect/tail calls, signature latch, null/bounds/signature traps, recursion bounds | `control_flow`, `store` |
+| Fuel/traps | Immediate and stack fuel charges, exact u64 accounting and failures, pure terminal traps | `control_flow`, `general::tests`, upstream vectors |
+| i32 | All arithmetic, comparisons, shifts, bit counts, division/remainder, sign extension | All 374 pinned official assertions, integer edge vectors, proof tests |
+| Wider limbs | Wrap, widened add/sub/mul, two-limb bitwise operations, sign/zero-extended constants, 128-bit arithmetic | `i64` |
+| Memory | Size/grow, narrow loads/stores, fill/copy/init/drop, unsigned nonwrapping bounds | `memory`, `store`, CLI |
+| Globals | Default/initialized/mutable cells, including canonical i64 layout | `store`, i64/internal calls |
+| Tables | Size/grow/get/set/fill/copy/init/drop, passive/active elements | `store` |
+
+Canonical i64 Wasm operators expand into these base instructions and shared snippets. They execute as native OpenVM blocks, including snippet loops and nested calls. Tests observe both result limbs through the existing i32 public ABI.
+
+Remaining boundaries:
+
+- Host imports/calls, host interruption and halt statuses are rejected by request. There are no unauthenticated host-response witnesses.
+- The optional FPU extension contains 70 additional variants and is disabled in this pinned canonical build. Floating-point arithmetic is not implemented. The default compiler's explicit `IllegalOpcode` behavior is preserved; this is not floating-point support.
+- The public invocation ABI remains at most 16 i32 inputs and one i32 output. Internal functions can use i64 and multiple results. Start functions remain rejected.
+- Prototype limits remain: one four-page memory, 1 MiB Wasm, 4,096 canonical instructions, canonical stack/call bounds, bounded constant/native-code sizes and a general execution service budget. This is not full Wasm conformance.
+
+Real proof generation, interpreter differential checks, classification coverage and full conformance are distinct. Passing the inventory alone does not prove semantic correctness. See `artifacts/e2e/` for execution/proof reports and the recorded validation command log for the current checkout.

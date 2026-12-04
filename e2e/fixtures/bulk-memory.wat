@@ -1,0 +1,1 @@
+(module (memory 1) (data $d "abcdefgh") (func (export "main") (result i32) i32.const 0 i32.const 0 i32.const 8 memory.init $d data.drop $d i32.const 1 i32.const 0 i32.const 7 memory.copy i32.const 0 i32.load))

@@ -14,7 +14,7 @@ use crate::{
 };
 
 pub(crate) const GUEST_MEMORY_BASE: u32 = 1 << 16;
-const MEMORY_BYTES: u32 = 49152;
+pub(crate) const MEMORY_BYTES: u32 = 49152;
 pub(crate) const SIGNATURE_PRESENT: u32 = MEMORY_BYTES + 4;
 pub(crate) const SIGNATURE_INDEX: u32 = MEMORY_BYTES + 8;
 
@@ -60,14 +60,14 @@ pub(super) fn initialize(lowerer: &mut Lowerer, program: &RwasmProgram) {
 }
 
 impl Lowerer {
-    fn memory_instruction(&mut self, opcode: Mem, value: u32, base: u32, offset: u32) {
+    pub(super) fn memory_instruction(&mut self, opcode: Mem, value: u32, base: u32, offset: u32) {
         self.emit(Instruction::from_usize(
             opcode.global_opcode(),
             [value as usize, base as usize, offset as usize, 1, 2, 1, 0],
         ));
     }
 
-    fn branch(&mut self, opcode: Branch, lhs: u32, rhs: u32) -> usize {
+    pub(super) fn branch(&mut self, opcode: Branch, lhs: u32, rhs: u32) -> usize {
         let at = self.exe.program.len();
         self.emit(Instruction::from_usize(
             opcode.global_opcode(),
@@ -76,7 +76,7 @@ impl Lowerer {
         at
     }
 
-    fn trap_exit(&mut self, trap: TrapCode, remaining: u64) -> usize {
+    pub(super) fn trap_exit(&mut self, trap: TrapCode, remaining: u64) -> usize {
         let index = self.exits.len();
         self.exits.push(TrapExit {
             branches: Vec::new(),
@@ -86,7 +86,7 @@ impl Lowerer {
         index
     }
 
-    fn trap_branch(&mut self, opcode: Branch, lhs: u32, rhs: u32, exit: usize) {
+    pub(super) fn trap_branch(&mut self, opcode: Branch, lhs: u32, rhs: u32, exit: usize) {
         let at = self.branch(opcode, lhs, rhs);
         self.exits[exit].branches.push(at);
     }

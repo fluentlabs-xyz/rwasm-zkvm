@@ -1,6 +1,6 @@
 # Extended i32 execution on OpenVM
 
-The native backend supports 22 additional integer/selection opcodes, alongside the original six arithmetic and bitwise operations. These use the existing OpenVM RV32 ALU, shift and less-than chips. No guest interpreter, custom AIR or host-computed result is introduced.
+The native backend supports the complete base i32 arithmetic/selection set, including division/remainder. These use the existing OpenVM RV32 ALU, shift and less-than chips. No guest interpreter, custom AIR or host-computed result is introduced.
 
 | Canonical operation | Proved lowering | Important cases |
 |---|---|---|
@@ -20,7 +20,7 @@ All constants are committed with the invocation and loaded through proved memory
 
 The stack retains physical register aliases. A single-instruction binary operation may reuse a consumed source register because RV32 reads its operands before writing the result. Composite operations additionally reserve their consumed sources and intermediate registers. These reservations are released after each canonical opcode, while any result or other live alias remains protected by the stack.
 
-The current implementation has 31 writable registers and no spilling. Intermediate values count against that limit. An otherwise valid program can be rejected for register pressure even when its stack is below 256 slots; this is an explicit error before OpenVM execution. The constant pool occupies at most 32 KiB before the separate invocation metadata region. Long composite sequences can exhaust this pool before reaching the canonical 4,096-opcode limit, and are rejected explicitly.
+The optimized path has 31 writable registers; intermediate values count against that limit. When register pressure exceeds it, lowering selects the general native path with a memory-backed operand stack. The constant pool occupies at most 32 KiB before the separate invocation metadata region. The general path deduplicates constants and is also used when the optimized path exceeds its pool. Exceeding the general pool or native-code budget remains an explicit error.
 
 ## Validation
 
@@ -41,6 +41,8 @@ RAYON_NUM_THREADS=8 target/release/rwasm-openvm verify fixtures/bitmix.wat main 
 
 At the integer-only commit `274639e`, the `v2` statement and prior instruction sequences stayed compatible; an existing serialized 512-add receipt was checked in a fresh verifier process. The current `v3` store layout requires those receipts to be regenerated. Dependency pins, public-output layout and default proof configuration remain unchanged. These tests support the implementation but are not a lowering soundness proof or audit.
 
-## Remaining work
+## Division and wider integers
 
-This completes the nontrapping operations needed by the current i32-only subset. Division and remainder require authenticated input-dependent traps, including zero divisors and signed division overflow. Conditional branches, loops and calls require dynamic control/fuel transitions and stack state at joins. Fixed-size linear memory and internal trap branches are covered by the later store-state milestone; growth, tables, host state, Fluent workloads and block proofs remain outstanding.
+Signed/unsigned i32 division and remainder use OpenVM's RV32 DivRem chips. A proved zero-divisor check precedes every operation; signed division also checks `INT_MIN / -1`. Signed remainder for that pair returns zero. Multiply, multiply-high and division use the RV32 multiplication adapter encoding (`d=1`, `e=0`), rather than the ALU adapter encoding.
+
+The general native path runs the canonical i64 snippets directly, including their branches and nested calls. Widened u32 add/sub/multiply produce both limbs; bitwise i64 primitives operate on both limbs. 128-bit add/sub propagate proved carry/borrow bits. Wide multiplication accumulates four u32 products using low/high multiplication chips; signed products apply two's-complement corrections to the high limbs. See `tests/i64.rs` for low/high-word observations, traps and real proofs.

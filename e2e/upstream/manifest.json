@@ -11,6 +11,8 @@
     "and": 8,
     "clz": 8,
     "ctz": 6,
+    "div_s": 20,
+    "div_u": 16,
     "eq": 14,
     "eqz": 5,
     "extend16_s": 7,
@@ -27,6 +29,8 @@
     "ne": 14,
     "or": 8,
     "popcnt": 8,
+    "rem_s": 20,
+    "rem_u": 16,
     "rotl": 13,
     "rotr": 13,
     "shl": 11,
@@ -35,10 +39,5 @@
     "sub": 7,
     "xor": 10
   },
-  "rejected": {
-    "div_s": 20,
-    "div_u": 16,
-    "rem_s": 20,
-    "rem_u": 16
-  }
+  "rejected": {}
 }

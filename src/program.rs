@@ -27,6 +27,7 @@ pub struct RwasmProgram {
     pub(crate) input_count: usize,
     pub(crate) code_hash: [u8; 32],
     pub(crate) memory: Option<Vec<u8>>,
+    pub(crate) general: bool,
 }
 
 pub(crate) fn compilation_config(entrypoint: &str) -> CompilationConfig {
@@ -34,10 +35,11 @@ pub(crate) fn compilation_config(entrypoint: &str) -> CompilationConfig {
         .with_entrypoint_name(entrypoint.into())
         .with_consume_fuel(true)
         .with_max_code_len(MAX_CODE_LEN as u32)
+        .with_max_allowed_memory_pages(MAX_MEMORY_PAGES as u32)
 }
 
 impl RwasmProgram {
-    /// The initial subset has one function, i32 parameters, one i32 result, and no host state.
+    /// Validated pure rWasm with an i32 invocation ABI and a bounded fresh store.
     pub fn compile(wasm: &[u8], entrypoint: &str) -> Result<Self> {
         ensure!(
             wasm.len() <= MAX_WASM_BYTES,
@@ -47,6 +49,7 @@ impl RwasmProgram {
             .context("canonical rWasm compilation failed")?;
         ensure!(constructor.is_none(), "constructor inputs are unsupported");
 
+        let mut general = false;
         let mut types = Vec::new();
         let mut function_types = Vec::new();
         let mut entry_index = None;
@@ -101,10 +104,10 @@ impl RwasmProgram {
                     }
                 }
                 Payload::TableSection(section) => {
-                    ensure!(section.count() == 0, "tables are unsupported")
+                    general |= section.count() != 0;
                 }
                 Payload::GlobalSection(section) => {
-                    ensure!(section.count() == 0, "globals are unsupported")
+                    general |= section.count() != 0;
                 }
                 Payload::DataSection(section) => {
                     for (segment_index, data) in section.into_iter().enumerate() {
@@ -114,7 +117,8 @@ impl RwasmProgram {
                             offset_expr,
                         } = data.kind
                         else {
-                            bail!("passive data segments are unsupported");
+                            general = true;
+                            continue;
                         };
                         ensure!(memory_index == 0, "multiple memories are unsupported");
                         let mut ops = offset_expr.get_operators_reader();
@@ -141,16 +145,13 @@ impl RwasmProgram {
                     }
                 }
                 Payload::ElementSection(section) => {
-                    ensure!(section.count() == 0, "element segments are unsupported")
+                    general |= section.count() != 0;
                 }
                 Payload::StartSection { .. } => bail!("start functions are unsupported"),
                 _ => {}
             }
         }
-        ensure!(
-            function_types.len() == 1,
-            "the prototype requires exactly one defined function"
-        );
+        general |= function_types.len() != 1;
         let entry_index = entry_index.context("entrypoint export not found")?;
         let type_index = *function_types
             .get(entry_index)
@@ -171,15 +172,12 @@ impl RwasmProgram {
 
         initialization.op_return();
         let prologue = &module.code_section[..module.source_pc as usize];
-        ensure!(
-            prologue == &initialization[..],
-            "canonical initialization does not match the supported committed memory image"
-        );
+        general |= prologue != &initialization[..];
 
         // This also rejects operations in code that would be unreachable for a particular input.
         // A low fuel limit must never make an unsupported program appear supported.
         for (pc, opcode) in module.code_section.iter().enumerate() {
-            if pc < module.source_pc as usize {
+            if !general && pc < module.source_pc as usize {
                 // The complete prologue was matched above, including growth-failure
                 // checks and every segment source, destination, length and drop index.
                 continue;
@@ -188,10 +186,9 @@ impl RwasmProgram {
                 supported(*opcode),
                 "unsupported rWasm opcode at pc {pc}: {opcode:?}"
             );
-            ensure!(
-                !matches!(opcode, Opcode::ReturnCallInternal(_)) || pc == module.source_pc as usize,
-                "only the compiler's entrypoint tail jump is supported (pc {pc})"
-            );
+            general |= crate::lower::general::requires(*opcode)
+                || (matches!(opcode, Opcode::ReturnCallInternal(_))
+                    && pc != module.source_pc as usize);
             ensure!(
                 !matches!(
                     opcode,
@@ -215,6 +212,7 @@ impl RwasmProgram {
             entrypoint: entrypoint.into(),
             code_hash: hash.finalize().into(),
             memory,
+            general,
         })
     }
 
@@ -287,7 +285,8 @@ impl RwasmProgram {
             fuel_remaining: remaining,
         };
         let memory = if snapshot {
-            executor.memory_read_into_vec(0, self.memory.as_ref().map_or(0, Vec::len))?
+            let rwasm::StrategyExecutor::Rwasm { store, .. } = &executor;
+            executor.memory_read_into_vec(0, store.memory_size_bytes())?
         } else {
             Vec::new()
         };
@@ -296,7 +295,8 @@ impl RwasmProgram {
 }
 
 fn supported(opcode: Opcode) -> bool {
-    crate::lower::integer::supported(opcode)
+    crate::lower::general::supported(opcode)
+        || crate::lower::integer::supported(opcode)
         || crate::lower::memory::supported(opcode)
         || matches!(
             opcode,
@@ -315,4 +315,117 @@ fn supported(opcode: Opcode) -> bool {
                 | Opcode::Unreachable
                 | Opcode::Trap(_)
         )
+}
+
+#[cfg(test)]
+mod opcode_inventory {
+    use super::*;
+    #[test]
+    fn every_pinned_pure_opcode_is_supported_and_host_calls_are_rejected() {
+        let opcodes = [
+            Opcode::Unreachable,
+            Opcode::Trap(rwasm::TrapCode::UnreachableCodeReached),
+            Opcode::LocalGet(0),
+            Opcode::LocalSet(0),
+            Opcode::LocalTee(0),
+            Opcode::Br(0i32.into()),
+            Opcode::BrIfEqz(0i32.into()),
+            Opcode::BrIfNez(0i32.into()),
+            Opcode::BrTable(0),
+            Opcode::ConsumeFuel(0),
+            Opcode::ConsumeFuelStack,
+            Opcode::Return,
+            Opcode::ReturnCallInternal(0),
+            Opcode::ReturnCall(0),
+            Opcode::ReturnCallIndirect(0),
+            Opcode::CallInternal(0),
+            Opcode::Call(0),
+            Opcode::CallIndirect(0),
+            Opcode::SignatureCheck(0),
+            Opcode::StackCheck(0),
+            Opcode::RefFunc(0),
+            Opcode::I32Const(0u32.into()),
+            Opcode::Drop,
+            Opcode::Select,
+            Opcode::GlobalGet(0),
+            Opcode::GlobalSet(0),
+            Opcode::I32Load(0),
+            Opcode::I32Load8S(0),
+            Opcode::I32Load8U(0),
+            Opcode::I32Load16S(0),
+            Opcode::I32Load16U(0),
+            Opcode::I32Store(0),
+            Opcode::I32Store8(0),
+            Opcode::I32Store16(0),
+            Opcode::MemorySize,
+            Opcode::MemoryGrow,
+            Opcode::MemoryFill,
+            Opcode::MemoryCopy,
+            Opcode::MemoryInit(0),
+            Opcode::DataDrop(0),
+            Opcode::TableSize(0),
+            Opcode::TableGrow(0),
+            Opcode::TableFill(0),
+            Opcode::TableGet(0),
+            Opcode::TableSet(0),
+            Opcode::TableCopy(0, 0),
+            Opcode::TableInit(0),
+            Opcode::ElemDrop(0),
+            Opcode::I32Eqz,
+            Opcode::I32Eq,
+            Opcode::I32Ne,
+            Opcode::I32LtS,
+            Opcode::I32LtU,
+            Opcode::I32GtS,
+            Opcode::I32GtU,
+            Opcode::I32LeS,
+            Opcode::I32LeU,
+            Opcode::I32GeS,
+            Opcode::I32GeU,
+            Opcode::I32Clz,
+            Opcode::I32Ctz,
+            Opcode::I32Popcnt,
+            Opcode::I32Add,
+            Opcode::I32Sub,
+            Opcode::I32Mul,
+            Opcode::I32DivS,
+            Opcode::I32DivU,
+            Opcode::I32RemS,
+            Opcode::I32RemU,
+            Opcode::I32And,
+            Opcode::I32Or,
+            Opcode::I32Xor,
+            Opcode::I32Shl,
+            Opcode::I32ShrS,
+            Opcode::I32ShrU,
+            Opcode::I32Rotl,
+            Opcode::I32Rotr,
+            Opcode::I32WrapI64,
+            Opcode::I32Extend8S,
+            Opcode::I32Extend16S,
+            Opcode::I32Mul64,
+            Opcode::I32Add64,
+            Opcode::BulkConst(0),
+            Opcode::BulkDrop(0),
+            Opcode::I32And64,
+            Opcode::I32Or64,
+            Opcode::I32Xor64,
+            Opcode::I32Sub64,
+            Opcode::I64Const32S(0u32.into()),
+            Opcode::I64Const32U(0u32.into()),
+            Opcode::I64Add128,
+            Opcode::I64Sub128,
+            Opcode::I64MulWideS,
+            Opcode::I64MulWideU,
+        ];
+        assert_eq!(opcodes.len(), 94);
+        for (code, opcode) in opcodes.into_iter().enumerate() {
+            assert_eq!(opcode.code(), code as u32);
+            assert_eq!(
+                supported(opcode),
+                !matches!(opcode, Opcode::Call(_) | Opcode::ReturnCall(_)),
+                "{opcode:?}"
+            );
+        }
+    }
 }

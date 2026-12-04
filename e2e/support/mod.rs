@@ -245,7 +245,19 @@ pub fn check_expected(case: &Case, actual: &ExecutionOutcome) -> Result<()> {
             case.line,
             case.entry
         ),
-        Expected::Trap(message) => bail!("unsupported operation unexpectedly executed: {message}"),
+        Expected::Trap(message) => {
+            let code = match message.as_str() {
+                "integer divide by zero" => rwasm::TrapCode::IntegerDivisionByZero,
+                "integer overflow" => rwasm::TrapCode::IntegerOverflow,
+                _ => bail!("unclassified upstream trap: {message}"),
+            };
+            ensure!(
+                actual.trap == Some(code as u8) && actual.result == 0,
+                "upstream line {} {}: expected {message}, got {actual:?}",
+                case.line,
+                case.entry
+            );
+        }
     }
     Ok(())
 }
@@ -285,4 +297,16 @@ pub struct Coverage {
     pub invalid: usize,
     pub malformed: usize,
     pub proofs: usize,
+}
+
+/// The complete pinned module, without the isolated-function regression adapter.
+pub fn original_module() -> Result<Vec<u8>> {
+    let buffer = ParseBuffer::new(SOURCE)?;
+    let script = parser::parse::<Wast<'_>>(&buffer)?;
+    for directive in script.directives {
+        if let WastDirective::Module(mut module) = directive {
+            return Ok(module.encode()?);
+        }
+    }
+    bail!("missing original upstream module")
 }

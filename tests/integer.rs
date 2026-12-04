@@ -195,29 +195,38 @@ fn composite_integer_lowering_preserves_live_aliases_and_releases_temporaries() 
         .map(|n| format!("i32.const {n}\n"))
         .collect::<String>();
     let program = compile(2, &(prefix + "i32.popcnt\n" + &"i32.add\n".repeat(26)))?;
-    let error = CpuProver::lowering_stats(&program, &[17, 25], 10000).unwrap_err();
-    assert!(error.to_string().contains("register pressure"));
+    check(&prover, &program, &[17, 25])?;
     Ok(())
 }
 
 #[test]
-fn constant_pool_limit_fails_before_invocation_metadata_is_overwritten() -> Result<()> {
+fn general_constant_pool_deduplicates_long_composite_sequences() -> Result<()> {
     let prover = CpuProver::new()?;
     let program = compile(1, &("local.get 0\n".to_owned() + &"i32.clz\n".repeat(500)))?;
     check(&prover, &program, &[17])?;
     let program = compile(1, &("local.get 0\n".to_owned() + &"i32.clz\n".repeat(600)))?;
-    let error = CpuProver::lowering_stats(&program, &[17], 10000).unwrap_err();
-    assert!(error.to_string().contains("constant pool budget"));
+    check(&prover, &program, &[17])?;
     Ok(())
 }
 
 #[test]
-fn expanded_subset_still_rejects_trapping_integer_operations() -> Result<()> {
+fn division_and_remainder_cover_traps_signed_rounding_and_extremes() -> Result<()> {
+    let mut prover = CpuProver::new()?;
+    let values = [0, 1, 2, 3, 0x7fff_ffff, 0x8000_0000, 0x8000_0001, u32::MAX];
     for op in ["i32.div_s", "i32.div_u", "i32.rem_s", "i32.rem_u"] {
-        let wasm = wat::parse_str(format!(
-            "(module (func (export \"main\") (param i32 i32) (result i32) local.get 0 local.get 1 {op}))"
-        ))?;
-        assert!(RwasmProgram::compile(&wasm, "main").is_err());
+        let program = compile(2, &format!("local.get 0 local.get 1 {op}"))?;
+        for lhs in values {
+            for rhs in values {
+                check(&prover, &program, &[lhs, rhs])?;
+            }
+        }
+        for inputs in [[u32::MAX, 3], [1, 0], [0x8000_0000, u32::MAX]] {
+            let (receipt, _) = prover.prove(&program, &inputs, 1000)?;
+            assert_eq!(
+                prover.verify(&program, &inputs, 1000, &receipt)?,
+                program.execute_reference(&inputs, 1000)?
+            );
+        }
     }
     Ok(())
 }

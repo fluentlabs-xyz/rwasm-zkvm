@@ -64,11 +64,7 @@ fn unsupported_programs_and_signatures_fail_explicitly() -> Result<()> {
         r#"(module (memory 5) (func (export "main") (result i32) i32.const 0))"#,
         r#"(module (import "host" "f" (func)) (func (export "main") (result i32) i32.const 0))"#,
         r#"(module (func (export "main") (param i64) (result i32) i32.const 0))"#,
-        r#"(module (func (export "main") (param i32) (result i32) local.get 0 if (result i32) i32.const 1 else i32.const 2 end))"#,
-        r#"(module (func (export "main") (param i32 i32) (result i32) local.get 0 local.get 1 i32.div_u))"#,
-        r#"(module (func (export "main") (result i32) i32.const 1) (func))"#,
         r#"(module (func (export "main")))"#,
-        r#"(module (func $f (export "main") (result i32) return_call $f))"#,
     ] {
         assert!(
             RwasmProgram::compile(&wat::parse_str(source)?, "main").is_err(),
@@ -97,13 +93,22 @@ fn long_chains_reuse_registers_without_overwriting_live_aliases() -> Result<()> 
 }
 
 #[test]
-fn excessive_register_pressure_is_rejected_before_execution() -> Result<()> {
+fn excessive_register_pressure_uses_the_proved_memory_stack() -> Result<()> {
     let mut body = (1..=40)
         .map(|value| format!("i32.const {value}\n"))
         .collect::<String>();
     body.push_str(&"i32.add\n".repeat(39));
     let program = compile(&body)?;
-    let error = CpuProver::lowering_stats(&program, &[17, 25], 1_000_000).unwrap_err();
-    assert!(error.to_string().contains("register pressure"));
+    let mut prover = CpuProver::new()?;
+    let inputs = [17, 25];
+    assert_eq!(
+        prover.execute_lowered(&program, &inputs, 1000)?,
+        program.execute_reference(&inputs, 1000)?
+    );
+    let (receipt, _) = prover.prove(&program, &inputs, 1000)?;
+    assert_eq!(
+        prover.verify(&program, &inputs, 1000, &receipt)?,
+        program.execute_reference(&inputs, 1000)?
+    );
     Ok(())
 }

@@ -84,6 +84,9 @@ fn trap(name: Option<&str>) -> Result<Option<u8>> {
         Some("out_of_fuel") => Some(TrapCode::OutOfFuel as u8),
         Some("memory_out_of_bounds") => Some(TrapCode::MemoryOutOfBounds as u8),
         Some("unreachable") => Some(TrapCode::UnreachableCodeReached as u8),
+        Some("indirect_call_to_null") => Some(TrapCode::IndirectCallToNull as u8),
+        Some("integer_division_by_zero") => Some(TrapCode::IntegerDivisionByZero as u8),
+        Some("integer_overflow") => Some(TrapCode::IntegerOverflow as u8),
         Some(other) => bail!("unknown golden trap {other}"),
     })
 }
@@ -91,7 +94,7 @@ fn trap(name: Option<&str>) -> Result<Option<u8>> {
 #[test]
 fn binary_wasm_prove_and_fresh_process_verify_match_golden_scenarios() -> Result<()> {
     let suite: Suite = serde_json::from_str(include_str!("../e2e/cases.json"))?;
-    assert_eq!(suite.cases.len(), 11);
+    assert_eq!(suite.cases.len(), 20);
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
     let artifacts = root.join("artifacts/e2e");
     fs::create_dir_all(&artifacts)?;

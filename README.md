@@ -2,7 +2,7 @@
 
 Local research prototype for [FLU-1824](https://linear.app/fluentlabs-xyz/issue/FLU-1824/implement-native-rwasm-zkvm-using-openvm).
 
-This is a standalone implementation, not a fork of powdr-wasm. It compiles validated Wasm with the canonical rWasm compiler, deterministically lowers a small rWasm subset to OpenVM instructions, and generates and verifies real CPU STARK proofs with OpenVM v2.1.0.
+This is a standalone implementation, not a fork of powdr-wasm. It compiles validated Wasm with the canonical rWasm compiler, deterministically lowers pure rWasm to OpenVM instructions, and generates and verifies real CPU STARK proofs with OpenVM v2.1.0.
 
 **Current milestone:** a bounded, native instruction-lowering baseline. There are no custom rWasm stack AIRs yet. This does not execute a Rust rWasm interpreter inside a RISC-V guest. OpenVM directly proves the lowered arithmetic and authenticated memory operations.
 
@@ -41,29 +41,24 @@ cargo run --release --locked -- verify fixtures/add.wat main 1000 artifacts/add.
 
 Create the receipt's parent directory first. Inputs are unsigned 32-bit bit patterns; for example, use `4294967295` for the i32 value `-1`. Both `.wat` and `.wasm` files are accepted. Verification reconstructs the expected program and invocation; it does not accept a verifying key or executable commitment from the receipt.
 
-## Supported subset
+## Supported execution
 
-- Exactly one defined function, up to 16 i32 parameters, one i32 result.
-- Constants, local get/set/tee, drop, local initialization and cleanup.
-- Wrapping i32 add/sub/mul and bitwise and/or/xor.
-- i32 equality, signed/unsigned comparisons, shifts and rotates with Wasm shift masking.
-- i32 leading/trailing zero counts, population count, 8/16-bit sign extension and `select`.
-- One fixed-size memory32, up to 4 pages (256 KiB), active constant-offset data segments and `memory.size`.
-- i32 8/16/32-bit loads/stores, including unaligned access, signed narrow loads and proved bounds traps.
-- An explicit pending-signature latch, with proved consumption and `BadSignature` handling; fresh invocations start with no pending signature.
-- The canonical entrypoint tail jump, signature marker, stack reservation, and return.
-- Static fuel charges, out-of-fuel, and explicit terminal traps, with exact consumed and remaining fuel.
-- Bounds: 1 MiB Wasm input, 4,096 compiled opcodes/static control steps, 256 stack slots, a 32 KiB committed constant pool, and at most 31 live physical registers including intermediate values. Register spilling is not implemented; excessive pressure is rejected explicitly.
+The native backend implements all **92 non-host opcodes in the pinned default rWasm ISA**. `Call` and `ReturnCall` remain rejected, as do imports and host interruption/halt statuses. See [the opcode inventory](docs/opcode-coverage.md) for the exact scope and tests. This is implementation coverage of the default ISA, not a claim of full Wasm conformance or exhaustive test coverage.
 
-Unsupported instructions are rejected across the entire compiled function before lowering, even if a particular fuel limit would stop execution before reaching them. The compiler's complete memory initializer is separately matched against the committed initial image. Imports, memory growth during execution, bulk memory operations, passive segments, tables, globals, start functions, conditional guest control flow, division/remainder, and indirect calls are rejected. The implementation has public invocation inputs, fresh instance memory and no external host state.
+- Multiple internal functions, branches, loops, branch tables, ordinary/tail calls, recursion and indirect calls with authenticated tables and signature checks.
+- All i32 operations, including division/remainder and their traps; canonical i64 snippets, widened limb operations and 128-bit arithmetic.
+- Mutable globals and tables, growth/fill/copy/init/drop, active and passive segments.
+- One memory32 up to 4 pages (256 KiB), growth, unaligned narrow/wide accesses, bulk operations and bounds traps.
+- Exact u64 fuel accounting, including runtime stack charges, fuel underflow and high/low-word borrowing.
+- Public invocation ABI: up to 16 i32 parameters and exactly one i32 result. Internal functions may use i64 values. Start functions remain rejected.
 
-Stack operations resolve to physical RV32 register aliases. Dead registers are reused, live aliases are preserved, and constants are loaded from committed read-only main memory. The lowerer does not evaluate input-dependent arithmetic or addresses. Guest memory is isolated from metadata, constants and runtime state. Bounds checks and signature checks use proved branches into trap exits that publish the correct fuel prefix. Guest control flow remains static; its normal-path fuel charges are resolved during lowering.
+The pinned **default** rWasm build disables floating-point execution. Its compiler emits `IllegalOpcode` traps for floating-point operations. The optional 70-opcode FPU extension is not enabled or implemented here; this backend does not claim floating-point support.
 
-See [integer lowering](docs/integer-lowering.md) for the proved instruction sequences, edge cases and validation. Composite operations reserve consumed operands and intermediate registers until their last read. `fixtures/bitmix.wat` exercises rotates, arithmetic shifts, bit counts, sign extension, signed comparison and selection in one program.
+The straight-line path retains register-alias optimization. General control flow uses a proved operand stack, call stack and mutable store in isolated OpenVM main-memory regions. It executes the canonical initializer as native instructions and binds its data/elements and PC map through the executable commitment. Register/constant-pool pressure in the fast path selects this same native backend with a memory-backed operand stack.
 
-See [store state and memory](docs/store-state.md) for the memory layout, initialization binding, traps and signature-check scope. `fixtures/memory.wat` demonstrates an unaligned store/load or a proved bounds trap depending on its input address.
+Bounds include 1 MiB Wasm, 4,096 canonical instructions, a 32 KiB deduplicated constant pool and the canonical stack/call limits. General execution is limited to 65,536 canonical blocks. Exceeding that service budget fails OpenVM execution and produces no valid receipt; it never substitutes an rWasm trap. These limits and all compilation settings are reconstructed by the verifier.
 
-The current store layout uses statement domain `v3`. Earlier `v1`/`v2` receipts must be regenerated; the verifier recomputes the new executable commitment.
+See [integer lowering](docs/integer-lowering.md), [store state](docs/store-state.md), and [general lowering](docs/general-lowering.md). Straight-line statements retain domain `v3`; general statements use `general/v1`. Executable reconstruction determines compatibility; old benchmark receipts retain their historical source snapshots.
 
 ## Proof statement and trust boundary
 
@@ -79,7 +74,7 @@ OpenVM's production App parameter constructor is used, targeting its documented 
 
 `tests/differential.rs` executes the OpenVM instructions without proving so it can cover many cases quickly. `tests/proof.rs` produces cryptographic proofs; it does not substitute a mock constraint check.
 
-`make e2e` runs the [Wasm end-to-end suite](e2e/README.md): pinned official i32 assertions, real proofs for every supported export, and binary Wasm scenarios proved and verified in separate CLI processes. `make e2e-full` proves all 302 supported upstream invocations. Standard e2e coverage is included in `make test`; unsupported cases are counted explicitly.
+`make e2e` runs the [Wasm end-to-end suite](e2e/README.md): pinned official i32 assertions, real proofs for every supported export, and binary Wasm scenarios proved and verified in separate CLI processes. `make e2e-full` proves all 374 upstream i32 invocations. Standard e2e coverage is included in `make test`; unsupported cases are counted explicitly.
 
 ## Performance comparison
 
@@ -93,7 +88,7 @@ Historical measurements use their recorded source snapshots. The current `v3` st
 
 1. Add matched rWasm-interpreter-on-OpenVM, current SP1, and powdr-wasm benchmarks with pinned hardware, revisions, proof parameters, raw data and total costs.
 2. Implement custom stack/control/fuel instruction adapters only where measured traces justify them; compare against this direct-lowering baseline.
-3. Expand control flow, calls, integer instructions, memory and tables with differential and adversarial tests. Authenticate any new dynamic lowering/code path.
+3. Extend the public invocation ABI and evaluate the optional FPU extension, with conformance vectors and proof tests.
 4. Add CPU/GPU trace generation and aggregation measurements, including RAM/VRAM and verifier cost.
 5. Integrate authenticated Fluent host/state witnesses, dynamic code, nested calls and rollback semantics, then demonstrate a block/state transition proof.
 

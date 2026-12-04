@@ -147,7 +147,17 @@ impl CpuProver {
         let outcome = ExecutionOutcome::decode(&bytes.map(F::from_u8))?;
         let mut memory = Vec::new();
         if snapshot {
-            let length = program.memory.as_ref().map_or(0, Vec::len);
+            // SAFETY: this aligned private cell is initialized to zero or the committed
+            // image length; only bounded native memory.grow can update it.
+            let length = u32::from_le_bytes(unsafe {
+                state
+                    .memory
+                    .read::<u8, 4>(2, crate::lower::memory::MEMORY_BYTES)
+            }) as usize;
+            ensure!(
+                length <= crate::program::MAX_MEMORY_PAGES * crate::program::MEMORY_PAGE_BYTES,
+                "invalid lowered memory length"
+            );
             memory.reserve(length);
             for offset in (0..length).step_by(4) {
                 // SAFETY: the compiler limits memory to four pages, this dedicated region

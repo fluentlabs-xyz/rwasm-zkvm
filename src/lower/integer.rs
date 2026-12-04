@@ -1,8 +1,9 @@
-//! Nontrapping i32 semantics expressed entirely as proved RV32 operations.
+//! i32 semantics and arithmetic traps expressed entirely as proved RV32 operations.
 use anyhow::Result;
 use openvm_instructions::{instruction::Instruction, LocalOpcode};
 use openvm_rv32im_transpiler::{
-    BaseAluOpcode as Alu, LessThanOpcode as Lt, MulOpcode, ShiftOpcode as Shift,
+    BaseAluOpcode as Alu, BranchEqualOpcode as Branch, DivRemOpcode, LessThanOpcode as Lt,
+    MulOpcode, ShiftOpcode as Shift,
 };
 use rwasm::Opcode;
 
@@ -14,6 +15,10 @@ pub(crate) fn supported(opcode: Opcode) -> bool {
         Opcode::I32Add
             | Opcode::I32Sub
             | Opcode::I32Mul
+            | Opcode::I32DivS
+            | Opcode::I32DivU
+            | Opcode::I32RemS
+            | Opcode::I32RemU
             | Opcode::I32And
             | Opcode::I32Or
             | Opcode::I32Xor
@@ -44,6 +49,10 @@ pub(crate) fn supported(opcode: Opcode) -> bool {
 
 impl Lowerer {
     pub(super) fn compute(&mut self, opcode: impl LocalOpcode, dest: u32, lhs: u32, rhs: u32) {
+        assert_ne!(
+            dest, 0,
+            "native arithmetic cannot overwrite the immutable zero register"
+        );
         self.emit(Instruction::from_usize(
             opcode.global_opcode(),
             [dest as usize, lhs as usize, rhs as usize, 1, 1],
@@ -57,8 +66,38 @@ impl Lowerer {
         Ok(())
     }
 
-    pub(super) fn integer(&mut self, opcode: Opcode) -> Result<()> {
+    pub(super) fn integer(&mut self, opcode: Opcode, remaining: u64) -> Result<()> {
         match opcode {
+            Opcode::I32DivS | Opcode::I32DivU | Opcode::I32RemS | Opcode::I32RemU => {
+                let rhs = self.pop()?;
+                let lhs = self.pop()?;
+                self.scratch.extend([lhs, rhs]);
+                let zero = self.trap_exit(rwasm::TrapCode::IntegerDivisionByZero, remaining);
+                self.trap_branch(Branch::BEQ, rhs, 0, zero);
+                if opcode == Opcode::I32DivS {
+                    let constant = self.temporary(Some(0x8000_0000))?;
+                    let work = self.temporary(None)?;
+                    self.compute(Alu::XOR, work, lhs, constant);
+                    self.constant(constant, u32::MAX)?;
+                    self.compute(Alu::XOR, constant, rhs, constant);
+                    self.compute(Alu::OR, work, work, constant);
+                    let overflow = self.trap_exit(rwasm::TrapCode::IntegerOverflow, remaining);
+                    self.trap_branch(Branch::BEQ, work, 0, overflow);
+                }
+                let result = self.register(None)?;
+                let operation = match opcode {
+                    Opcode::I32DivS => DivRemOpcode::DIV,
+                    Opcode::I32DivU => DivRemOpcode::DIVU,
+                    Opcode::I32RemS => DivRemOpcode::REM,
+                    Opcode::I32RemU => DivRemOpcode::REMU,
+                    _ => unreachable!(),
+                };
+                self.emit(Instruction::from_usize(
+                    operation.global_opcode(),
+                    [result as usize, lhs as usize, rhs as usize, 1],
+                ));
+                self.push(result)?;
+            }
             Opcode::Select => {
                 let condition = self.pop()?;
                 let rhs = self.pop()?;

@@ -138,3 +138,21 @@ fn every_supported_official_i32_assertion_has_a_real_proof() -> Result<()> {
     )?;
     Ok(())
 }
+
+#[test]
+fn original_multifunction_upstream_module_executes_and_proves_without_projection() -> Result<()> {
+    let wasm = support::original_module()?;
+    let mut prover = CpuProver::new()?;
+    for (entry, inputs) in [
+        ("div_s", vec![0x80000000, u32::MAX]),
+        ("rem_s", vec![0x80000000, u32::MAX]),
+        ("mul", vec![0x7fffffff, 0x7fffffff]),
+    ] {
+        let p = RwasmProgram::compile(&wasm, entry)?;
+        let expected = p.execute_reference(&inputs, 1000)?;
+        assert_eq!(prover.execute_lowered(&p, &inputs, 1000)?, expected);
+        let (receipt, _) = prover.prove(&p, &inputs, 1000)?;
+        assert_eq!(prover.verify(&p, &inputs, 1000, &receipt)?, expected);
+    }
+    Ok(())
+}
