@@ -149,7 +149,12 @@ impl Lowerer {
                 match opcode {
                     Opcode::I32Add => self.compute(Alu::ADD, result, lhs, rhs),
                     Opcode::I32Sub => self.compute(Alu::SUB, result, lhs, rhs),
-                    Opcode::I32Mul => self.compute(MulOpcode::MUL, result, lhs, rhs),
+                    // The multiplication adapter shares one register address space
+                    // for all operands and requires e=0 (unlike the base ALU).
+                    Opcode::I32Mul => self.emit(Instruction::from_usize(
+                        MulOpcode::MUL.global_opcode(),
+                        [result as usize, lhs as usize, rhs as usize, 1],
+                    )),
                     Opcode::I32And => self.compute(Alu::AND, result, lhs, rhs),
                     Opcode::I32Or => self.compute(Alu::OR, result, lhs, rhs),
                     Opcode::I32Xor => self.compute(Alu::XOR, result, lhs, rhs),

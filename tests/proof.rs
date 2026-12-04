@@ -3,6 +3,29 @@ use openvm_stark_backend::p3_field::PrimeCharacteristicRing;
 use rwasm_openvm::{CpuProver, Receipt, RwasmProgram};
 
 #[test]
+fn multiplication_proofs_cover_zero_and_wrapping_products() -> Result<()> {
+    let program = RwasmProgram::compile(
+        &wat::parse_str(
+            r#"(module (func (export "main") (param i32 i32) (result i32) local.get 0 local.get 1 i32.mul))"#,
+        )?,
+        "main",
+    )?;
+    let mut prover = CpuProver::new()?;
+    for inputs in [
+        [0, u32::MAX],
+        [u32::MAX, u32::MAX],
+        [0x7fff_ffff, 0x7fff_ffff],
+    ] {
+        let (receipt, _) = prover.prove(&program, &inputs, 1000)?;
+        assert_eq!(
+            prover.verify(&program, &inputs, 1000, &receipt)?,
+            program.execute_reference(&inputs, 1000)?
+        );
+    }
+    Ok(())
+}
+
+#[test]
 fn real_proof_roundtrip_and_adversarial_statement_checks() -> Result<()> {
     let program = RwasmProgram::compile(
         &wat::parse_str(include_str!("../fixtures/add.wat"))?,
