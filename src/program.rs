@@ -203,27 +203,22 @@ impl RwasmProgram {
 }
 
 fn supported(opcode: Opcode) -> bool {
-    matches!(
-        opcode,
-        Opcode::I32Const(_)
-            | Opcode::LocalGet(_)
-            | Opcode::LocalSet(_)
-            | Opcode::LocalTee(_)
-            | Opcode::Drop
-            | Opcode::BulkConst(_)
-            | Opcode::BulkDrop(_)
-            | Opcode::StackCheck(_)
-            | Opcode::SignatureCheck(_)
-            | Opcode::ConsumeFuel(_)
-            | Opcode::Return
-            | Opcode::ReturnCallInternal(_)
-            | Opcode::Unreachable
-            | Opcode::Trap(_)
-            | Opcode::I32Add
-            | Opcode::I32Sub
-            | Opcode::I32Mul
-            | Opcode::I32And
-            | Opcode::I32Or
-            | Opcode::I32Xor
-    )
+    crate::lower::integer::supported(opcode)
+        || matches!(
+            opcode,
+            Opcode::I32Const(_)
+                | Opcode::LocalGet(_)
+                | Opcode::LocalSet(_)
+                | Opcode::LocalTee(_)
+                | Opcode::Drop
+                | Opcode::BulkConst(_)
+                | Opcode::BulkDrop(_)
+                | Opcode::StackCheck(_)
+                | Opcode::SignatureCheck(_)
+                | Opcode::ConsumeFuel(_)
+                | Opcode::Return
+                | Opcode::ReturnCallInternal(_)
+                | Opcode::Unreachable
+                | Opcode::Trap(_)
+        )
 }

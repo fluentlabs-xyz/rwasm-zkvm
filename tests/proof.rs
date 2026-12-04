@@ -107,3 +107,95 @@ fn long_chain_generates_a_real_proof_with_reused_registers() -> Result<()> {
     );
     Ok(())
 }
+
+#[test]
+fn expanded_integer_chips_prove_and_bind_code_inputs_and_outputs() -> Result<()> {
+    let mut body = "local.get 0\n".to_owned();
+    for op in [
+        "i32.eq",
+        "i32.ne",
+        "i32.lt_s",
+        "i32.lt_u",
+        "i32.gt_s",
+        "i32.gt_u",
+        "i32.le_s",
+        "i32.le_u",
+        "i32.ge_s",
+        "i32.ge_u",
+        "i32.shl",
+        "i32.shr_s",
+        "i32.shr_u",
+        "i32.rotl",
+        "i32.rotr",
+    ] {
+        body += &format!("local.get 0 local.get 1 {op} i32.xor\n");
+    }
+    for op in [
+        "i32.eqz",
+        "i32.clz",
+        "i32.ctz",
+        "i32.popcnt",
+        "i32.extend8_s",
+        "i32.extend16_s",
+    ] {
+        body += &format!("local.get 0 {op} i32.xor\n");
+    }
+    body += "local.get 0 local.get 1 local.get 2 select i32.xor";
+    let wasm = wat::parse_str(format!(
+        "(module (func (export \"main\") (param i32 i32 i32) (result i32) {body}))"
+    ))?;
+    let program = RwasmProgram::compile(&wasm, "main")?;
+    let mut prover = CpuProver::new()?;
+    let inputs = [0x8000_0000, u32::MAX, 0x8000_0000];
+    let fuel = 100_000;
+    let (mut receipt, metrics) = prover.prove(&program, &inputs, fuel)?;
+    assert_eq!(
+        prover.verify(&program, &inputs, fuel, &receipt)?,
+        program.execute_reference(&inputs, fuel)?
+    );
+    for chip in ["shift", "lessthan"] {
+        assert!(
+            metrics
+                .airs
+                .iter()
+                .any(|air| air.name.replace('_', "").to_lowercase().contains(chip)),
+            "missing chip {chip}"
+        );
+    }
+    assert!(prover
+        .verify(&program, &[inputs[0], 31, inputs[2]], fuel, &receipt)
+        .is_err());
+    assert!(prover
+        .verify(&program, &inputs, fuel - 1, &receipt)
+        .is_err());
+    // A program differing only in a signed/unsigned operation has a distinct statement,
+    // even when the selected input happens to yield an identical result.
+    let other_wasm = wat::parse_str(format!(
+        "(module (func (export \"main\") (param i32 i32 i32) (result i32) {}))",
+        body.replacen("i32.lt_s", "i32.lt_u", 1)
+    ))?;
+    let other = RwasmProgram::compile(&other_wasm, "main")?;
+    assert_eq!(
+        other.execute_reference(&inputs, fuel)?,
+        program.execute_reference(&inputs, fuel)?
+    );
+    assert!(prover.verify(&other, &inputs, fuel, &receipt).is_err());
+    receipt.outcome.result ^= 1;
+    assert!(prover.verify(&program, &inputs, fuel, &receipt).is_err());
+    Ok(())
+}
+
+#[test]
+fn bitmix_fixture_proves_zero_and_masked_shift_boundaries() -> Result<()> {
+    let wasm = wat::parse_str(include_str!("../fixtures/bitmix.wat"))?;
+    let program = RwasmProgram::compile(&wasm, "main")?;
+    let mut prover = CpuProver::new()?;
+    for inputs in [[0, 32, 0], [u32::MAX, 0x8000_0000, 2]] {
+        let (receipt, _) = prover.prove(&program, &inputs, 10000)?;
+        assert_eq!(
+            prover.verify(&program, &inputs, 10000, &receipt)?,
+            program.execute_reference(&inputs, 10000)?
+        );
+    }
+    Ok(())
+}

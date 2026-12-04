@@ -46,13 +46,17 @@ Create the receipt's parent directory first. Inputs are unsigned 32-bit bit patt
 - Exactly one defined function, up to 16 i32 parameters, one i32 result.
 - Constants, local get/set/tee, drop, local initialization and cleanup.
 - Wrapping i32 add/sub/mul and bitwise and/or/xor.
+- i32 equality, signed/unsigned comparisons, shifts and rotates with Wasm shift masking.
+- i32 leading/trailing zero counts, population count, 8/16-bit sign extension and `select`.
 - The canonical entrypoint tail jump, signature marker, stack reservation, and return.
 - Static fuel charges, out-of-fuel, and explicit terminal traps, with exact consumed and remaining fuel.
-- Bounds: 1 MiB Wasm input, 4,096 compiled opcodes/static control steps, 256 stack slots, and at most 31 distinct live physical registers. Register spilling is not implemented; excessive pressure is rejected explicitly.
+- Bounds: 1 MiB Wasm input, 4,096 compiled opcodes/static control steps, 256 stack slots, a 32 KiB committed constant pool, and at most 31 live physical registers including intermediate values. Register spilling is not implemented; excessive pressure is rejected explicitly.
 
-Unsupported instructions are rejected across the entire compiled module before lowering, even if a particular fuel limit would stop execution before reaching them. Imports, Wasm linear memory, tables, globals, start functions, conditional control flow, division, and indirect calls are rejected. The initial implementation has public invocation inputs and no external host state.
+Unsupported instructions are rejected across the entire compiled module before lowering, even if a particular fuel limit would stop execution before reaching them. Imports, Wasm linear memory, tables, globals, start functions, conditional control flow, division/remainder, and indirect calls are rejected. The initial implementation has public invocation inputs and no external host state.
 
 Stack operations resolve to physical RV32 register aliases. Dead registers are reused, live aliases are preserved, and constants are loaded from committed read-only main memory. The lowerer does not evaluate input-dependent arithmetic. Fuel and terminal status can be determined statically for this subset; extending to dynamic control flow requires proving those transitions, not continuing to precompute them on the host.
+
+See [integer lowering](docs/integer-lowering.md) for the proved instruction sequences, edge cases and validation. Composite operations reserve consumed operands and intermediate registers until their last read. `fixtures/bitmix.wat` exercises rotates, arithmetic shifts, bit counts, sign extension, signed comparison and selection in one program.
 
 The current register/memory layout uses statement domain `v2`. Receipts from the initial local `f0c0559` prototype must be regenerated; the verifier recomputes the new executable commitment.
 
@@ -66,7 +70,7 @@ OpenVM's production App parameter constructor is used, targeting its documented 
 
 ## Validation
 
-`make test` runs release-mode tests including canonical-interpreter differential execution, wrapping arithmetic, locals, fuel boundaries, traps, real proof round trips, and rejection of changed code, inputs, fuel, output claims, and public values.
+`make test` runs release-mode tests including canonical-interpreter differential execution, wrapping arithmetic, signed/unsigned boundaries, shift masking, bit counts, selection, register aliases, fuel boundaries, traps, real proof round trips, and rejection of changed code, inputs, fuel, output claims, and public values.
 
 `tests/differential.rs` executes the OpenVM instructions without proving so it can cover many cases quickly. `tests/proof.rs` produces cryptographic proofs; it does not substitute a mock constraint check.
 

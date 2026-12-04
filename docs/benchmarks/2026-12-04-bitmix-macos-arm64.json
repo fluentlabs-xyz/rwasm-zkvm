@@ -1,0 +1,89 @@
+{
+  "schema": "rwasm-zkvm/integer-smoke/v1",
+  "date": "2026-12-04",
+  "host": {
+    "cpu": "Apple M5 Max",
+    "memory_bytes": 51539607552,
+    "os": "Darwin",
+    "arch": "arm64",
+    "metadata_python_arch": "x86_64"
+  },
+  "threads_requested": 8,
+  "warmups": 0,
+  "samples": 1,
+  "scope": "single serial correctness smoke; no throughput or cross-backend performance claim",
+  "invocation": {
+    "workload": "fixtures/bitmix.wat",
+    "entrypoint": "main",
+    "inputs": [
+      2147483648,
+      4294967295,
+      2
+    ],
+    "fuel_limit": 10000
+  },
+  "source_sha256": "270e60b0e44e69811b2e24617bcd9013bf6b682283fe7982d5c48722c3698b35",
+  "workload_sha256": "0cddc2fd183d2ad2a94f5cc3412cf564e496bf03e7d640f50638610056d3bafa",
+  "runner_sha256": "47ea0fb663664957e74763e3e80a55eb5bede1bfc11e6eeda2654aa308e572b1",
+  "receipt_sha256": "bbd6813bf386d46e7b085a333b9ce207ab7ee7435ec33bb03d8a03baa390c82e",
+  "report": {
+    "backend": "openvm-native",
+    "canonical_reference_matches": true,
+    "compilation_ms": 1.3215830000000002,
+    "device": "cpu",
+    "execution_ms": 0.102875,
+    "includes": "direct lowered instructions, authenticated invocation memory and result/fuel/status outputs",
+    "keygen_ms": 11.128833,
+    "lowering": {
+      "canonical_opcodes": 36,
+      "openvm_instructions": 133,
+      "peak_stack_slots": 6,
+      "visited_opcodes": 34
+    },
+    "outcome": {
+      "fuel_consumed": 28,
+      "fuel_remaining": 9972,
+      "result": 1073741793,
+      "trap": null
+    },
+    "padded_trace_cells": 3897462,
+    "preparation_ms": 122.690625,
+    "proof_type": "app-unaggregated",
+    "proving_ms": 811.441917,
+    "receipt_bytes": 527740,
+    "schema": "rwasm-zkvm/backend-benchmark/v1",
+    "verification_ms": 157.416416,
+    "version": "v2.1.0"
+  },
+  "fresh_process_verification": {
+    "outcome": {
+      "fuel_consumed": 28,
+      "fuel_remaining": 9972,
+      "result": 1073741793,
+      "trap": null
+    },
+    "verification_ms": 168.355625,
+    "verified": true
+  },
+  "legacy_v2_compatibility": {
+    "receipt_sha256": "82630502dfb860ca677c046ce0d4763aeac477001064cf07c118775825e749ce",
+    "outcome": {
+      "fuel_consumed": 2050,
+      "fuel_remaining": 997950,
+      "result": 12817,
+      "trap": null
+    },
+    "verification_ms": 164.130625,
+    "verified": true
+  },
+  "runner_format": "Mach-O 64-bit executable arm64",
+  "rustc_host": "aarch64-apple-darwin",
+  "rustc_version": "1.93.1",
+  "source_fingerprint_patterns": [
+    "src/**/*.rs",
+    "tests/**/*.rs",
+    "fixtures/*.wat",
+    "Cargo.*",
+    "rust-toolchain.toml"
+  ]
+}

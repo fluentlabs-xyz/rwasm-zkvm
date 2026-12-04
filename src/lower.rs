@@ -2,7 +2,7 @@ use anyhow::{ensure, Context, Result};
 use openvm_instructions::{
     exe::VmExe, instruction::Instruction, program::Program, LocalOpcode, SystemOpcode,
 };
-use openvm_rv32im_transpiler::{BaseAluOpcode, MulOpcode, Rv32LoadStoreOpcode};
+use openvm_rv32im_transpiler::Rv32LoadStoreOpcode;
 use openvm_stark_backend::p3_field::PrimeField32;
 use openvm_stark_sdk::p3_baby_bear::BabyBear;
 use rwasm::{Opcode, TrapCode};
@@ -12,6 +12,8 @@ use crate::{
     program::{MAX_CODE_LEN, MAX_STACK_SLOTS},
     RwasmProgram,
 };
+
+pub(crate) mod integer;
 
 pub(crate) const PUBLIC_VALUES: usize = 32;
 pub(crate) const REGISTER_BYTES: usize = 32 * 4;
@@ -74,6 +76,7 @@ struct Lowerer {
     exe: VmExe<F>,
     next_constant: u32,
     stack: Vec<u32>,
+    scratch: Vec<u32>,
     peak: usize,
 }
 
@@ -87,27 +90,39 @@ impl Lowerer {
         // every stack alias is dead; rd may equal a consumed source, as in ordinary RV32.
         let address = (4..REGISTER_BYTES as u32)
             .step_by(4)
-            .find(|address| !self.stack.contains(address))
+            .find(|address| !self.stack.contains(address) && !self.scratch.contains(address))
             .context(
                 "prototype register pressure exceeds 31 live values; spilling is unsupported",
             )?;
         if let Some(value) = initial {
-            ensure!(
-                self.next_constant + 4 <= METADATA_ADDRESS,
-                "constant pool budget exceeded"
-            );
-            let constant_address = self.next_constant;
-            self.next_constant += 4;
-            for (i, byte) in value.to_le_bytes().into_iter().enumerate() {
-                self.exe
-                    .init_memory
-                    .insert((2, constant_address + i as u32), byte);
-            }
-            self.emit(Instruction::from_usize(
-                Rv32LoadStoreOpcode::LOADW.global_opcode(),
-                [address as usize, 0, constant_address as usize, 1, 2, 1, 0],
-            ));
+            self.constant(address, value)?;
         }
+        Ok(address)
+    }
+
+    fn constant(&mut self, address: u32, value: u32) -> Result<()> {
+        ensure!(address != 0, "cannot overwrite the zero register");
+        ensure!(
+            self.next_constant + 4 <= METADATA_ADDRESS,
+            "constant pool budget exceeded"
+        );
+        let constant_address = self.next_constant;
+        self.next_constant += 4;
+        for (i, byte) in value.to_le_bytes().into_iter().enumerate() {
+            self.exe
+                .init_memory
+                .insert((2, constant_address + i as u32), byte);
+        }
+        self.emit(Instruction::from_usize(
+            Rv32LoadStoreOpcode::LOADW.global_opcode(),
+            [address as usize, 0, constant_address as usize, 1, 2, 1, 0],
+        ));
+        Ok(())
+    }
+
+    fn temporary(&mut self, initial: Option<u32>) -> Result<u32> {
+        let address = self.register(initial)?;
+        self.scratch.push(address);
         Ok(address)
     }
 
@@ -159,6 +174,7 @@ pub(crate) fn lower(
         exe: VmExe::new(Program::new_empty(0)),
         next_constant: 0,
         stack: Vec::new(),
+        scratch: Vec::new(),
         peak: 0,
     };
     for &value in inputs {
@@ -248,30 +264,7 @@ pub(crate) fn lower(
                     lowerer.push(0)?;
                 }
             }
-            Opcode::I32Add
-            | Opcode::I32Sub
-            | Opcode::I32And
-            | Opcode::I32Or
-            | Opcode::I32Xor
-            | Opcode::I32Mul => {
-                let rhs = lowerer.pop()?;
-                let lhs = lowerer.pop()?;
-                let result = lowerer.register(None)?;
-                let opcode = match opcode {
-                    Opcode::I32Add => BaseAluOpcode::ADD.global_opcode(),
-                    Opcode::I32Sub => BaseAluOpcode::SUB.global_opcode(),
-                    Opcode::I32And => BaseAluOpcode::AND.global_opcode(),
-                    Opcode::I32Or => BaseAluOpcode::OR.global_opcode(),
-                    Opcode::I32Xor => BaseAluOpcode::XOR.global_opcode(),
-                    Opcode::I32Mul => MulOpcode::MUL.global_opcode(),
-                    _ => unreachable!(),
-                };
-                lowerer.emit(Instruction::from_usize(
-                    opcode,
-                    [result as usize, lhs as usize, rhs as usize, 1, 1],
-                ));
-                lowerer.push(result)?;
-            }
+            opcode if integer::supported(opcode) => lowerer.integer(opcode)?,
             Opcode::Unreachable => {
                 trap = Some(TrapCode::UnreachableCodeReached);
                 break;
@@ -283,6 +276,9 @@ pub(crate) fn lower(
             Opcode::Return => break,
             _ => anyhow::bail!("unsupported rWasm opcode at pc {}: {opcode:?}", pc - 1),
         }
+        // A multi-instruction lowering must keep consumed operands and intermediate
+        // registers alive until its final read, even when no stack alias remains.
+        lowerer.scratch.clear();
     }
     let result = if trap.is_none() {
         ensure!(
