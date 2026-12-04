@@ -6,7 +6,7 @@ use rwasm::{
     StrategyDefinition, Value,
 };
 use sha2::{Digest, Sha256};
-use wasmparser::{ExternalKind, Parser, Payload, ValType};
+use wasmparser::{DataKind, ExternalKind, Operator, Parser, Payload, ValType};
 
 use crate::ExecutionOutcome;
 
@@ -14,6 +14,8 @@ pub const MAX_CODE_LEN: usize = 4096;
 pub const MAX_STACK_SLOTS: usize = 256;
 pub const MAX_INPUTS: usize = 16;
 pub const MAX_WASM_BYTES: usize = 1024 * 1024;
+pub const MAX_MEMORY_PAGES: usize = 4;
+pub const MEMORY_PAGE_BYTES: usize = 65536;
 pub const RUNTIME_REVISION: &str = "56625487d1afbcf4cc6eba9391ea48b2bb6b59d9";
 
 /// A validated, canonical compiler artifact. Raw decoded rWasm is deliberately not accepted.
@@ -24,6 +26,7 @@ pub struct RwasmProgram {
     pub(crate) entrypoint: String,
     pub(crate) input_count: usize,
     pub(crate) code_hash: [u8; 32],
+    pub(crate) memory: Option<Vec<u8>>,
 }
 
 pub(crate) fn compilation_config(entrypoint: &str) -> CompilationConfig {
@@ -47,6 +50,10 @@ impl RwasmProgram {
         let mut types = Vec::new();
         let mut function_types = Vec::new();
         let mut entry_index = None;
+        let mut memory = None;
+        let mut initialization = rwasm::InstructionSet::new();
+        initialization.op_stack_check(5);
+        let mut data_offset = 0u32;
         for payload in Parser::new(0).parse_all(wasm) {
             match payload? {
                 Payload::TypeSection(section) => {
@@ -71,7 +78,27 @@ impl RwasmProgram {
                     ensure!(section.count() == 0, "imports are unsupported")
                 }
                 Payload::MemorySection(section) => {
-                    ensure!(section.count() == 0, "linear memory is unsupported")
+                    ensure!(section.count() <= 1, "multiple memories are unsupported");
+                    for ty in section {
+                        let ty = ty?;
+                        ensure!(
+                            !ty.memory64 && !ty.shared && ty.page_size_log2.is_none(),
+                            "only ordinary unshared memory32 is supported"
+                        );
+                        ensure!(
+                            ty.initial <= MAX_MEMORY_PAGES as u64,
+                            "initial memory exceeds the {MAX_MEMORY_PAGES}-page prototype limit"
+                        );
+                        memory = Some(vec![0; ty.initial as usize * MEMORY_PAGE_BYTES]);
+                        if ty.initial != 0 {
+                            initialization.op_i32_const(ty.initial as u32);
+                            initialization.op_memory_grow();
+                            initialization.op_i32_const(u32::MAX);
+                            initialization.op_i32_eq();
+                            initialization.op_br_if_eqz(2);
+                            initialization.op_trap(rwasm::TrapCode::MemoryOutOfBounds);
+                        }
+                    }
                 }
                 Payload::TableSection(section) => {
                     ensure!(section.count() == 0, "tables are unsupported")
@@ -80,7 +107,38 @@ impl RwasmProgram {
                     ensure!(section.count() == 0, "globals are unsupported")
                 }
                 Payload::DataSection(section) => {
-                    ensure!(section.count() == 0, "data segments are unsupported")
+                    for (segment_index, data) in section.into_iter().enumerate() {
+                        let data = data?;
+                        let DataKind::Active {
+                            memory_index,
+                            offset_expr,
+                        } = data.kind
+                        else {
+                            bail!("passive data segments are unsupported");
+                        };
+                        ensure!(memory_index == 0, "multiple memories are unsupported");
+                        let mut ops = offset_expr.get_operators_reader();
+                        let Operator::I32Const { value } = ops.read()? else {
+                            bail!("only constant active data offsets are supported");
+                        };
+                        ensure!(
+                            matches!(ops.read()?, Operator::End) && ops.eof(),
+                            "extended data offsets are unsupported"
+                        );
+                        let start = value as u32 as usize;
+                        let bytes = memory.as_mut().context("data requires a declared memory")?;
+                        let end = start
+                            .checked_add(data.data.len())
+                            .context("data offset overflow")?;
+                        ensure!(end <= bytes.len(), "active data segment is out of bounds");
+                        bytes[start..end].copy_from_slice(data.data);
+                        initialization.op_i32_const(start as u32);
+                        initialization.op_i32_const(data_offset);
+                        initialization.op_i32_const(data.data.len() as u32);
+                        initialization.op_memory_init(0);
+                        initialization.op_data_drop(segment_index as u32 + 1);
+                        data_offset += data.data.len() as u32;
+                    }
                 }
                 Payload::ElementSection(section) => {
                     ensure!(section.count() == 0, "element segments are unsupported")
@@ -111,9 +169,21 @@ impl RwasmProgram {
             "exactly one i32 result is required"
         );
 
+        initialization.op_return();
+        let prologue = &module.code_section[..module.source_pc as usize];
+        ensure!(
+            prologue == &initialization[..],
+            "canonical initialization does not match the supported committed memory image"
+        );
+
         // This also rejects operations in code that would be unreachable for a particular input.
         // A low fuel limit must never make an unsupported program appear supported.
         for (pc, opcode) in module.code_section.iter().enumerate() {
+            if pc < module.source_pc as usize {
+                // The complete prologue was matched above, including growth-failure
+                // checks and every segment source, destination, length and drop index.
+                continue;
+            }
             ensure!(
                 supported(*opcode),
                 "unsupported rWasm opcode at pc {pc}: {opcode:?}"
@@ -132,12 +202,6 @@ impl RwasmProgram {
                 "host interruption and halt statuses are unsupported"
             );
         }
-        // Only the compiler's side-effect-free stack reservation prologue is supported initially.
-        let prologue = &module.code_section[..module.source_pc as usize];
-        ensure!(
-            matches!(prologue, [Opcode::StackCheck(_), Opcode::Return]) || prologue.is_empty(),
-            "module initialization is unsupported"
-        );
         let mut hash = Sha256::new();
         hash.update(b"rwasm-openvm/code/v1\0");
         hash.update(RUNTIME_REVISION.as_bytes());
@@ -150,6 +214,7 @@ impl RwasmProgram {
             wasm: wasm.to_vec(),
             entrypoint: entrypoint.into(),
             code_hash: hash.finalize().into(),
+            memory,
         })
     }
 
@@ -167,12 +232,34 @@ impl RwasmProgram {
         self.input_count
     }
 
+    pub fn initial_memory(&self) -> Option<&[u8]> {
+        self.memory.as_deref()
+    }
+
     pub fn opcodes(&self) -> &[Opcode] {
         &self.module.code_section
     }
 
     /// Independent canonical interpreter baseline; never used to generate or verify a proof.
     pub fn execute_reference(&self, inputs: &[u32], fuel_limit: u64) -> Result<ExecutionOutcome> {
+        Ok(self.execute_reference_inner(inputs, fuel_limit, false)?.0)
+    }
+
+    /// Diagnostic snapshot from the independent canonical runtime, including post-trap bytes.
+    pub fn execute_reference_with_memory(
+        &self,
+        inputs: &[u32],
+        fuel_limit: u64,
+    ) -> Result<(ExecutionOutcome, Vec<u8>)> {
+        self.execute_reference_inner(inputs, fuel_limit, true)
+    }
+
+    fn execute_reference_inner(
+        &self,
+        inputs: &[u32],
+        fuel_limit: u64,
+        snapshot: bool,
+    ) -> Result<(ExecutionOutcome, Vec<u8>)> {
         ensure!(inputs.len() == self.input_count, "input count mismatch");
         let strategy =
             StrategyDefinition::new_as_rwasm(compilation_config(&self.entrypoint), &self.wasm)?;
@@ -189,7 +276,7 @@ impl RwasmProgram {
             .execute(&self.entrypoint, &params, &mut result)
             .err();
         let remaining = executor.remaining_fuel().context("expected bounded fuel")?;
-        Ok(ExecutionOutcome {
+        let outcome = ExecutionOutcome {
             result: if trap.is_none() {
                 result[0].i32().context("expected i32")? as u32
             } else {
@@ -198,12 +285,19 @@ impl RwasmProgram {
             trap: trap.map(|trap| trap as u8),
             fuel_consumed: fuel_limit - remaining,
             fuel_remaining: remaining,
-        })
+        };
+        let memory = if snapshot {
+            executor.memory_read_into_vec(0, self.memory.as_ref().map_or(0, Vec::len))?
+        } else {
+            Vec::new()
+        };
+        Ok((outcome, memory))
     }
 }
 
 fn supported(opcode: Opcode) -> bool {
     crate::lower::integer::supported(opcode)
+        || crate::lower::memory::supported(opcode)
         || matches!(
             opcode,
             Opcode::I32Const(_)

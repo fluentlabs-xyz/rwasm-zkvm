@@ -1,6 +1,9 @@
 use anyhow::{ensure, Context, Result};
 use openvm_instructions::{
-    exe::VmExe, instruction::Instruction, program::Program, LocalOpcode, SystemOpcode,
+    exe::VmExe,
+    instruction::Instruction,
+    program::{Program, DEFAULT_PC_STEP},
+    LocalOpcode, SystemOpcode,
 };
 use openvm_rv32im_transpiler::Rv32LoadStoreOpcode;
 use openvm_stark_backend::p3_field::PrimeField32;
@@ -14,6 +17,7 @@ use crate::{
 };
 
 pub(crate) mod integer;
+pub(crate) mod memory;
 
 pub(crate) const PUBLIC_VALUES: usize = 32;
 pub(crate) const REGISTER_BYTES: usize = 32 * 4;
@@ -78,6 +82,13 @@ struct Lowerer {
     stack: Vec<u32>,
     scratch: Vec<u32>,
     peak: usize,
+    exits: Vec<TrapExit>,
+}
+
+struct TrapExit {
+    branches: Vec<usize>,
+    trap: TrapCode,
+    remaining: u64,
 }
 
 impl Lowerer {
@@ -162,6 +173,57 @@ impl Lowerer {
             [source as usize, 0, offset, 1, 3, 1, 0],
         ));
     }
+
+    fn finish(
+        &mut self,
+        result: u32,
+        trap: Option<TrapCode>,
+        remaining: u64,
+        fuel_limit: u64,
+    ) -> Result<()> {
+        self.reveal(result, 0);
+        // No stack values are needed after the result is written. Trap exits use constants
+        // only, so their allocation must not depend on the success path's stack aliases.
+        self.stack.clear();
+        self.scratch.clear();
+        let consumed = fuel_limit - remaining;
+        let values = [
+            trap.map_or(0, |code| code as u32 + 1),
+            consumed as u32,
+            (consumed >> 32) as u32,
+            remaining as u32,
+            (remaining >> 32) as u32,
+            0,
+            0,
+        ];
+        for (i, value) in values.into_iter().enumerate() {
+            let reg = self.register(Some(value))?;
+            self.reveal(reg, 4 * (i + 1));
+        }
+        self.emit(Instruction {
+            opcode: SystemOpcode::TERMINATE.global_opcode(),
+            ..Default::default()
+        });
+        Ok(())
+    }
+
+    fn patch_branch(&mut self, at: usize, target: usize) -> Result<()> {
+        let distance = target
+            .checked_sub(at)
+            .context("backward internal branch is unsupported")?
+            .checked_mul(DEFAULT_PC_STEP as usize)
+            .context("branch offset overflow")?;
+        ensure!(
+            distance < (1 << 20),
+            "internal branch exceeds prototype bound"
+        );
+        self.exe.program.instructions_and_debug_infos[at]
+            .as_mut()
+            .unwrap()
+            .0
+            .c = F::new(distance as u32);
+        Ok(())
+    }
 }
 
 pub(crate) fn lower(
@@ -176,6 +238,7 @@ pub(crate) fn lower(
         stack: Vec::new(),
         scratch: Vec::new(),
         peak: 0,
+        exits: Vec::new(),
     };
     for &value in inputs {
         let reg = lowerer.register(Some(value))?;
@@ -183,7 +246,7 @@ pub(crate) fn lower(
     }
     // Initial-memory commitment binds the canonical code identity and the entire invocation,
     // including unused inputs. The verifier reconstructs this memory and the lowered program.
-    let mut metadata = b"rwasm-openvm/statement/v2\0".to_vec();
+    let mut metadata = b"rwasm-openvm/statement/v3\0".to_vec();
     metadata.extend_from_slice(&program.code_hash);
     metadata.extend_from_slice(&fuel_limit.to_le_bytes());
     metadata.extend_from_slice(&(inputs.len() as u32).to_le_bytes());
@@ -196,6 +259,7 @@ pub(crate) fn lower(
             .init_memory
             .insert((2, METADATA_ADDRESS + i as u32), byte);
     }
+    memory::initialize(&mut lowerer, program);
 
     let mut pc = program.module.source_pc as usize;
     let mut remaining = fuel_limit;
@@ -215,7 +279,7 @@ pub(crate) fn lower(
         pc += 1;
         match opcode {
             Opcode::ReturnCallInternal(target) => pc = target as usize,
-            Opcode::SignatureCheck(_) => {} // No imported/indirect calls can establish last_signature.
+            Opcode::SignatureCheck(signature) => lowerer.signature_check(signature, remaining)?,
             Opcode::StackCheck(height) => {
                 ensure!(
                     lowerer.stack.len() + height as usize <= MAX_STACK_SLOTS,
@@ -265,6 +329,7 @@ pub(crate) fn lower(
                 }
             }
             opcode if integer::supported(opcode) => lowerer.integer(opcode)?,
+            opcode if memory::supported(opcode) => lowerer.memory(opcode, remaining)?,
             Opcode::Unreachable => {
                 trap = Some(TrapCode::UnreachableCodeReached);
                 break;
@@ -289,25 +354,15 @@ pub(crate) fn lower(
     } else {
         0
     };
-    lowerer.reveal(result, 0);
-    let consumed = fuel_limit - remaining;
-    let values = [
-        trap.map_or(0, |code| code as u32 + 1),
-        consumed as u32,
-        (consumed >> 32) as u32,
-        remaining as u32,
-        (remaining >> 32) as u32,
-        0,
-        0,
-    ];
-    for (i, value) in values.into_iter().enumerate() {
-        let reg = lowerer.register(Some(value))?;
-        lowerer.reveal(reg, 4 * (i + 1));
+    lowerer.finish(result, trap, remaining, fuel_limit)?;
+    let exits = std::mem::take(&mut lowerer.exits);
+    for exit in exits {
+        let target = lowerer.exe.program.len();
+        for branch in exit.branches {
+            lowerer.patch_branch(branch, target)?;
+        }
+        lowerer.finish(0, Some(exit.trap), exit.remaining, fuel_limit)?;
     }
-    lowerer.emit(Instruction {
-        opcode: SystemOpcode::TERMINATE.global_opcode(),
-        ..Default::default()
-    });
     let stats = LoweringStats {
         canonical_opcodes: program.module.code_section.len(),
         visited_opcodes: visited,

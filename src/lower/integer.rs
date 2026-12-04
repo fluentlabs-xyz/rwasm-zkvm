@@ -43,7 +43,7 @@ pub(crate) fn supported(opcode: Opcode) -> bool {
 }
 
 impl Lowerer {
-    fn compute(&mut self, opcode: impl LocalOpcode, dest: u32, lhs: u32, rhs: u32) {
+    pub(super) fn compute(&mut self, opcode: impl LocalOpcode, dest: u32, lhs: u32, rhs: u32) {
         self.emit(Instruction::from_usize(
             opcode.global_opcode(),
             [dest as usize, lhs as usize, rhs as usize, 1, 1],

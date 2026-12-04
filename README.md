@@ -48,17 +48,22 @@ Create the receipt's parent directory first. Inputs are unsigned 32-bit bit patt
 - Wrapping i32 add/sub/mul and bitwise and/or/xor.
 - i32 equality, signed/unsigned comparisons, shifts and rotates with Wasm shift masking.
 - i32 leading/trailing zero counts, population count, 8/16-bit sign extension and `select`.
+- One fixed-size memory32, up to 4 pages (256 KiB), active constant-offset data segments and `memory.size`.
+- i32 8/16/32-bit loads/stores, including unaligned access, signed narrow loads and proved bounds traps.
+- An explicit pending-signature latch, with proved consumption and `BadSignature` handling; fresh invocations start with no pending signature.
 - The canonical entrypoint tail jump, signature marker, stack reservation, and return.
 - Static fuel charges, out-of-fuel, and explicit terminal traps, with exact consumed and remaining fuel.
 - Bounds: 1 MiB Wasm input, 4,096 compiled opcodes/static control steps, 256 stack slots, a 32 KiB committed constant pool, and at most 31 live physical registers including intermediate values. Register spilling is not implemented; excessive pressure is rejected explicitly.
 
-Unsupported instructions are rejected across the entire compiled module before lowering, even if a particular fuel limit would stop execution before reaching them. Imports, Wasm linear memory, tables, globals, start functions, conditional control flow, division/remainder, and indirect calls are rejected. The initial implementation has public invocation inputs and no external host state.
+Unsupported instructions are rejected across the entire compiled function before lowering, even if a particular fuel limit would stop execution before reaching them. The compiler's complete memory initializer is separately matched against the committed initial image. Imports, memory growth during execution, bulk memory operations, passive segments, tables, globals, start functions, conditional guest control flow, division/remainder, and indirect calls are rejected. The implementation has public invocation inputs, fresh instance memory and no external host state.
 
-Stack operations resolve to physical RV32 register aliases. Dead registers are reused, live aliases are preserved, and constants are loaded from committed read-only main memory. The lowerer does not evaluate input-dependent arithmetic. Fuel and terminal status can be determined statically for this subset; extending to dynamic control flow requires proving those transitions, not continuing to precompute them on the host.
+Stack operations resolve to physical RV32 register aliases. Dead registers are reused, live aliases are preserved, and constants are loaded from committed read-only main memory. The lowerer does not evaluate input-dependent arithmetic or addresses. Guest memory is isolated from metadata, constants and runtime state. Bounds checks and signature checks use proved branches into trap exits that publish the correct fuel prefix. Guest control flow remains static; its normal-path fuel charges are resolved during lowering.
 
 See [integer lowering](docs/integer-lowering.md) for the proved instruction sequences, edge cases and validation. Composite operations reserve consumed operands and intermediate registers until their last read. `fixtures/bitmix.wat` exercises rotates, arithmetic shifts, bit counts, sign extension, signed comparison and selection in one program.
 
-The current register/memory layout uses statement domain `v2`. Receipts from the initial local `f0c0559` prototype must be regenerated; the verifier recomputes the new executable commitment.
+See [store state and memory](docs/store-state.md) for the memory layout, initialization binding, traps and signature-check scope. `fixtures/memory.wat` demonstrates an unaligned store/load or a proved bounds trap depending on its input address.
+
+The current store layout uses statement domain `v3`. Earlier `v1`/`v2` receipts must be regenerated; the verifier recomputes the new executable commitment.
 
 ## Proof statement and trust boundary
 
@@ -70,7 +75,7 @@ OpenVM's production App parameter constructor is used, targeting its documented 
 
 ## Validation
 
-`make test` runs release-mode tests including canonical-interpreter differential execution, wrapping arithmetic, signed/unsigned boundaries, shift masking, bit counts, selection, register aliases, fuel boundaries, traps, real proof round trips, and rejection of changed code, inputs, fuel, output claims, and public values.
+`make test` runs release-mode tests including canonical-interpreter differential execution, integer edge cases, complete memory snapshots, unaligned/boundary accesses, atomic trapping stores, fuel, signature-latch behavior, real proof round trips, and rejection of changed code, initial state, inputs, fuel, output claims, and public values.
 
 `tests/differential.rs` executes the OpenVM instructions without proving so it can cover many cases quickly. `tests/proof.rs` produces cryptographic proofs; it does not substitute a mock constraint check.
 
@@ -79,6 +84,8 @@ OpenVM's production App parameter constructor is used, targeting its documented 
 See the [measured CPU comparison](docs/benchmarks/2026-12-04-openvm-sp1-cpu.md) and [benchmark methodology](benchmarks/README.md) for the matched native OpenVM versus SP1-interpreter runs, pinned versions, build commands and limitations. The SP1 integration is optional and has separate dependency lockfiles.
 
 The [native rWasm SP1 fork assessment](docs/benchmarks/2026-12-04-sp1-native.md) covers the dedicated rWasm AIR fork separately, including reproducible bring-up failures and the statement differences that prevent a matched timing comparison.
+
+Historical measurements use their recorded source snapshots. The current `v3` store-state layout changes native receipts and traces; its [memory smoke record](docs/benchmarks/2026-12-04-memory-macos-arm64.json) is a correctness sample rather than an updated cross-backend benchmark.
 
 ## Next milestones
 

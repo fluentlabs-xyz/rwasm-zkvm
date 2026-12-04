@@ -28,7 +28,7 @@ The current implementation has 31 writable registers and no spilling. Intermedia
 
 `tests/proof.rs` proves a combined program containing all 22 new opcodes and verifies that the shift and less-than AIRs appear in its trace metrics. It rejects changed input, fuel, code and claimed results. Two additional real proofs exercise `fixtures/bitmix.wat` at zero-count and high-bit boundaries. Existing wrapping arithmetic, trap, fuel and long-chain proof tests remain in the suite.
 
-A separate [single-proof smoke record](benchmarks/2026-12-04-bitmix-macos-arm64.json) saves the combined fixture's outcome, trace cells, proof size, timings, fresh-process verification and source/binary fingerprints. It is a correctness sample, not a throughput benchmark or a new cross-VM comparison. The suite has 17 tests, including five real-proof tests that generate seven proofs.
+A historical [single-proof smoke record](benchmarks/2026-12-04-bitmix-macos-arm64.json) saves the integer-only milestone's outcome, trace cells, proof size, timings, fresh-process verification and source/binary fingerprints. It uses statement `v2` and is a correctness sample, not a throughput benchmark or a new cross-VM comparison. The later [store-state milestone](store-state.md) expands the tests and uses statement `v3`.
 
 To reproduce that fixture:
 
@@ -39,8 +39,8 @@ RAYON_NUM_THREADS=8 target/release/rwasm-native-bench fixtures/bitmix.wat main 1
 RAYON_NUM_THREADS=8 target/release/rwasm-openvm verify fixtures/bitmix.wat main 10000 artifacts/integer/bitmix.bin 2147483648 4294967295 2
 ```
 
-The `v2` statement and prior instruction sequences remain compatible; an existing serialized 512-add receipt was also checked in a fresh verifier process. The dependency pins, public-output layout and default proof configuration are unchanged. These tests support the implementation but are not a lowering soundness proof or audit.
+At the integer-only commit `274639e`, the `v2` statement and prior instruction sequences stayed compatible; an existing serialized 512-add receipt was checked in a fresh verifier process. The current `v3` store layout requires those receipts to be regenerated. Dependency pins, public-output layout and default proof configuration remain unchanged. These tests support the implementation but are not a lowering soundness proof or audit.
 
 ## Remaining work
 
-This completes the nontrapping operations needed by the current i32-only subset. Division and remainder require authenticated input-dependent traps, including zero divisors and signed division overflow. Conditional branches, loops and calls require dynamic control/fuel transitions and stack state at joins. Linear memory, tables, host state, Fluent workloads and block proofs remain separate milestones.
+This completes the nontrapping operations needed by the current i32-only subset. Division and remainder require authenticated input-dependent traps, including zero divisors and signed division overflow. Conditional branches, loops and calls require dynamic control/fuel transitions and stack state at joins. Fixed-size linear memory and internal trap branches are covered by the later store-state milestone; growth, tables, host state, Fluent workloads and block proofs remain outstanding.

@@ -1,0 +1,134 @@
+{
+  "schema": "rwasm-zkvm/store-state-smoke/v1",
+  "date": "2026-12-04",
+  "statement_domain": "rwasm-openvm/statement/v3",
+  "host": {
+    "cpu": "Apple M5 Max",
+    "memory_bytes": 51539607552,
+    "os": "Darwin",
+    "arch": "arm64",
+    "metadata_python_arch": "x86_64"
+  },
+  "threads_requested": 8,
+  "samples_per_case": 1,
+  "warmups": 0,
+  "scope": "serial correctness proofs, not a throughput or cross-backend benchmark",
+  "source_sha256": "4cb0ba5821605f4f6f9846b57cabee6fd7b0077ebe21093a631d8ab10f3608b3",
+  "source_fingerprint_patterns": [
+    "src/**/*.rs",
+    "tests/**/*.rs",
+    "fixtures/*.wat",
+    "examples/*.rs",
+    "Cargo.*",
+    "rust-toolchain.toml"
+  ],
+  "runner_sha256": "b1b0d1a4a9b3789e45267d51545387a6e4bc44042058c294349decd518005b4f",
+  "verifier_sha256": "b2ef242573d7daac0c946b12402c32e0941e9e0a8f8fa46bdd57d7dad39889ef",
+  "workload": "fixtures/memory.wat",
+  "workload_sha256": "77bcc8ec7e1a029b3ca19df8304576ad01a2dcaba9017ca6e83d74eb61080235",
+  "cases": [
+    {
+      "name": "unaligned",
+      "entrypoint": "main",
+      "inputs": [
+        1,
+        2271560481
+      ],
+      "fuel_limit": 1000,
+      "receipt_sha256": "ec014da16e259c14b21798fb1aee8a1c891a06cbcdbbfe8d1f7494ecae74841a",
+      "report": {
+        "backend": "openvm-native",
+        "canonical_reference_matches": true,
+        "compilation_ms": 2.462709,
+        "device": "cpu",
+        "execution_ms": 0.146583,
+        "includes": "direct lowered instructions, authenticated invocation memory and result/fuel/status outputs",
+        "keygen_ms": 15.989083,
+        "lowering": {
+          "canonical_opcodes": 25,
+          "openvm_instructions": 98,
+          "peak_stack_slots": 4,
+          "visited_opcodes": 12
+        },
+        "outcome": {
+          "fuel_consumed": 8,
+          "fuel_remaining": 992,
+          "result": 2271560481,
+          "trap": null
+        },
+        "padded_trace_cells": 3893208,
+        "preparation_ms": 124.933,
+        "proof_type": "app-unaggregated",
+        "proving_ms": 789.1074169999999,
+        "receipt_bytes": 527504,
+        "schema": "rwasm-zkvm/backend-benchmark/v1",
+        "verification_ms": 152.286042,
+        "version": "v2.1.0"
+      },
+      "fresh_process_verification": {
+        "outcome": {
+          "fuel_consumed": 8,
+          "fuel_remaining": 992,
+          "result": 2271560481,
+          "trap": null
+        },
+        "verification_ms": 167.379542,
+        "verified": true
+      }
+    },
+    {
+      "name": "bounds-trap",
+      "entrypoint": "main",
+      "inputs": [
+        65533,
+        25
+      ],
+      "fuel_limit": 1000,
+      "receipt_sha256": "5e8c72686440b340a57466bcedacd513b0e2cf629dc0ba28525661b3a1db854c",
+      "report": {
+        "backend": "openvm-native",
+        "canonical_reference_matches": true,
+        "compilation_ms": 0.15075,
+        "device": "cpu",
+        "execution_ms": 0.06983299999999999,
+        "includes": "direct lowered instructions, authenticated invocation memory and result/fuel/status outputs",
+        "keygen_ms": 8.265458,
+        "lowering": {
+          "canonical_opcodes": 25,
+          "openvm_instructions": 98,
+          "peak_stack_slots": 4,
+          "visited_opcodes": 12
+        },
+        "outcome": {
+          "fuel_consumed": 8,
+          "fuel_remaining": 992,
+          "result": 0,
+          "trap": 1
+        },
+        "padded_trace_cells": 3889426,
+        "preparation_ms": 114.891042,
+        "proof_type": "app-unaggregated",
+        "proving_ms": 811.791833,
+        "receipt_bytes": 526522,
+        "schema": "rwasm-zkvm/backend-benchmark/v1",
+        "verification_ms": 154.55675,
+        "version": "v2.1.0"
+      },
+      "fresh_process_verification": {
+        "outcome": {
+          "fuel_consumed": 8,
+          "fuel_remaining": 992,
+          "result": 0,
+          "trap": 1
+        },
+        "verification_ms": 163.556708,
+        "verified": true
+      }
+    }
+  ],
+  "legacy_v2": {
+    "rejected": true,
+    "returncode": 1,
+    "reason": "Error: canonical executable commitment mismatch"
+  }
+}

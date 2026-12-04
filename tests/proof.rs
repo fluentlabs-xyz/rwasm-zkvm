@@ -199,3 +199,78 @@ fn bitmix_fixture_proves_zero_and_masked_shift_boundaries() -> Result<()> {
     }
     Ok(())
 }
+
+#[test]
+fn real_memory_proofs_cover_unaligned_accesses_and_dynamic_traps() -> Result<()> {
+    let wasm = wat::parse_str(include_str!("../fixtures/memory.wat"))?;
+    let program = RwasmProgram::compile(&wasm, "main")?;
+    let mut prover = CpuProver::new()?;
+    for inputs in [
+        [1, 0x8765_4321],
+        [65532, u32::MAX],
+        [65533, 25],
+        [u32::MAX, 25],
+    ] {
+        let fuel = 1000;
+        let (receipt, _) = prover.prove(&program, &inputs, fuel)?;
+        assert_eq!(
+            prover.verify(&program, &inputs, fuel, &receipt)?,
+            program.execute_reference(&inputs, fuel)?
+        );
+        let decoded = Receipt::from_bytes(&receipt.to_bytes()?)?;
+        assert_eq!(
+            prover.verify(&program, &inputs, fuel, &decoded)?,
+            receipt.outcome
+        );
+        assert!(prover
+            .verify(
+                &program,
+                &[inputs[0].wrapping_sub(1), inputs[1]],
+                fuel,
+                &receipt
+            )
+            .is_err());
+        assert!(prover
+            .verify(&program, &inputs, fuel - 1, &receipt)
+            .is_err());
+    }
+    let narrow = RwasmProgram::compile(
+        &wat::parse_str(
+            r#"(module (memory 1)
+        (func (export "main") (param i32 i32) (result i32)
+            local.get 0 local.get 1 i32.store16
+            local.get 0 i32.load16_s local.get 0 i32.load16_u i32.xor
+            local.get 0 i32.load8_s i32.xor local.get 0 i32.load8_u i32.xor
+            i32.const 9 local.get 1 i32.store8
+            i32.const 9 i32.load8_u i32.xor memory.size i32.xor))"#,
+        )?,
+        "main",
+    )?;
+    let inputs = [3, 0x1234_80ff];
+    let (receipt, _) = prover.prove(&narrow, &inputs, 1000)?;
+    assert_eq!(
+        prover.verify(&narrow, &inputs, 1000, &receipt)?,
+        narrow.execute_reference(&inputs, 1000)?
+    );
+    Ok(())
+}
+
+#[test]
+fn memory_proofs_bind_initial_data_and_memory_size() -> Result<()> {
+    let source = include_str!("../fixtures/memory.wat");
+    let program = RwasmProgram::compile(&wat::parse_str(source)?, "main")?;
+    let mut prover = CpuProver::new()?;
+    let inputs = [1, 0x1234_5678];
+    let (mut receipt, _) = prover.prove(&program, &inputs, 1000)?;
+    for changed in [
+        source.replace("\\01", "\\02"),
+        source.replace("(memory 1)", "(memory 2)"),
+    ] {
+        let other = RwasmProgram::compile(&wat::parse_str(changed)?, "main")?;
+        assert_eq!(other.execute_reference(&inputs, 1000)?, receipt.outcome);
+        assert!(prover.verify(&other, &inputs, 1000, &receipt).is_err());
+    }
+    receipt.outcome.result ^= 1;
+    assert!(prover.verify(&program, &inputs, 1000, &receipt).is_err());
+    Ok(())
+}

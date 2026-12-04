@@ -61,7 +61,7 @@ fn locals_constants_and_explicit_traps_match() -> Result<()> {
 #[test]
 fn unsupported_programs_and_signatures_fail_explicitly() -> Result<()> {
     for source in [
-        r#"(module (memory 1) (func (export "main") (result i32) i32.const 0))"#,
+        r#"(module (memory 5) (func (export "main") (result i32) i32.const 0))"#,
         r#"(module (import "host" "f" (func)) (func (export "main") (result i32) i32.const 0))"#,
         r#"(module (func (export "main") (param i64) (result i32) i32.const 0))"#,
         r#"(module (func (export "main") (param i32) (result i32) local.get 0 if (result i32) i32.const 1 else i32.const 2 end))"#,

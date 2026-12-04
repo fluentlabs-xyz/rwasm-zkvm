@@ -110,6 +110,29 @@ impl CpuProver {
         inputs: &[u32],
         fuel_limit: u64,
     ) -> Result<ExecutionOutcome> {
+        Ok(self
+            .execute_lowered_inner(program, inputs, fuel_limit, false)?
+            .0)
+    }
+
+    /// Diagnostic interpreter snapshot. These bytes are not a separately authenticated
+    /// output API; real proofs bind the complete final memory root internally.
+    pub fn execute_lowered_with_memory(
+        &self,
+        program: &RwasmProgram,
+        inputs: &[u32],
+        fuel_limit: u64,
+    ) -> Result<(ExecutionOutcome, Vec<u8>)> {
+        self.execute_lowered_inner(program, inputs, fuel_limit, true)
+    }
+
+    fn execute_lowered_inner(
+        &self,
+        program: &RwasmProgram,
+        inputs: &[u32],
+        fuel_limit: u64,
+        snapshot: bool,
+    ) -> Result<(ExecutionOutcome, Vec<u8>)> {
         let lowered = lower(program, inputs, fuel_limit)?;
         let vm = self
             .vm
@@ -121,7 +144,23 @@ impl CpuProver {
         // SAFETY: address space 3 is configured with PUBLIC_VALUES bytes, the address is zero,
         // and the generated program writes exactly that fixed output region before terminating.
         let bytes = unsafe { state.memory.read::<u8, PUBLIC_VALUES>(3, 0) };
-        ExecutionOutcome::decode(&bytes.map(F::from_u8))
+        let outcome = ExecutionOutcome::decode(&bytes.map(F::from_u8))?;
+        let mut memory = Vec::new();
+        if snapshot {
+            let length = program.memory.as_ref().map_or(0, Vec::len);
+            memory.reserve(length);
+            for offset in (0..length).step_by(4) {
+                // SAFETY: the compiler limits memory to four pages, this dedicated region
+                // fits address space 2, and page lengths/offsets are multiples of four.
+                let word = unsafe {
+                    state
+                        .memory
+                        .read::<u8, 4>(2, crate::lower::memory::GUEST_MEMORY_BASE + offset as u32)
+                };
+                memory.extend_from_slice(&word);
+            }
+        }
+        Ok((outcome, memory))
     }
 
     pub fn prove(
@@ -228,5 +267,97 @@ impl CpuProver {
             "claimed outcome differs from authenticated output"
         );
         Ok(authenticated)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::lower::memory::{SIGNATURE_INDEX, SIGNATURE_PRESENT};
+
+    #[test]
+    fn pending_signature_is_consumed_and_mismatches_have_real_proofs() -> Result<()> {
+        let program = RwasmProgram::compile(
+            &wat::parse_str(r#"(module (func (export "main") (result i32) i32.const 7))"#)?,
+            "main",
+        )?;
+        let signature = program
+            .opcodes()
+            .iter()
+            .find_map(|opcode| match opcode {
+                rwasm::Opcode::SignatureCheck(index) => Some(*index),
+                _ => None,
+            })
+            .unwrap();
+        let fuel = 1000;
+        let mut prover = CpuProver::new()?;
+        // The public invocation API only permits None. These isolated component
+        // fixtures exercise a future caller's committed latch, without accepting
+        // arbitrary caller state as a canonical fresh invocation.
+        for pending in [None, Some(signature), Some(signature.wrapping_add(1))] {
+            let mut lowered = lower(&program, &[], fuel)?;
+            for (address, value) in [
+                (SIGNATURE_PRESENT, u32::from(pending.is_some())),
+                (SIGNATURE_INDEX, pending.unwrap_or_default()),
+            ] {
+                for (i, byte) in value.to_le_bytes().into_iter().enumerate() {
+                    lowered
+                        .exe
+                        .init_memory
+                        .insert((2, address + i as u32), byte);
+                }
+            }
+            let expected = if pending.is_some_and(|index| index != signature) {
+                ExecutionOutcome {
+                    result: 0,
+                    trap: Some(rwasm::TrapCode::BadSignature as u8),
+                    fuel_consumed: 0,
+                    fuel_remaining: fuel,
+                }
+            } else {
+                program.execute_reference(&[], fuel)?
+            };
+            {
+                let vm = prover.vm.as_ref().unwrap();
+                let state = vm
+                    .interpreter(&lowered.exe)?
+                    .execute(Vec::<Vec<F>>::new(), None)?;
+                // SAFETY: the fixed, aligned store cell occupies four bytes in address space 2.
+                assert_eq!(
+                    unsafe { state.memory.read::<u8, 4>(2, SIGNATURE_PRESENT) },
+                    [0; 4]
+                );
+            }
+            let vm = prover.vm.take().unwrap();
+            let cached = vm.commit_program_on_device(&lowered.exe.program);
+            let expected_commit = compute_exe_commit_from_mem_config(
+                &cached.commitment,
+                &lowered.exe,
+                &vm.config().rv32i.system.memory_config,
+            );
+            let mut instance = VmInstance::new(vm, Arc::new(lowered.exe), cached)?;
+            let proof = instance.prove(Vec::<Vec<F>>::new())?;
+            let vm = &instance.vm;
+            let verified = verify_segments(&vm.engine, &prover.vk, &proof.per_segment)?;
+            assert_eq!(verified.exe_commit, expected_commit);
+            proof.user_public_values.verify(
+                &vm_poseidon2_hasher(),
+                vm.config().rv32i.system.memory_config.memory_dimensions(),
+                verified.final_memory_root,
+            )?;
+            let outcome = ExecutionOutcome::decode(&proof.user_public_values.public_values)?;
+            assert_eq!(outcome, expected);
+            prover.vm = Some(instance.vm);
+            let receipt = Receipt { outcome, proof };
+            if pending.is_some() {
+                assert!(
+                    prover.verify(&program, &[], fuel, &receipt).is_err(),
+                    "a non-fresh signature latch was accepted as a fresh invocation"
+                );
+            } else {
+                assert_eq!(prover.verify(&program, &[], fuel, &receipt)?, expected);
+            }
+        }
+        Ok(())
     }
 }
