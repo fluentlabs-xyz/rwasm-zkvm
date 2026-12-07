@@ -8,14 +8,11 @@ use rwasm::{
 use sha2::{Digest, Sha256};
 use wasmparser::{DataKind, ExternalKind, Operator, Parser, Payload, ValType};
 
-use crate::ExecutionOutcome;
+pub(crate) use crate::limits::MEMORY_PAGE_BYTES;
+use crate::{layout::MemoryLayout, ExecutionOutcome, ResourceLimits};
 
-pub const MAX_CODE_LEN: usize = 4096;
 pub const MAX_STACK_SLOTS: usize = 256;
 pub const MAX_INPUTS: usize = 16;
-pub const MAX_WASM_BYTES: usize = 1024 * 1024;
-pub const MAX_MEMORY_PAGES: usize = 4;
-pub const MEMORY_PAGE_BYTES: usize = 65536;
 pub const RUNTIME_REVISION: &str = "56625487d1afbcf4cc6eba9391ea48b2bb6b59d9";
 
 /// A validated, canonical compiler artifact. Raw decoded rWasm is deliberately not accepted.
@@ -28,25 +25,38 @@ pub struct RwasmProgram {
     pub(crate) code_hash: [u8; 32],
     pub(crate) memory: Option<Vec<u8>>,
     pub(crate) general: bool,
+    pub(crate) limits: ResourceLimits,
+    pub(crate) layout: MemoryLayout,
 }
 
-pub(crate) fn compilation_config(entrypoint: &str) -> CompilationConfig {
+pub(crate) fn compilation_config(entrypoint: &str, limits: ResourceLimits) -> CompilationConfig {
     CompilationConfig::default_strategy_compatible()
         .with_entrypoint_name(entrypoint.into())
         .with_consume_fuel(true)
-        .with_max_code_len(MAX_CODE_LEN as u32)
-        .with_max_allowed_memory_pages(MAX_MEMORY_PAGES as u32)
+        .with_max_code_len(limits.max_compiled_instructions)
+        .with_max_allowed_memory_pages(limits.max_memory_pages)
 }
 
 impl RwasmProgram {
     /// Validated pure rWasm with an i32 invocation ABI and a bounded fresh store.
     pub fn compile(wasm: &[u8], entrypoint: &str) -> Result<Self> {
+        Self::compile_with_limits(wasm, entrypoint, ResourceLimits::default())
+    }
+
+    pub fn compile_with_limits(
+        wasm: &[u8],
+        entrypoint: &str,
+        limits: ResourceLimits,
+    ) -> Result<Self> {
+        limits.validate()?;
         ensure!(
-            wasm.len() <= MAX_WASM_BYTES,
-            "Wasm exceeds the prototype input limit"
+            wasm.len() <= limits.max_wasm_bytes as usize,
+            "Wasm exceeds configured input limit of {} bytes",
+            limits.max_wasm_bytes
         );
-        let (module, constructor) = RwasmModule::compile(compilation_config(entrypoint), wasm)
-            .context("canonical rWasm compilation failed")?;
+        let (module, constructor) =
+            RwasmModule::compile(compilation_config(entrypoint, limits), wasm)
+                .context("canonical rWasm compilation failed")?;
         ensure!(constructor.is_none(), "constructor inputs are unsupported");
 
         let mut general = false;
@@ -89,8 +99,9 @@ impl RwasmProgram {
                             "only ordinary unshared memory32 is supported"
                         );
                         ensure!(
-                            ty.initial <= MAX_MEMORY_PAGES as u64,
-                            "initial memory exceeds the {MAX_MEMORY_PAGES}-page prototype limit"
+                            ty.initial <= u64::from(limits.max_memory_pages),
+                            "initial memory exceeds configured {}-page limit",
+                            limits.max_memory_pages
                         );
                         memory = Some(vec![0; ty.initial as usize * MEMORY_PAGE_BYTES]);
                         if ty.initial != 0 {
@@ -200,12 +211,16 @@ impl RwasmProgram {
             );
         }
         let mut hash = Sha256::new();
-        hash.update(b"rwasm-openvm/code/v1\0");
+        hash.update(b"rwasm-openvm/code/v2\0");
+        hash.update(limits.statement_bytes());
         hash.update(RUNTIME_REVISION.as_bytes());
         hash.update((entrypoint.len() as u64).to_le_bytes());
         hash.update(entrypoint.as_bytes());
         hash.update(module.serialize());
+        let layout = MemoryLayout::new(&module, limits)?;
         Ok(Self {
+            limits,
+            layout,
             input_count: signature.params().len(),
             module,
             wasm: wasm.to_vec(),
@@ -214,6 +229,10 @@ impl RwasmProgram {
             memory,
             general,
         })
+    }
+
+    pub fn limits(&self) -> ResourceLimits {
+        self.limits
     }
 
     pub fn code_hash(&self) -> [u8; 32] {
@@ -259,14 +278,16 @@ impl RwasmProgram {
         snapshot: bool,
     ) -> Result<(ExecutionOutcome, Vec<u8>)> {
         ensure!(inputs.len() == self.input_count, "input count mismatch");
-        let strategy =
-            StrategyDefinition::new_as_rwasm(compilation_config(&self.entrypoint), &self.wasm)?;
+        let strategy = StrategyDefinition::new_as_rwasm(
+            compilation_config(&self.entrypoint, self.limits),
+            &self.wasm,
+        )?;
         let mut executor = strategy.create_executor(
             Arc::new(ImportLinker::default()),
             (),
             always_failing_syscall_handler,
             Some(fuel_limit),
-            None,
+            Some(self.limits.max_memory_pages),
         )?;
         let params: Vec<_> = inputs.iter().map(|&x| Value::I32(x as i32)).collect();
         let mut result = [Value::I32(0)];

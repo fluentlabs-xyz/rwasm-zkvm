@@ -8,12 +8,9 @@ use openvm_rv32im_transpiler::{
 use rwasm::{Opcode, TrapCode};
 
 use super::{Lowerer, TrapExit};
-use crate::{
-    program::{MAX_MEMORY_PAGES, MEMORY_PAGE_BYTES},
-    RwasmProgram,
-};
+pub(crate) use crate::layout::GUEST_MEMORY_BASE;
+use crate::RwasmProgram;
 
-pub(crate) const GUEST_MEMORY_BASE: u32 = 1 << 16;
 pub(crate) const MEMORY_BYTES: u32 = 49152;
 pub(crate) const SIGNATURE_PRESENT: u32 = MEMORY_BYTES + 4;
 pub(crate) const SIGNATURE_INDEX: u32 = MEMORY_BYTES + 8;
@@ -44,7 +41,7 @@ pub(super) fn initialize(lowerer: &mut Lowerer, program: &RwasmProgram) {
         }
     }
     // A fresh invocation has no pending indirect-call signature. Guest stores can
-    // never reach these cells, the code metadata, or the constant pool.
+    // never reach these cells, the code metadata, or private runtime regions.
     for (address, value) in [
         (MEMORY_BYTES, memory.len() as u32),
         (SIGNATURE_PRESENT, 0),
@@ -106,7 +103,7 @@ impl Lowerer {
         let work = self.temporary(None)?;
         let constant = self.temporary(None)?;
         let required = u64::from(offset) + u64::from(width);
-        if required > (MAX_MEMORY_PAGES * MEMORY_PAGE_BYTES) as u64 {
+        if required > self.limits.memory_bytes() as u64 {
             self.trap_branch(Branch::BEQ, 0, 0, exit);
         } else {
             self.memory_instruction(Mem::LOADW, base, 0, MEMORY_BYTES);

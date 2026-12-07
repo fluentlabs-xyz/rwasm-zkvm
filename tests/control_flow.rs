@@ -91,7 +91,16 @@ fn recursion_limits_and_execution_budget_fail_without_forged_results() -> Result
     assert_eq!(prover.execute_lowered(&tail, &[1500], 100000)?, expected);
     let (receipt, _) = prover.prove(&tail, &[1500], 100000)?;
     assert_eq!(prover.verify(&tail, &[1500], 100000, &receipt)?, expected);
-    let p = compile(r#"(module (func (export "main") (result i32) loop br 0 end unreachable))"#)?;
+    let p = RwasmProgram::compile_with_limits(
+        &wat::parse_str(
+            r#"(module (func (export "main") (result i32) loop br 0 end unreachable))"#,
+        )?,
+        "main",
+        rwasm_openvm::ResourceLimits {
+            max_execution_steps: 64,
+            ..Default::default()
+        },
+    )?;
     assert_eq!(
         prover.execute_lowered(&p, &[], 10)?,
         p.execute_reference(&[], 10)?

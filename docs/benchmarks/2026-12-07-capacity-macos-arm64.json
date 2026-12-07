@@ -1,0 +1,233 @@
+{
+  "schema": "rwasm-openvm/capacity-validation/v1",
+  "date": "2026-12-07",
+  "base_commit": "d52b4f55c147b46eae7f469155ffe1d7c9622878",
+  "source_and_tests_sha256": "e3c185c6d10679e16f2b902cd9b3ac85db776a3ae43e15509684b0be271f6097",
+  "runtime_revision": "56625487d1afbcf4cc6eba9391ea48b2bb6b59d9",
+  "openvm_revision": "05f3b73e7294fbb6d38155abafc98f1fe2bcfb73",
+  "proof_parameters": "app_params_with_100_bits_security(20)",
+  "device": "cpu",
+  "host": {
+    "os": "Darwin",
+    "arch": "x86_64",
+    "logical_cpus": 18
+  },
+  "default_limits": {
+    "max_wasm_bytes": 16777216,
+    "max_compiled_instructions": 65536,
+    "max_memory_pages": 1024,
+    "max_execution_steps": 1048576,
+    "max_native_instructions": 1048576
+  },
+  "capacity_tests_passed": 9,
+  "command": "RAYON_NUM_THREADS=4 make capacity",
+  "cases": [
+    {
+      "case": "16mib-module",
+      "outcome": {
+        "fuel_consumed": 2,
+        "fuel_remaining": 99998,
+        "result": 42,
+        "trap": null
+      },
+      "lowering": {
+        "canonical_opcodes": 8,
+        "openvm_instructions": 30,
+        "peak_stack_slots": 1,
+        "visited_opcodes": 6
+      },
+      "preparation_ms": 213.662791,
+      "proving_ms": 1325.653625,
+      "prove_and_verify_ms": 1830.60175,
+      "receipt_bytes": 526451,
+      "segments": 1,
+      "padded_trace_cells": 3849512,
+      "receipt_sha256": "8cdadc9c66fc3437db6dd2baed74df8b4cb1101fe672fb47796cbcc8338b53ac",
+      "proof_verified": true
+    },
+    {
+      "case": "64mib-end-access",
+      "outcome": {
+        "fuel_consumed": 8,
+        "fuel_remaining": 99992,
+        "result": 2309737967,
+        "trap": null
+      },
+      "lowering": {
+        "canonical_opcodes": 20,
+        "openvm_instructions": 104,
+        "peak_stack_slots": 4,
+        "visited_opcodes": 12
+      },
+      "preparation_ms": 236.203375,
+      "proving_ms": 1258.2628339999999,
+      "prove_and_verify_ms": 1800.629875,
+      "receipt_bytes": 528493,
+      "segments": 1,
+      "padded_trace_cells": 3891944,
+      "receipt_sha256": "196b0959c433d85f2ca5c69336f05c2e533d50a137064a770208be04d1749f9c",
+      "proof_verified": true
+    },
+    {
+      "case": "64mib-end-trap",
+      "outcome": {
+        "fuel_consumed": 8,
+        "fuel_remaining": 99992,
+        "result": 0,
+        "trap": 1
+      },
+      "lowering": {
+        "canonical_opcodes": 20,
+        "openvm_instructions": 103,
+        "peak_stack_slots": 4,
+        "visited_opcodes": 12
+      },
+      "preparation_ms": 226.157208,
+      "proving_ms": 1208.034541,
+      "prove_and_verify_ms": 1734.0168330000001,
+      "receipt_bytes": 527329,
+      "segments": 1,
+      "padded_trace_cells": 3850978,
+      "receipt_sha256": "989bc087b96bcae796a0bc7394655935eccceed425f903b05a310b93ab725a2d",
+      "proof_verified": true
+    },
+    {
+      "case": "64mib-grown-memory",
+      "outcome": {
+        "fuel_consumed": 12,
+        "fuel_remaining": 99988,
+        "result": 287454020,
+        "trap": null
+      },
+      "lowering": {
+        "canonical_opcodes": 32,
+        "openvm_instructions": 572,
+        "peak_stack_slots": 8205,
+        "visited_opcodes": 32
+      },
+      "preparation_ms": 210.181083,
+      "proving_ms": 6554.824874999999,
+      "prove_and_verify_ms": 11053.865125,
+      "receipt_bytes": 528872,
+      "segments": 1,
+      "padded_trace_cells": 3919516,
+      "receipt_sha256": "65a26b103f1b718f0cf3ebb5f8aebd6da9d646fee2dfe1bd731654380af51d37",
+      "proof_verified": true
+    },
+    {
+      "case": "65536-opcode-program",
+      "outcome": {
+        "fuel_consumed": 65528,
+        "fuel_remaining": 34472,
+        "result": 17,
+        "trap": null
+      },
+      "lowering": {
+        "canonical_opcodes": 65536,
+        "openvm_instructions": 196607,
+        "peak_stack_slots": 2,
+        "visited_opcodes": 65534
+      },
+      "preparation_ms": 250.115625,
+      "proving_ms": 2920.349042,
+      "prove_and_verify_ms": 3515.178709,
+      "receipt_bytes": 696565,
+      "segments": 1,
+      "padded_trace_cells": 16300806,
+      "receipt_sha256": "d9d329c7cd8ab8e46dcc08221f5575bf1ffd07fabfc4a6cfc5131b381df98d7c",
+      "proof_verified": true
+    },
+    {
+      "case": "guest-store-isolation",
+      "outcome": {
+        "fuel_consumed": 39,
+        "fuel_remaining": 99961,
+        "result": 2309738013,
+        "trap": null
+      },
+      "lowering": {
+        "canonical_opcodes": 55,
+        "openvm_instructions": 1020,
+        "peak_stack_slots": 8205,
+        "visited_opcodes": 55
+      },
+      "preparation_ms": 215.879959,
+      "proving_ms": 6283.646792,
+      "prove_and_verify_ms": 10582.714834,
+      "receipt_bytes": 529574,
+      "segments": 1,
+      "padded_trace_cells": 4023564,
+      "receipt_sha256": "c493cb27d08139f6649bdad748603c93a03fc57905c52917c3b8df278913df0d",
+      "proof_verified": true
+    },
+    {
+      "case": "large-data-and-elements",
+      "outcome": {
+        "fuel_consumed": 30,
+        "fuel_remaining": 99970,
+        "result": 174,
+        "trap": null
+      },
+      "lowering": {
+        "canonical_opcodes": 64,
+        "openvm_instructions": 1168,
+        "peak_stack_slots": 8205,
+        "visited_opcodes": 64
+      },
+      "preparation_ms": 298.574541,
+      "proving_ms": 6471.270417000001,
+      "prove_and_verify_ms": 11071.923958,
+      "receipt_bytes": 529303,
+      "segments": 1,
+      "padded_trace_cells": 4035372,
+      "receipt_sha256": "e86b381e66b1e2c43253796ca8b8857105a253aee221858fe9a8260562edb893",
+      "proof_verified": true
+    },
+    {
+      "case": "long-native-branches",
+      "outcome": {
+        "fuel_consumed": 30,
+        "fuel_remaining": 99970,
+        "result": 42,
+        "trap": null
+      },
+      "lowering": {
+        "canonical_opcodes": 6032,
+        "openvm_instructions": 366397,
+        "peak_stack_slots": 8205,
+        "visited_opcodes": 6032
+      },
+      "preparation_ms": 301.036459,
+      "proving_ms": 6661.354875,
+      "prove_and_verify_ms": 11179.203583,
+      "receipt_bytes": 615940,
+      "segments": 1,
+      "padded_trace_cells": 10202568,
+      "receipt_sha256": "c45a638cdd4041d1246f0e3a1baab9f9525a0a8b1bc10bbeb2b9c5591d69a2b3",
+      "proof_verified": true
+    }
+  ],
+  "scope": "Single correctness samples collected with other regression proofs running concurrently. The 16 MiB input uses a custom section; 64 MiB memory is sparsely accessed; the maximum-code proof repeatedly sign-extends one word. These are not throughput or worst-case capacity guarantees.",
+  "fingerprint_paths": [
+    "Cargo.toml",
+    "Cargo.lock",
+    "Makefile",
+    "src/**/*.rs",
+    "tests/**/*.rs",
+    "e2e/**/*",
+    "fixtures/**/*"
+  ],
+  "standard_tests_passed": 53,
+  "full_upstream_proofs_verified": 374,
+  "binary_cli_scenarios_verified": 20,
+  "validation_commands_passed": [
+    "make build",
+    "make clippy",
+    "make fmt",
+    "make test",
+    "make capacity",
+    "make e2e-full",
+    "locked release binary build"
+  ],
+  "capacity_cli_example_verified": true
+}

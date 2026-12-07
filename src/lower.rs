@@ -2,19 +2,16 @@ use anyhow::{ensure, Context, Result};
 use openvm_instructions::{
     exe::VmExe,
     instruction::Instruction,
-    program::{Program, DEFAULT_PC_STEP},
+    program::{Program, DEFAULT_PC_STEP, MAX_ALLOWED_PC},
     LocalOpcode, SystemOpcode,
 };
-use openvm_rv32im_transpiler::Rv32LoadStoreOpcode;
+use openvm_rv32im_transpiler::{BaseAluOpcode, Rv32JalLuiOpcode, Rv32LoadStoreOpcode};
 use openvm_stark_backend::p3_field::PrimeField32;
 use openvm_stark_sdk::p3_baby_bear::BabyBear;
 use rwasm::{Opcode, TrapCode};
 use serde::{Deserialize, Serialize};
 
-use crate::{
-    program::{MAX_CODE_LEN, MAX_STACK_SLOTS},
-    RwasmProgram,
-};
+use crate::{program::MAX_STACK_SLOTS, ResourceLimits, RwasmProgram};
 
 pub(crate) mod general;
 pub(crate) mod integer;
@@ -79,13 +76,12 @@ pub(crate) struct LoweredProgram {
 /// No input-dependent computation is evaluated by the lowerer.
 struct Lowerer {
     exe: VmExe<F>,
-    next_constant: u32,
+    limits: ResourceLimits,
     stack: Vec<u32>,
     scratch: Vec<u32>,
     peak: usize,
     exits: Vec<TrapExit>,
     reserved: Vec<u32>,
-    constants: Option<std::collections::BTreeMap<u32, u32>>,
 }
 
 struct TrapExit {
@@ -118,35 +114,43 @@ impl Lowerer {
         Ok(address)
     }
 
+    fn check_capacity(&self) -> Result<()> {
+        ensure!(
+            self.exe.program.len() <= self.limits.max_native_instructions as usize,
+            "native instruction budget exceeded: limit {}",
+            self.limits.max_native_instructions
+        );
+        Ok(())
+    }
+
     fn constant(&mut self, address: u32, value: u32) -> Result<()> {
         ensure!(address != 0, "cannot overwrite the zero register");
-        let cached = self
-            .constants
-            .as_ref()
-            .and_then(|pool| pool.get(&value))
-            .copied();
-        let constant_address = if let Some(address) = cached {
-            address
+        // The ALU adapter permits a 16-bit word with an explicit 0/255 sign byte. Other words use the
+        // native LUI chip plus a low-bit OR; no bounded memory constant pool is needed.
+        if value <= 0xffff || value >= 0xffff_0000 {
+            self.emit(Instruction::from_usize(
+                BaseAluOpcode::OR.global_opcode(),
+                [address as usize, 0, (value & 0xff_ffff) as usize, 1, 0],
+            ));
         } else {
-            ensure!(
-                self.next_constant + 4 <= METADATA_ADDRESS,
-                "constant pool budget exceeded"
-            );
-            let address = self.next_constant;
-            self.next_constant += 4;
-            for (i, byte) in value.to_le_bytes().into_iter().enumerate() {
-                self.exe.init_memory.insert((2, address + i as u32), byte);
+            self.emit(Instruction::from_usize(
+                Rv32JalLuiOpcode::LUI.global_opcode(),
+                [address as usize, 0, (value >> 12) as usize, 1, 0, 1],
+            ));
+            if value & 0xfff != 0 {
+                self.emit(Instruction::from_usize(
+                    BaseAluOpcode::OR.global_opcode(),
+                    [
+                        address as usize,
+                        address as usize,
+                        (value & 0xfff) as usize,
+                        1,
+                        0,
+                    ],
+                ));
             }
-            if let Some(pool) = &mut self.constants {
-                pool.insert(value, address);
-            }
-            address
-        };
-        self.emit(Instruction::from_usize(
-            Rv32LoadStoreOpcode::LOADW.global_opcode(),
-            [address as usize, 0, constant_address as usize, 1, 2, 1, 0],
-        ));
-        Ok(())
+        }
+        self.check_capacity()
     }
 
     fn temporary(&mut self, initial: Option<u32>) -> Result<u32> {
@@ -228,8 +232,13 @@ impl Lowerer {
     fn patch_branch(&mut self, at: usize, target: usize) -> Result<()> {
         let distance = (target as i64 - at as i64) * i64::from(DEFAULT_PC_STEP);
         ensure!(
-            distance.unsigned_abs() < (1 << 20),
-            "internal branch exceeds prototype bound"
+            at < self.exe.program.len() && target <= self.exe.program.len(),
+            "invalid native branch target"
+        );
+        ensure!(
+            distance.unsigned_abs() < u64::from(F::ORDER_U32 / 2)
+                && (target as u64) * u64::from(DEFAULT_PC_STEP) <= u64::from(MAX_ALLOWED_PC),
+            "native branch exceeds unambiguous field/PC range"
         );
         self.exe.program.instructions_and_debug_infos[at]
             .as_mut()
@@ -256,14 +265,9 @@ pub(crate) fn lower(
     match lower_static(program, inputs, fuel_limit) {
         Ok(lowered) => Ok(lowered),
         Err(error)
-            if [
-                "register pressure",
-                "constant pool budget",
-                "prototype stack",
-                "prototype locals",
-            ]
-            .iter()
-            .any(|message| error.to_string().contains(message)) =>
+            if ["register pressure", "prototype stack", "prototype locals"]
+                .iter()
+                .any(|message| error.to_string().contains(message)) =>
         {
             general::lower(program, inputs, fuel_limit)
         }
@@ -274,13 +278,12 @@ pub(crate) fn lower(
 fn lower_static(program: &RwasmProgram, inputs: &[u32], fuel_limit: u64) -> Result<LoweredProgram> {
     let mut lowerer = Lowerer {
         exe: VmExe::new(Program::new_empty(0)),
-        next_constant: 0,
+        limits: program.limits,
         stack: Vec::new(),
         scratch: Vec::new(),
         peak: 0,
         exits: Vec::new(),
         reserved: Vec::new(),
-        constants: None,
     };
     for &value in inputs {
         let reg = lowerer.register(Some(value))?;
@@ -288,8 +291,9 @@ fn lower_static(program: &RwasmProgram, inputs: &[u32], fuel_limit: u64) -> Resu
     }
     // Initial-memory commitment binds the canonical code identity and the entire invocation,
     // including unused inputs. The verifier reconstructs this memory and the lowered program.
-    let mut metadata = b"rwasm-openvm/statement/v3\0".to_vec();
+    let mut metadata = b"rwasm-openvm/statement/v4\0".to_vec();
     metadata.extend_from_slice(&program.code_hash);
+    metadata.extend_from_slice(&program.limits.statement_bytes());
     metadata.extend_from_slice(&fuel_limit.to_le_bytes());
     metadata.extend_from_slice(&(inputs.len() as u32).to_le_bytes());
     for input in inputs {
@@ -309,7 +313,7 @@ fn lower_static(program: &RwasmProgram, inputs: &[u32], fuel_limit: u64) -> Resu
     let mut visited = 0;
     loop {
         ensure!(
-            visited < MAX_CODE_LEN,
+            visited < program.limits.max_execution_steps as usize,
             "static control flow exceeds the prototype bound"
         );
         visited += 1;
@@ -386,6 +390,7 @@ fn lower_static(program: &RwasmProgram, inputs: &[u32], fuel_limit: u64) -> Resu
         // A multi-instruction lowering must keep consumed operands and intermediate
         // registers alive until its final read, even when no stack alias remains.
         lowerer.scratch.clear();
+        lowerer.check_capacity()?;
     }
     let result = if trap.is_none() {
         ensure!(
@@ -405,6 +410,7 @@ fn lower_static(program: &RwasmProgram, inputs: &[u32], fuel_limit: u64) -> Resu
         }
         lowerer.finish(0, Some(exit.trap), exit.remaining, fuel_limit)?;
     }
+    lowerer.check_capacity()?;
     let stats = LoweringStats {
         canonical_opcodes: program.module.code_section.len(),
         visited_opcodes: visited,

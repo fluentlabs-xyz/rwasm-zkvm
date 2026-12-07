@@ -48,7 +48,7 @@ The native backend implements all **92 non-host opcodes in the pinned default rW
 - Multiple internal functions, branches, loops, branch tables, ordinary/tail calls, recursion and indirect calls with authenticated tables and signature checks.
 - All i32 operations, including division/remainder and their traps; canonical i64 snippets, widened limb operations and 128-bit arithmetic.
 - Mutable globals and tables, growth/fill/copy/init/drop, active and passive segments.
-- One memory32 up to 4 pages (256 KiB), growth, unaligned narrow/wide accesses, bulk operations and bounds traps.
+- One memory32 up to 1,024 pages (64 MiB), growth, unaligned narrow/wide accesses, bulk operations and bounds traps.
 - Exact u64 fuel accounting, including runtime stack charges, fuel underflow and high/low-word borrowing.
 - Public invocation ABI: up to 16 i32 parameters and exactly one i32 result. Internal functions may use i64 values. Start functions remain rejected.
 
@@ -56,9 +56,11 @@ The pinned **default** rWasm build disables floating-point execution. Its compil
 
 The straight-line path retains register-alias optimization. General control flow uses a proved operand stack, call stack and mutable store in isolated OpenVM main-memory regions. It executes the canonical initializer as native instructions and binds its data/elements and PC map through the executable commitment. Register/constant-pool pressure in the fast path selects this same native backend with a memory-backed operand stack.
 
-Bounds include 1 MiB Wasm, 4,096 canonical instructions, a 32 KiB deduplicated constant pool and the canonical stack/call limits. General execution is limited to 65,536 canonical blocks. Exceeding that service budget fails OpenVM execution and produces no valid receipt; it never substitutes an rWasm trap. These limits and all compilation settings are reconstructed by the verifier.
+The default [resource profile](docs/capacity.md) permits 16 MiB input Wasm, 65,536 canonical instructions, 1,048,576 native instructions and 64 MiB guest memory. General execution permits 1,048,576 canonical blocks. The first exhausted budget rejects the job; these maxima do not imply all maximum workloads have the same proving cost. Constants use native immediate/LUI instructions. Private regions are allocated after the entire configured guest-memory capacity using checked, aligned arithmetic. Exceeding that service budget fails OpenVM execution and produces no valid receipt; it never substitutes an rWasm trap. These limits and all compilation settings are reconstructed by the verifier.
 
-See [integer lowering](docs/integer-lowering.md), [store state](docs/store-state.md), and [general lowering](docs/general-lowering.md). Straight-line statements retain domain `v3`; general statements use `general/v1`. Executable reconstruction determines compatibility; old benchmark receipts retain their historical source snapshots.
+See [integer lowering](docs/integer-lowering.md), [store state](docs/store-state.md), and [general lowering](docs/general-lowering.md). Straight-line statements use domain `v4`; general statements use `general/v2`, and code identity uses `code/v2`. Resource policies are authenticated. Earlier receipts must be regenerated. Executable reconstruction determines compatibility; old benchmark receipts retain their historical source snapshots.
+
+The library offers `RwasmProgram::compile_with_limits` with `ResourceLimits`. CLI users can pass `--limits limits.json` after `prove` or `verify`; omitted fields use the default profile. Both sides must use the same limits. See [capacity and examples](docs/capacity.md).
 
 ## Proof statement and trust boundary
 
@@ -69,6 +71,8 @@ The verifier reconstructs canonical compilation and lowering from the expected W
 OpenVM's production App parameter constructor is used, targeting its documented 100-bit proof-system security. This prototype and the semantic lowering have not been audited. There is no recursive aggregation, settlement wrapper, authenticated Fluent state transition, or whole-chain post-quantum security claim.
 
 ## Validation
+
+`make capacity` runs exact input/code/native/memory boundary tests and real proofs for large memory, expanded data/elements, runtime isolation and long native branches.
 
 `make test` runs release-mode tests including canonical-interpreter differential execution, integer edge cases, complete memory snapshots, unaligned/boundary accesses, atomic trapping stores, fuel, signature-latch behavior, real proof round trips, and rejection of changed code, initial state, inputs, fuel, output claims, and public values.
 
@@ -82,7 +86,7 @@ See the [measured CPU comparison](docs/benchmarks/2026-12-04-openvm-sp1-cpu.md) 
 
 The [native rWasm SP1 fork assessment](docs/benchmarks/2026-12-04-sp1-native.md) covers the dedicated rWasm AIR fork separately, including reproducible bring-up failures and the statement differences that prevent a matched timing comparison.
 
-Historical measurements use their recorded source snapshots. The current `v3` store-state layout changes native receipts and traces; its [memory smoke record](docs/benchmarks/2026-12-04-memory-macos-arm64.json) is a correctness sample rather than an updated cross-backend benchmark.
+Historical measurements use their recorded source snapshots. The historical `v3` store-state layout changed native receipts and traces; its [memory smoke record](docs/benchmarks/2026-12-04-memory-macos-arm64.json) is a correctness sample rather than an updated cross-backend benchmark.
 
 ## Next milestones
 

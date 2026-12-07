@@ -128,7 +128,7 @@ fn dynamic_memory_trap_skips_later_traps_stores_and_fuel() -> Result<()> {
 #[test]
 fn unsupported_store_features_and_initialization_fail_before_execution() -> Result<()> {
     for source in [
-        r#"(module (memory 5) (func (export "main") (result i32) i32.const 0))"#,
+        r#"(module (memory 1025) (func (export "main") (result i32) i32.const 0))"#,
         r#"(module (memory 1) (data (i32.const 65535) "ab") (func (export "main") (result i32) i32.const 0))"#,
     ] {
         assert!(

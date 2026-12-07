@@ -20,6 +20,6 @@ Remaining boundaries:
 - Host imports/calls, host interruption and halt statuses are rejected by request. There are no unauthenticated host-response witnesses.
 - The optional FPU extension contains 70 additional variants and is disabled in this pinned canonical build. Floating-point arithmetic is not implemented. The default compiler's explicit `IllegalOpcode` behavior is preserved; this is not floating-point support.
 - The public invocation ABI remains at most 16 i32 inputs and one i32 output. Internal functions can use i64 and multiple results. Start functions remain rejected.
-- Prototype limits remain: one four-page memory, 1 MiB Wasm, 4,096 canonical instructions, canonical stack/call bounds, bounded constant/native-code sizes and a general execution service budget. This is not full Wasm conformance.
+- Prototype limits remain: one 64 MiB memory, 16 MiB Wasm, 65,536 canonical instructions, 1,048,576 native instructions, canonical stack/call bounds and a 1,048,576-block general execution budget; smaller authenticated profiles are configurable. This is not full Wasm conformance.
 
 Real proof generation, interpreter differential checks, classification coverage and full conformance are distinct. Passing the inventory alone does not prove semantic correctness. See `artifacts/e2e/` for execution/proof reports and the recorded validation command log for the current checkout.

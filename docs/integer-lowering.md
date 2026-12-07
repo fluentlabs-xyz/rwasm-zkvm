@@ -14,13 +14,13 @@ The native backend supports the complete base i32 arithmetic/selection set, incl
 | `ctz` | Population count of wrapping `(x & -x) - 1` | `ctz(0) = 32` |
 | `select` | Convert the condition to a boolean and then an all-zero/all-one mask; select through XOR/AND | Every nonzero i32 condition selects the first value, including negative values |
 
-All constants are committed with the invocation and loaded through proved memory accesses. Both the prover and verifier independently regenerate the same instruction sequences. The code identity still uses the pinned rWasm 0.7.3 compiler/runtime revision.
+Constants are committed directly in the native instructions. Both the prover and verifier independently regenerate the same instruction sequences. The code identity still uses the pinned rWasm 0.7.3 compiler/runtime revision.
 
 ## Registers and bounds
 
 The stack retains physical register aliases. A single-instruction binary operation may reuse a consumed source register because RV32 reads its operands before writing the result. Composite operations additionally reserve their consumed sources and intermediate registers. These reservations are released after each canonical opcode, while any result or other live alias remains protected by the stack.
 
-The optimized path has 31 writable registers; intermediate values count against that limit. When register pressure exceeds it, lowering selects the general native path with a memory-backed operand stack. The constant pool occupies at most 32 KiB before the separate invocation metadata region. The general path deduplicates constants and is also used when the optimized path exceeds its pool. Exceeding the general pool or native-code budget remains an explicit error.
+The optimized path has 31 writable registers; intermediate values count against that limit. When register pressure exceeds it, lowering selects the general native path with a memory-backed operand stack. Constants use OpenVM ALU immediates when the word has zero/one upper limbs, or native LUI followed by a low-bit OR. The immediate adapter requires its third byte to be 0 or 255; an arbitrary 24-bit immediate is invalid. There is no fixed-size constant pool. Native-code expansion is independently capped by the authenticated resource profile.
 
 ## Validation
 
@@ -39,7 +39,7 @@ RAYON_NUM_THREADS=8 target/release/rwasm-native-bench fixtures/bitmix.wat main 1
 RAYON_NUM_THREADS=8 target/release/rwasm-openvm verify fixtures/bitmix.wat main 10000 artifacts/integer/bitmix.bin 2147483648 4294967295 2
 ```
 
-At the integer-only commit `274639e`, the `v2` statement and prior instruction sequences stayed compatible; an existing serialized 512-add receipt was checked in a fresh verifier process. The current `v3` store layout requires those receipts to be regenerated. Dependency pins, public-output layout and default proof configuration remain unchanged. These tests support the implementation but are not a lowering soundness proof or audit.
+At the integer-only commit `274639e`, the `v2` statement and prior instruction sequences stayed compatible; an existing serialized 512-add receipt was checked in a fresh verifier process. The current `v4`/`general/v2` statements require those receipts to be regenerated. Dependency pins, public-output layout and default proof configuration remain unchanged. These tests support the implementation but are not a lowering soundness proof or audit.
 
 ## Division and wider integers
 

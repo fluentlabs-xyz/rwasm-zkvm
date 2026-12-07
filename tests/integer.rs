@@ -200,7 +200,7 @@ fn composite_integer_lowering_preserves_live_aliases_and_releases_temporaries() 
 }
 
 #[test]
-fn general_constant_pool_deduplicates_long_composite_sequences() -> Result<()> {
+fn native_constants_handle_long_composite_sequences() -> Result<()> {
     let prover = CpuProver::new()?;
     let program = compile(1, &("local.get 0\n".to_owned() + &"i32.clz\n".repeat(500)))?;
     check(&prover, &program, &[17])?;

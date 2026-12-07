@@ -155,12 +155,12 @@ impl CpuProver {
                     .read::<u8, 4>(2, crate::lower::memory::MEMORY_BYTES)
             }) as usize;
             ensure!(
-                length <= crate::program::MAX_MEMORY_PAGES * crate::program::MEMORY_PAGE_BYTES,
+                length <= program.limits.memory_bytes(),
                 "invalid lowered memory length"
             );
             memory.reserve(length);
             for offset in (0..length).step_by(4) {
-                // SAFETY: the compiler limits memory to four pages, this dedicated region
+                // SAFETY: the validated layout reserves the configured guest capacity, this dedicated region
                 // fits address space 2, and page lengths/offsets are multiples of four.
                 let word = unsafe {
                     state

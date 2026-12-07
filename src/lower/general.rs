@@ -1,7 +1,10 @@
 //! Native control-flow lowering with authenticated operand/call stacks and mutable store.
 //! Every canonical instruction has a fixed native block; guest control flow selects blocks.
 use super::{integer, memory, LoweredProgram, Lowerer, LoweringStats, F, METADATA_ADDRESS};
-use crate::{program::MAX_MEMORY_PAGES, RwasmProgram};
+use crate::{
+    layout::{MemoryLayout, STACK_SLOTS},
+    RwasmProgram,
+};
 use anyhow::{bail, ensure, Context, Result};
 use openvm_instructions::{
     exe::VmExe, instruction::Instruction, program::Program, LocalOpcode, SystemOpcode,
@@ -20,19 +23,7 @@ const FUEL_HI: u32 = 16;
 const STEPS: u32 = 20;
 const INITIALIZING: u32 = 24;
 const RESERVED: [u32; 6] = [SP, RP, FUEL_LO, FUEL_HI, STEPS, INITIALIZING];
-const STACK: u32 = 0x100000;
-const CALLS: u32 = 0x110000;
-const GLOBALS: u32 = 0x120000;
-const TABLES: u32 = 0x130000;
-const PCS: u32 = 0x200000;
-const DATA: u32 = 0x300000;
-const ELEMS: u32 = 0x400000;
-const DATA_DROPS: u32 = 0x500000;
-const ELEM_DROPS: u32 = 0x600000;
 const TABLE_LENGTHS: u32 = 49200;
-/// An execution exceeding this service limit fails in OpenVM; it is never reported as a Wasm trap.
-pub const MAX_EXECUTION_STEPS: u32 = 65536;
-const STACK_SLOTS: usize = rwasm::N_MAX_STACK_SIZE + rwasm::N_STACK_TRAMPOLINE_HEADROOM;
 
 pub(crate) fn requires(op: Opcode) -> bool {
     supported(op)
@@ -88,6 +79,7 @@ struct General {
     initialized: Vec<usize>,
     budget_exits: Vec<usize>,
     fuel_limit: u64,
+    layout: MemoryLayout,
 }
 impl General {
     fn tmp(&mut self, value: Option<u32>) -> Result<u32> {
@@ -124,7 +116,9 @@ impl General {
         self.l.trap_branch(op, a, b, exit);
     }
     fn reserve_stack(&mut self, n: u32) -> Result<()> {
-        let limit = self.tmp(Some(STACK + (STACK_SLOTS as u32).saturating_sub(n) * 4))?;
+        let limit = self.tmp(Some(
+            self.layout.stack.base + (STACK_SLOTS as u32).saturating_sub(n) * 4,
+        ))?;
         let invalid = self.tmp(None)?;
         self.op(Lt::SLTU, invalid, limit, SP);
         if n as usize > STACK_SLOTS {
@@ -141,7 +135,7 @@ impl General {
     }
     fn pop(&mut self) -> Result<u32> {
         self.imm(Alu::SUB, SP, SP, 4)?;
-        let base = self.tmp(Some(STACK))?;
+        let base = self.tmp(Some(self.layout.stack.base))?;
         let invalid = self.tmp(None)?;
         self.op(Lt::SLTU, invalid, SP, base);
         self.trap_if(Branch::BNE, invalid, 0, TrapCode::StackOverflow);
@@ -175,13 +169,15 @@ impl General {
         ));
     }
     fn pc_address(&mut self, canonical: u32) -> Result<u32> {
-        let ptr = self.tmp(Some(PCS + 4 * canonical))?;
+        let ptr = self.tmp(Some(self.layout.pcs.base + 4 * canonical))?;
         let address = self.tmp(None)?;
         self.load(address, ptr);
         Ok(address)
     }
     fn call(&mut self, return_pc: usize) -> Result<()> {
-        let limit = self.tmp(Some(CALLS + rwasm::N_MAX_RECURSION_DEPTH as u32 * 4))?;
+        let limit = self.tmp(Some(
+            self.layout.calls.base + rwasm::N_MAX_RECURSION_DEPTH as u32 * 4,
+        ))?;
         self.trap_if(Branch::BEQ, RP, limit, TrapCode::StackOverflow);
         let address = self.pc_address(return_pc as u32)?;
         self.store(address, RP);
@@ -275,7 +271,7 @@ impl General {
         self.l.stack.clear();
         self.l.scratch.clear();
         let result = if trap.is_none() {
-            let expected = self.tmp(Some(STACK + 4))?;
+            let expected = self.tmp(Some(self.layout.stack.base + 4))?;
             self.trap_if(Branch::BNE, SP, expected, TrapCode::IllegalOpcode);
             self.pop()?
         } else {
@@ -322,13 +318,12 @@ pub(super) fn lower(
     let mut g = General {
         l: Lowerer {
             exe: VmExe::new(Program::new_empty(0)),
-            next_constant: 0,
+            limits: program.limits,
             stack: Vec::new(),
             scratch: Vec::new(),
             peak: 0,
             exits: Vec::new(),
             reserved: RESERVED.to_vec(),
-            constants: Some(BTreeMap::new()),
         },
         fixups: Vec::new(),
         pcs: vec![0; program.module.code_section.len()],
@@ -336,9 +331,11 @@ pub(super) fn lower(
         initialized: Vec::new(),
         budget_exits: Vec::new(),
         fuel_limit,
+        layout: program.layout.clone(),
     };
-    let mut metadata = b"rwasm-openvm/statement/general/v1\0".to_vec();
+    let mut metadata = b"rwasm-openvm/statement/general/v2\0".to_vec();
     metadata.extend_from_slice(&program.code_hash);
+    metadata.extend_from_slice(&program.limits.statement_bytes());
     metadata.extend_from_slice(&fuel_limit.to_le_bytes());
     metadata.extend_from_slice(&(inputs.len() as u32).to_le_bytes());
     for value in inputs {
@@ -351,22 +348,26 @@ pub(super) fn lower(
     }
     for (i, &byte) in program.module.data_section.iter().enumerate() {
         if byte != 0 {
-            g.l.exe.init_memory.insert((2, DATA + i as u32), byte);
+            g.l.exe
+                .init_memory
+                .insert((2, g.layout.data.base + i as u32), byte);
         }
     }
     for (i, value) in program.module.elem_section.iter().enumerate() {
         for (j, byte) in value.to_le_bytes().into_iter().enumerate() {
-            g.l.exe
-                .init_memory
-                .insert((2, ELEMS + i as u32 * 4 + j as u32), byte);
+            if byte != 0 {
+                g.l.exe
+                    .init_memory
+                    .insert((2, g.layout.elements.base + i as u32 * 4 + j as u32), byte);
+            }
         }
     }
     for (reg, value) in [
-        (SP, STACK),
-        (RP, CALLS),
+        (SP, g.layout.stack.base),
+        (RP, g.layout.calls.base),
         (FUEL_LO, fuel_limit as u32),
         (FUEL_HI, (fuel_limit >> 32) as u32),
-        (STEPS, MAX_EXECUTION_STEPS),
+        (STEPS, program.limits.max_execution_steps),
         (INITIALIZING, 1),
     ] {
         g.l.constant(reg, value)?;
@@ -375,6 +376,7 @@ pub(super) fn lower(
         g.l.stack.clear();
         g.l.scratch.clear();
         g.pcs[pc] = g.l.exe.program.len();
+        g.l.check_capacity()?;
         g.budget_exits.push(g.l.branch(Branch::BEQ, STEPS, 0));
         g.imm(Alu::SUB, STEPS, STEPS, 1)?;
         // Budget bookkeeping scratch is dead before the canonical block begins.
@@ -418,7 +420,7 @@ pub(super) fn lower(
                 g.jump(target as usize);
             }
             Opcode::Return => {
-                let base = g.tmp(Some(CALLS))?;
+                let base = g.tmp(Some(g.layout.calls.base))?;
                 let outer = g.l.branch(Branch::BEQ, RP, base);
                 g.imm(Alu::SUB, RP, RP, 4)?;
                 let address = g.tmp(None)?;
@@ -484,12 +486,12 @@ pub(super) fn lower(
                 g.imm(Alu::ADD, SP, SP, n * 4)?;
             }
             Opcode::GlobalGet(index) => {
-                let reg = g.absolute_load(GLOBALS + index * 4)?;
+                let reg = g.absolute_load(g.layout.globals.base + index * 4)?;
                 g.push(reg)?;
             }
             Opcode::GlobalSet(index) => {
                 let reg = g.pop()?;
-                g.absolute_store(GLOBALS + index * 4, reg)?;
+                g.absolute_store(g.layout.globals.base + index * 4, reg)?;
             }
             Opcode::Unreachable => g.trap_if(Branch::BEQ, 0, 0, TrapCode::UnreachableCodeReached),
             Opcode::Trap(trap) => g.trap_if(Branch::BEQ, 0, 0, trap),
@@ -541,7 +543,7 @@ pub(super) fn lower(
     }
     g.l.scratch.clear();
     g.l.constant(INITIALIZING, 0)?;
-    g.l.constant(SP, STACK)?;
+    g.l.constant(SP, g.layout.stack.base)?;
     for &input in inputs {
         g.l.scratch.clear();
         let reg = g.tmp(Some(input))?;
@@ -587,9 +589,10 @@ pub(super) fn lower(
         for (i, byte) in (at as u32 * 4).to_le_bytes().into_iter().enumerate() {
             g.l.exe
                 .init_memory
-                .insert((2, PCS + pc as u32 * 4 + i as u32), byte);
+                .insert((2, g.layout.pcs.base + pc as u32 * 4 + i as u32), byte);
         }
     }
+    g.l.check_capacity()?;
     let stats = LoweringStats {
         canonical_opcodes: program.module.code_section.len(),
         visited_opcodes: program.module.code_section.len(),
@@ -610,21 +613,26 @@ impl General {
         );
         self.absolute_load(TABLE_LENGTHS + u32::from(index) * 4)
     }
-    fn table_base(index: u16) -> u32 {
-        TABLES + u32::from(index) * rwasm::N_MAX_TABLE_SIZE * 4
+    fn table_base(&self, index: u16) -> u32 {
+        self.layout.tables.base + u32::from(index) * rwasm::N_MAX_TABLE_SIZE * 4
     }
     fn table_value(&mut self, index: u32, table: u16) -> Result<u32> {
         let len = self.table_len(table)?;
         let one = self.tmp(Some(1))?;
         self.range(index, one, len, TrapCode::TableOutOfBounds)?;
-        let ptr = self.physical(index, Self::table_base(table), true)?;
+        let ptr = self.physical(index, self.table_base(table), true)?;
         let value = self.tmp(None)?;
         self.load(value, ptr);
         Ok(value)
     }
     fn segment_len(&mut self, id: u32, elements: bool, len: usize) -> Result<u32> {
-        let dropped =
-            self.absolute_load((if elements { ELEM_DROPS } else { DATA_DROPS }) + id * 4)?;
+        let dropped = self.absolute_load(
+            (if elements {
+                self.layout.element_drops.base
+            } else {
+                self.layout.data_drops.base
+            }) + id * 4,
+        )?;
         let size = self.tmp(None)?;
         self.l.constant(size, len as u32)?;
         let present = self.l.branch(Branch::BEQ, dropped, 0);
@@ -639,7 +647,8 @@ impl General {
                 let bytes = self.absolute_load(memory::MEMORY_BYTES)?;
                 let old = self.tmp(None)?;
                 self.imm(Shift::SRL, old, bytes, 16)?;
-                let capacity = self.tmp(Some(MAX_MEMORY_PAGES as u32))?;
+                let capacity = self.tmp(None)?;
+                self.l.constant(capacity, self.l.limits.max_memory_pages)?;
                 self.op(Alu::SUB, capacity, capacity, old);
                 let invalid = self.tmp(None)?;
                 self.op(Lt::SLTU, invalid, capacity, delta);
@@ -669,7 +678,7 @@ impl General {
                         let size =
                             self.segment_len(id, false, program.module.data_section.len())?;
                         self.range(src, count, size, TrapCode::MemoryOutOfBounds)?;
-                        Some(self.physical(src, DATA, false)?)
+                        Some(self.physical(src, self.layout.data.base, false)?)
                     }
                     _ => None,
                 };
@@ -686,7 +695,11 @@ impl General {
                 ensure!(id as usize <= maximum, "invalid segment index");
                 let one = self.tmp(Some(1))?;
                 self.absolute_store(
-                    (if elements { ELEM_DROPS } else { DATA_DROPS }) + id * 4,
+                    (if elements {
+                        self.layout.element_drops.base
+                    } else {
+                        self.layout.data_drops.base
+                    }) + id * 4,
                     one,
                 )?;
             }
@@ -705,7 +718,7 @@ impl General {
                 let len = self.table_len(table)?;
                 let one = self.tmp(Some(1))?;
                 self.range(index, one, len, TrapCode::TableOutOfBounds)?;
-                let ptr = self.physical(index, Self::table_base(table), true)?;
+                let ptr = self.physical(index, self.table_base(table), true)?;
                 self.store(value, ptr);
             }
             Opcode::TableGrow(table) => {
@@ -720,7 +733,7 @@ impl General {
                 let new = self.tmp(None)?;
                 self.op(Alu::ADD, new, old, delta);
                 self.absolute_store(TABLE_LENGTHS + u32::from(table) * 4, new)?;
-                let ptr = self.physical(old, Self::table_base(table), true)?;
+                let ptr = self.physical(old, self.table_base(table), true)?;
                 self.transfer(ptr, None, value, delta, true)?;
                 let done = self.l.branch(Branch::BEQ, 0, 0);
                 self.l.patch_branch(fail, self.l.exe.program.len())?;
@@ -749,15 +762,15 @@ impl General {
                 let source = if let Some(id) = segment {
                     let len = self.segment_len(id, true, program.module.elem_section.len())?;
                     self.range(src, count, len, TrapCode::TableOutOfBounds)?;
-                    Some(self.physical(src, ELEMS, true)?)
+                    Some(self.physical(src, self.layout.elements.base, true)?)
                 } else if let Some(table) = src_table {
                     let len = self.table_len(table)?;
                     self.range(src, count, len, TrapCode::TableOutOfBounds)?;
-                    Some(self.physical(src, Self::table_base(table), true)?)
+                    Some(self.physical(src, self.table_base(table), true)?)
                 } else {
                     None
                 };
-                let destination = self.physical(dst, Self::table_base(table), true)?;
+                let destination = self.physical(dst, self.table_base(table), true)?;
                 self.transfer(destination, source, src, count, true)?;
                 if segment.is_some() {
                     self.jump(pc + 2);
@@ -777,7 +790,7 @@ impl General {
                 if matches!(opcode, Opcode::CallIndirect(_)) {
                     self.call(pc + 2)?;
                 }
-                let ptr = self.physical(target, PCS, true)?;
+                let ptr = self.physical(target, self.layout.pcs.base, true)?;
                 let address = self.tmp(None)?;
                 self.load(address, ptr);
                 self.jalr(address);
@@ -1012,7 +1025,7 @@ mod tests {
                     (),
                     always_failing_syscall_handler,
                     Some(fuel),
-                    Some(MAX_MEMORY_PAGES as u32),
+                    Some(program.limits.max_memory_pages),
                 );
                 let mut result = [Value::I32(0)];
                 let trap = ExecutionEngine::new()
