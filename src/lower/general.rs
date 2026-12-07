@@ -16,6 +16,9 @@ use openvm_rv32im_transpiler::{
 use rwasm::{Opcode, TrapCode};
 use std::collections::BTreeMap;
 
+mod fluent;
+mod keccak;
+
 const SP: u32 = 4;
 const RP: u32 = 8;
 const FUEL_LO: u32 = 12;
@@ -80,6 +83,8 @@ struct General {
     budget_exits: Vec<usize>,
     fuel_limit: u64,
     layout: MemoryLayout,
+    result_count: usize,
+    fluent_finishes: Vec<usize>,
 }
 impl General {
     fn tmp(&mut self, value: Option<u32>) -> Result<u32> {
@@ -184,6 +189,9 @@ impl General {
         self.imm(Alu::ADD, RP, RP, 4)
     }
     fn charge(&mut self, charge: u32) -> Result<()> {
+        if self.layout.fluent.is_some() && self.fuel_limit == u64::MAX {
+            return self.charge64(charge, 0);
+        }
         let borrow = self.tmp(None)?;
         self.op(Lt::SLTU, borrow, FUEL_LO, charge);
         let enough_high = self.l.branch(Branch::BNE, FUEL_HI, 0);
@@ -271,9 +279,13 @@ impl General {
         self.l.stack.clear();
         self.l.scratch.clear();
         let result = if trap.is_none() {
-            let expected = self.tmp(Some(self.layout.stack.base + 4))?;
+            let expected = self.tmp(Some(self.layout.stack.base + self.result_count as u32 * 4))?;
             self.trap_if(Branch::BNE, SP, expected, TrapCode::IllegalOpcode);
-            self.pop()?
+            if self.result_count == 0 {
+                0
+            } else {
+                self.pop()?
+            }
         } else {
             0
         };
@@ -301,6 +313,10 @@ impl General {
             (0, 28),
         ] {
             self.l.reveal(reg, offset);
+        }
+        if self.layout.fluent.is_some() {
+            self.fluent_finishes.push(self.l.branch(Branch::BEQ, 0, 0));
+            return Ok(());
         }
         self.l.emit(Instruction {
             opcode: SystemOpcode::TERMINATE.global_opcode(),
@@ -332,6 +348,8 @@ pub(super) fn lower(
         budget_exits: Vec::new(),
         fuel_limit,
         layout: program.layout.clone(),
+        result_count: program.result_count,
+        fluent_finishes: Vec::new(),
     };
     let mut metadata = b"rwasm-openvm/statement/general/v2\0".to_vec();
     metadata.extend_from_slice(&program.code_hash);
@@ -345,6 +363,27 @@ pub(super) fn lower(
         g.l.exe
             .init_memory
             .insert((2, METADATA_ADDRESS + i as u32), byte);
+    }
+    if let (Some(context), Some(layout)) = (&program.fluent, &g.layout.fluent) {
+        for (region, bytes) in [
+            (layout.input, &context.input),
+            (layout.return_data, &context.return_data),
+        ] {
+            for (i, &byte) in bytes.iter().enumerate() {
+                if byte != 0 {
+                    g.l.exe
+                        .init_memory
+                        .insert((2, region.base + i as u32), byte);
+                }
+            }
+        }
+        // Fixed-size digest of the complete context also binds semantically unused fields.
+        let context_hash = crate::fluent::keccak256(&serde_json::to_vec(context)?);
+        for (i, byte) in context_hash.into_iter().enumerate() {
+            g.l.exe
+                .init_memory
+                .insert((2, METADATA_ADDRESS + 1024 + i as u32), byte);
+        }
     }
     for (i, &byte) in program.module.data_section.iter().enumerate() {
         if byte != 0 {
@@ -390,6 +429,7 @@ pub(super) fn lower(
             Ok(target as usize)
         };
         match opcode {
+            Opcode::Call(index) | Opcode::ReturnCall(index) => g.fluent_call(program, index)?,
             Opcode::Br(offset) => g.jump(target(offset)?),
             Opcode::BrIfEqz(offset) | Opcode::BrIfNez(offset) => {
                 let condition = g.pop()?;
@@ -571,6 +611,13 @@ pub(super) fn lower(
         for at in exit.branches {
             g.l.patch_branch(at, destination)?;
         }
+    }
+    if program.fluent.is_some() {
+        let destination = g.l.exe.program.len();
+        for at in std::mem::take(&mut g.fluent_finishes) {
+            g.l.patch_branch(at, destination)?;
+        }
+        g.finish_fluent()?;
     }
     let failed = g.l.exe.program.len();
     for at in std::mem::take(&mut g.budget_exits) {

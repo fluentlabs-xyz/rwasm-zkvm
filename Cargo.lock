@@ -2536,6 +2536,7 @@ dependencies = [
  "serde_json",
  "sha2",
  "tempfile",
+ "tiny-keccak",
  "wasmparser 0.248.0",
  "wast",
  "wat",

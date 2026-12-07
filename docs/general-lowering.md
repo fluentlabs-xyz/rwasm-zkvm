@@ -4,7 +4,7 @@ Each canonical instruction maps to a native OpenVM block. Branches target these 
 
 Six RV32 registers hold the operand-stack pointer, call-stack pointer, remaining fuel low/high words, execution budget, and initialization phase. Other registers are scratch. Operand/local values live in authenticated memory, so branch joins and loops need no host-selected register aliases. The canonical value-stack limit, including snippet headroom, and 1,024-call recursion limit produce canonical `StackOverflow` traps.
 
-The general initializer starts at canonical PC zero with an empty operand stack. On its outermost return the backend installs public inputs and jumps to the canonical source PC. Data and element blobs are committed before execution; initialization itself writes the guest memory, globals, tables and drop flags through proved instructions. Inputs are installed once. Imports, start functions and raw rWasm inputs are rejected by the public frontend.
+The general initializer starts at canonical PC zero with an empty operand stack. On its outermost return the backend installs public inputs and jumps to the canonical source PC. Data and element blobs are committed before execution; initialization itself writes the guest memory, globals, tables and drop flags through proved instructions. Inputs are installed once. The pure frontend rejects imports; a separate [Fluentbase profile](fluentbase-imports.md) links a typed allowlist. Start functions and raw rWasm inputs remain rejected.
 
 | Main-memory region | Allocation |
 |---|---|
@@ -16,6 +16,7 @@ The general initializer starts at canonical PC zero with an empty operand stack.
 | Next | Canonical PC map (`4 × compiled opcode count`) |
 | Next | Actual data bytes, then expanded u32 element cells |
 | Next | Data/element drop flags sized from canonical indices |
+| Fluentbase profile only | Input, return data, bounded output, output length/exit code, crypto scratch |
 
 All private regions are four-byte aligned and allocated using checked arithmetic. The complete layout must fit OpenVM's 29-bit main address space. Reserving the entire guest capacity prevents future growth from reaching private state. Expanded elements have their own measured allocation, so compact Wasm encodings cannot overrun a fixed element window. Constants are encoded as native immediates/LUI and require no constant-pool allocation.
 

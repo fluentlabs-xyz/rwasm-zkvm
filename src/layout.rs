@@ -25,6 +25,16 @@ pub(crate) struct MemoryLayout {
     pub data_drops: Region,
     pub element_drops: Region,
     pub end: u32,
+    pub fluent: Option<FluentLayout>,
+}
+#[derive(Debug, Clone)]
+pub(crate) struct FluentLayout {
+    pub input: Region,
+    pub return_data: Region,
+    pub output: Region,
+    /// Output length, signed exit code, crypto scratch, in that order.
+    pub control: Region,
+    pub crypto: Region,
 }
 struct Allocator {
     end: u32,
@@ -48,6 +58,18 @@ impl Allocator {
     }
 }
 impl MemoryLayout {
+    pub(crate) fn add_fluent(&mut self, context: &crate::FluentContext) -> Result<()> {
+        let mut a = Allocator { end: self.end };
+        self.fluent = Some(FluentLayout {
+            input: a.take(context.input.len())?,
+            return_data: a.take(context.return_data.len())?,
+            output: a.take(context.max_output_bytes as usize)?,
+            control: a.take(8)?,
+            crypto: a.take(2048)?,
+        });
+        self.end = a.end;
+        self.validate()
+    }
     fn validate(&self) -> Result<()> {
         let mut end = GUEST_MEMORY_BASE;
         for region in [
@@ -74,6 +96,22 @@ impl MemoryLayout {
                 end <= ADDRESS_SPACE_BYTES,
                 "memory region exceeds OpenVM address space"
             );
+        }
+        if let Some(f) = &self.fluent {
+            for region in [f.input, f.return_data, f.output, f.control, f.crypto] {
+                ensure!(
+                    region.base % 4 == 0 && region.base >= end,
+                    "overlapping Fluentbase memory"
+                );
+                end = region
+                    .base
+                    .checked_add(region.bytes)
+                    .context("Fluentbase region overflow")?;
+                ensure!(
+                    end <= ADDRESS_SPACE_BYTES,
+                    "Fluentbase region exceeds address space"
+                );
+            }
         }
         ensure!(end == self.end, "native memory layout extent mismatch");
         Ok(())
@@ -159,6 +197,7 @@ impl MemoryLayout {
             data_drops: allocator.take(data_drops as usize * 4)?,
             element_drops: allocator.take(element_drops as usize * 4)?,
             end: allocator.end,
+            fluent: None,
         };
         layout.validate()?;
         Ok(layout)

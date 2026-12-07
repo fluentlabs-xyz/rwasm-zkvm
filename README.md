@@ -43,7 +43,7 @@ Create the receipt's parent directory first. Inputs are unsigned 32-bit bit patt
 
 ## Supported execution
 
-The native backend implements all **92 non-host opcodes in the pinned default rWasm ISA**. `Call` and `ReturnCall` remain rejected, as do imports and host interruption/halt statuses. See [the opcode inventory](docs/opcode-coverage.md) for the exact scope and tests. This is implementation coverage of the default ISA, not a claim of full Wasm conformance or exhaustive test coverage.
+The native backend implements all **92 non-host opcodes in the pinned default rWasm ISA**. The separate [Fluentbase frame profile](docs/fluentbase-imports.md) also lowers `Call`/`ReturnCall` for 13 basic imports and both Keccak imports. The pure profile continues to reject host calls. See [the opcode inventory](docs/opcode-coverage.md) for the exact scope and tests. This is implementation coverage, not a claim of full Wasm conformance or exhaustive test coverage.
 
 - Multiple internal functions, branches, loops, branch tables, ordinary/tail calls, recursion and indirect calls with authenticated tables and signature checks.
 - All i32 operations, including division/remainder and their traps; canonical i64 snippets, widened limb operations and 128-bit arithmetic.
@@ -92,7 +92,7 @@ Historical measurements use their recorded source snapshots. The historical `v3`
 
 1. Add matched rWasm-interpreter-on-OpenVM, current SP1, and powdr-wasm benchmarks with pinned hardware, revisions, proof parameters, raw data and total costs.
 2. Implement custom stack/control/fuel instruction adapters only where measured traces justify them; compare against this direct-lowering baseline.
-3. Extend the public invocation ABI and evaluate the optional FPU extension, with conformance vectors and proof tests.
+3. Extend Fluentbase crypto import coverage and optimize proved hash software with compatible OpenVM chips. FPU remains out of scope.
 4. Add CPU/GPU trace generation and aggregation measurements, including RAM/VRAM and verifier cost.
 5. Integrate authenticated Fluent host/state witnesses, dynamic code, nested calls and rollback semantics, then demonstrate a block/state transition proof.
 

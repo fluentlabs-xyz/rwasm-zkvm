@@ -27,6 +27,8 @@ pub struct RwasmProgram {
     pub(crate) general: bool,
     pub(crate) limits: ResourceLimits,
     pub(crate) layout: MemoryLayout,
+    pub(crate) fluent: Option<crate::FluentContext>,
+    pub(crate) result_count: usize,
 }
 
 pub(crate) fn compilation_config(entrypoint: &str, limits: ResourceLimits) -> CompilationConfig {
@@ -38,6 +40,42 @@ pub(crate) fn compilation_config(entrypoint: &str, limits: ResourceLimits) -> Co
 }
 
 impl RwasmProgram {
+    /// Metered SDK ABI profile with a committed fresh-frame context. This is not
+    /// the unmetered system-runtime profile or a state-transition proof.
+    pub fn compile_fluent(
+        wasm: &[u8],
+        entrypoint: &str,
+        context: crate::FluentContext,
+    ) -> Result<Self> {
+        Self::compile_fluent_with_limits(wasm, entrypoint, context, ResourceLimits::default())
+    }
+
+    pub fn compile_fluent_with_limits(
+        wasm: &[u8],
+        entrypoint: &str,
+        context: crate::FluentContext,
+        limits: ResourceLimits,
+    ) -> Result<Self> {
+        context.validate()?;
+        Self::compile_inner(wasm, entrypoint, limits, Some(context))
+    }
+
+    pub(crate) fn config(&self) -> CompilationConfig {
+        Self::config_for(&self.entrypoint, self.limits, self.fluent.is_some())
+    }
+
+    fn config_for(entrypoint: &str, limits: ResourceLimits, fluent: bool) -> CompilationConfig {
+        if !fluent {
+            return compilation_config(entrypoint, limits);
+        }
+        CompilationConfig::default()
+            .with_entrypoint_name(entrypoint.into())
+            .with_import_linker(crate::fluent::import_linker())
+            .with_builtins_consume_fuel(true)
+            .with_max_code_len(limits.max_compiled_instructions)
+            .with_max_allowed_memory_pages(limits.max_memory_pages)
+    }
+
     /// Validated pure rWasm with an i32 invocation ABI and a bounded fresh store.
     pub fn compile(wasm: &[u8], entrypoint: &str) -> Result<Self> {
         Self::compile_with_limits(wasm, entrypoint, ResourceLimits::default())
@@ -48,6 +86,15 @@ impl RwasmProgram {
         entrypoint: &str,
         limits: ResourceLimits,
     ) -> Result<Self> {
+        Self::compile_inner(wasm, entrypoint, limits, None)
+    }
+
+    fn compile_inner(
+        wasm: &[u8],
+        entrypoint: &str,
+        limits: ResourceLimits,
+        fluent: Option<crate::FluentContext>,
+    ) -> Result<Self> {
         limits.validate()?;
         ensure!(
             wasm.len() <= limits.max_wasm_bytes as usize,
@@ -55,13 +102,14 @@ impl RwasmProgram {
             limits.max_wasm_bytes
         );
         let (module, constructor) =
-            RwasmModule::compile(compilation_config(entrypoint, limits), wasm)
+            RwasmModule::compile(Self::config_for(entrypoint, limits, fluent.is_some()), wasm)
                 .context("canonical rWasm compilation failed")?;
         ensure!(constructor.is_none(), "constructor inputs are unsupported");
 
-        let mut general = false;
+        let mut general = fluent.is_some();
         let mut types = Vec::new();
         let mut function_types = Vec::new();
+        let mut imported_functions = 0usize;
         let mut entry_index = None;
         let mut memory = None;
         let mut initialization = rwasm::InstructionSet::new();
@@ -88,7 +136,30 @@ impl RwasmProgram {
                     }
                 }
                 Payload::ImportSection(section) => {
-                    ensure!(section.count() == 0, "imports are unsupported")
+                    ensure!(
+                        fluent.is_some() || section.count() == 0,
+                        "imports are unsupported"
+                    );
+                    for import in section.into_imports() {
+                        let import = import?;
+                        let wasmparser::TypeRef::Func(ty) = import.ty else {
+                            bail!("only allowlisted function imports are supported");
+                        };
+                        let linker = crate::fluent::import_linker();
+                        ensure!(
+                            linker
+                                .resolve_by_import_name(&rwasm::ImportName::new(
+                                    import.module,
+                                    import.name
+                                ))
+                                .is_some(),
+                            "unsupported Fluentbase import: {}::{}",
+                            import.module,
+                            import.name
+                        );
+                        function_types.push(ty);
+                        imported_functions += 1;
+                    }
                 }
                 Payload::MemorySection(section) => {
                     ensure!(section.count() <= 1, "multiple memories are unsupported");
@@ -164,6 +235,10 @@ impl RwasmProgram {
         }
         general |= function_types.len() != 1;
         let entry_index = entry_index.context("entrypoint export not found")?;
+        ensure!(
+            entry_index >= imported_functions,
+            "an imported function cannot be the entrypoint"
+        );
         let type_index = *function_types
             .get(entry_index)
             .context("invalid entrypoint index")? as usize;
@@ -177,7 +252,8 @@ impl RwasmProgram {
             "too many input parameters"
         );
         ensure!(
-            signature.results() == [ValType::I32],
+            signature.results() == [ValType::I32]
+                || (fluent.is_some() && signature.results().is_empty()),
             "exactly one i32 result is required"
         );
 
@@ -194,7 +270,9 @@ impl RwasmProgram {
                 continue;
             }
             ensure!(
-                supported(*opcode),
+                supported(*opcode)
+                    || (fluent.is_some()
+                        && matches!(opcode, Opcode::Call(id) | Opcode::ReturnCall(id) if crate::fluent::import_linker().resolve_by_func_idx(*id).is_some())),
                 "unsupported rWasm opcode at pc {pc}: {opcode:?}"
             );
             general |= crate::lower::general::requires(*opcode)
@@ -212,12 +290,19 @@ impl RwasmProgram {
         }
         let mut hash = Sha256::new();
         hash.update(b"rwasm-openvm/code/v2\0");
+        if fluent.is_some() {
+            hash.update(crate::fluent::ABI);
+            hash.update(crate::fluent::FLUENTBASE_REVISION.as_bytes());
+        }
         hash.update(limits.statement_bytes());
         hash.update(RUNTIME_REVISION.as_bytes());
         hash.update((entrypoint.len() as u64).to_le_bytes());
         hash.update(entrypoint.as_bytes());
         hash.update(module.serialize());
-        let layout = MemoryLayout::new(&module, limits)?;
+        let mut layout = MemoryLayout::new(&module, limits)?;
+        if let Some(context) = &fluent {
+            layout.add_fluent(context)?;
+        }
         Ok(Self {
             limits,
             layout,
@@ -226,6 +311,8 @@ impl RwasmProgram {
             wasm: wasm.to_vec(),
             entrypoint: entrypoint.into(),
             code_hash: hash.finalize().into(),
+            result_count: signature.results().len(),
+            fluent,
             memory,
             general,
         })
@@ -277,6 +364,10 @@ impl RwasmProgram {
         fuel_limit: u64,
         snapshot: bool,
     ) -> Result<(ExecutionOutcome, Vec<u8>)> {
+        ensure!(
+            self.fluent.is_none(),
+            "use execute_fluent_reference for Fluentbase programs"
+        );
         ensure!(inputs.len() == self.input_count, "input count mismatch");
         let strategy = StrategyDefinition::new_as_rwasm(
             compilation_config(&self.entrypoint, self.limits),

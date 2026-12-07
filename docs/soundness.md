@@ -1,6 +1,6 @@
 # Proof statement
 
-The verifier is given the expected Wasm bytes, entrypoint name, resource policy, i32 input bit patterns, fuel limit, and an untrusted receipt. It compiles with the pinned canonical rWasm compiler and the fixed strategy-compatible, fuel-metered configuration, checks the supported subset, and regenerates the OpenVM executable.
+The pure-profile verifier is given the expected Wasm bytes, entrypoint name, resource policy, i32 input bit patterns, fuel limit, and an untrusted receipt. It compiles with the pinned canonical rWasm compiler and the fixed strategy-compatible, fuel-metered configuration, checks the supported subset, and regenerates the OpenVM executable. The separate [Fluentbase frame profile](fluentbase-imports.md) uses a different compiler/import policy and 64-byte public format, described below.
 
 ## What is bound
 
@@ -36,6 +36,10 @@ Receipt claims must equal these authenticated values. A rWasm trap is an ordinar
 - Runtime store cells and guest memory occupy disjoint regions in address space 2. Proved nonwrapping bounds checks protect the entire load/store width before any access, including unaligned cross-word stores. The pending-signature latch starts empty and is protected from guest writes. Its comparison/consumption and mismatch trap are constrained; the general path authenticates table reads and indirect-call resolution through memory, then consumes the pending signature in the callee. See [store state](store-state.md).
 
 ## Scope limits
+
+The Fluentbase frame profile additionally binds a frozen ABI/fuel revision and the complete caller-selected input/return-data/state/capacity context. It lowers only allowlisted typed imports and proves output length, signed host exit and Ethereum Keccak-256 of output bytes. The verifier checks receipt-carried output bytes against that proved digest. Keccak absorption, permutation, padding and writes are constrained RV32 software, not host hints. This adds reliance on Keccak collision resistance for output-byte authentication. Its fixed 64-byte circuit profile and verifying key are locally constructed, independently of the pure 32-byte profile.
+
+This frame profile observes raw initialization/invocation and raw partial output. It does not establish node-wide compilation-policy compatibility, instance-initialization rollback, state-router equivalence, chain-state reads, nested-call authentication or transaction rollback. `exec`/`resume` and other unsupported imports are rejected. Canonical differential execution uses an independent host-handler port pinned to Fluentbase source; it is not a live node integration test. See [the profile and coverage matrix](fluentbase-imports.md) for exact boundaries.
 
 No claim is made about private input hiding, full Wasm/rWasm coverage, Fluent block validity, host-response authenticity, recursive aggregation, GPU execution, settlement verification, or measured speedup over another prover.
 

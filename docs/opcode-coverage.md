@@ -1,6 +1,6 @@
 # Opcode implementation coverage
 
-Pinned runtime: `56625487d1afbcf4cc6eba9391ea48b2bb6b59d9`, default build (`std`, without `fpu`). Its base ISA contains 94 opcode variants. All 92 pure variants have native lowerings; `Call` and `ReturnCall` are host ABI boundaries and remain rejected. A unit inventory checks these exact 94 classifications. This count describes implemented variants, not exhaustive execution/proof coverage.
+Pinned runtime: `56625487d1afbcf4cc6eba9391ea48b2bb6b59d9`, default build (`std`, without `fpu`). Its base ISA contains 94 opcode variants. All 92 pure variants have native lowerings. `Call` and `ReturnCall` are additionally lowered for the [allowlisted Fluentbase imports](fluentbase-imports.md) in the separate frame profile; the pure profile rejects them. The unit inventory classifies the 94 variants under the pure profile. This count describes implemented variants, not exhaustive execution/proof coverage or complete host ABI coverage.
 
 | Family | Implemented semantics | Main validation |
 |---|---|---|
@@ -17,9 +17,9 @@ Canonical i64 Wasm operators expand into these base instructions and shared snip
 
 Remaining boundaries:
 
-- Host imports/calls, host interruption and halt statuses are rejected by request. There are no unauthenticated host-response witnesses.
+- The Fluentbase profile supports 15 of 48 active imports, including signed host exits; other imports and interruptions remain rejected. The pure profile rejects all imports. There are no unauthenticated host-response witnesses.
 - The optional FPU extension contains 70 additional variants and is disabled in this pinned canonical build. Floating-point arithmetic is not implemented. The default compiler's explicit `IllegalOpcode` behavior is preserved; this is not floating-point support.
-- The public invocation ABI remains at most 16 i32 inputs and one i32 output. Internal functions can use i64 and multiple results. Start functions remain rejected.
+- The pure public invocation ABI remains at most 16 i32 inputs and one i32 output. The Fluentbase profile also permits void entrypoints and authenticated byte output. Internal functions can use i64 and multiple results. Start functions remain rejected.
 - Prototype limits remain: one 64 MiB memory, 16 MiB Wasm, 65,536 canonical instructions, 1,048,576 native instructions, canonical stack/call bounds and a 1,048,576-block general execution budget; smaller authenticated profiles are configurable. This is not full Wasm conformance.
 
 Real proof generation, interpreter differential checks, classification coverage and full conformance are distinct. Passing the inventory alone does not prove semantic correctness. See `artifacts/e2e/` for execution/proof reports and the recorded validation command log for the current checkout.

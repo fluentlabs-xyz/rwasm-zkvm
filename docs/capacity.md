@@ -10,7 +10,7 @@ The default profile raises module input from 1 MiB to 16 MiB, compiled code from
 | `max_execution_steps` | 1,048,576 | Canonical block visits in general execution |
 | `max_native_instructions` | 1,048,576 | Emitted native instructions |
 
-All caps except memory pages must be positive. Larger values are rejected by this capacity envelope. The existing i32 public invocation ABI, canonical value-stack/headroom and 1,024-call recursion limits remain unchanged. FPU and host ABI support remain outside scope.
+All caps except memory pages must be positive. Larger values are rejected by this capacity envelope. The pure i32 invocation ABI, canonical value-stack/headroom and 1,024-call recursion limits remain unchanged. The separate [Fluentbase profile](fluentbase-imports.md) adds bounded byte I/O and selected imports; FPU remains outside scope.
 
 ## Select a smaller policy
 

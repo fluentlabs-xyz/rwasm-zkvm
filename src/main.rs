@@ -1,14 +1,18 @@
 use std::{env, fs, path::Path, time::Instant};
 
 use anyhow::{bail, ensure, Context, Result};
-use rwasm_openvm::{CpuProver, Receipt, ResourceLimits, RwasmProgram};
+use rwasm_openvm::{
+    CpuProver, FluentContext, FluentProver, FluentReceipt, Receipt, ResourceLimits, RwasmProgram,
+};
 use serde_json::json;
 
 fn main() -> Result<()> {
     let mut args: Vec<_> = env::args().skip(1).collect();
     let mut limits = ResourceLimits::default();
-    if matches!(args.first().map(String::as_str), Some("prove" | "verify"))
-        && args.get(1).is_some_and(|s| s == "--limits")
+    if matches!(
+        args.first().map(String::as_str),
+        Some("prove" | "verify" | "prove-fluent" | "verify-fluent")
+    ) && args.get(1).is_some_and(|s| s == "--limits")
     {
         let path = args.get(2).context("--limits requires a JSON file")?;
         ensure!(
@@ -20,6 +24,28 @@ fn main() -> Result<()> {
         args.drain(1..3);
     }
     match args.first().map(String::as_str) {
+        Some(command @ ("prove-fluent" | "verify-fluent")) if args.len() >= 6 => {
+            let wasm = wat::parse_file(&args[1]).context("read Wasm/WAT program")?;
+            ensure!(fs::metadata(&args[4])?.len() <= 256 * 1024 * 1024, "Fluentbase context JSON exceeds service limit");
+            let context: FluentContext = serde_json::from_slice(&fs::read(&args[4])?).context("parse Fluentbase context JSON")?;
+            let program = RwasmProgram::compile_fluent_with_limits(&wasm, &args[2], context, limits)?;
+            let fuel: u64 = args[3].parse().context("fuel must be a u64")?;
+            let inputs: Vec<u32> = args[6..].iter().map(|x| x.parse()).collect::<std::result::Result<_, _>>().context("inputs must be u32 values")?;
+            let mut prover = FluentProver::new()?;
+            if command == "prove-fluent" {
+                let (receipt, metrics) = prover.prove(&program, &inputs, fuel)?;
+                let outcome = prover.verify(&program, &inputs, fuel, &receipt)?;
+                fs::write(&args[5], receipt.to_bytes()?)?;
+                println!("{}", serde_json::to_string_pretty(&json!({"outcome":outcome,"metrics":metrics,"keygen_ms":prover.keygen_ms(),"limits":limits}))?);
+            } else {
+                ensure!(fs::metadata(&args[5])?.len() <= 64 * 1024 * 1024, "receipt exceeds prototype size limit");
+                let receipt = FluentReceipt::from_bytes(&fs::read(&args[5])?)?;
+                let start = Instant::now();
+                let outcome = prover.verify(&program, &inputs, fuel, &receipt)?;
+                println!("{}", serde_json::to_string_pretty(&json!({"verified":true,"outcome":outcome,"verification_ms":start.elapsed().as_secs_f64()*1000.0,"limits":limits}))?);
+            }
+            Ok(())
+        }
         Some("demo") if args.len() <= 2 => demo(args.get(1).map_or("artifacts/demo", String::as_str)),
         Some(command @ ("prove" | "verify")) if args.len() >= 5 => {
             let wasm = wat::parse_file(&args[1]).context("read Wasm/WAT program")?;
@@ -47,7 +73,7 @@ fn main() -> Result<()> {
             }
             Ok(())
         }
-        _ => bail!("usage:\n  rwasm-openvm demo [output-directory]\n  rwasm-openvm prove [--limits limits.json] <wasm-or-wat> <entrypoint> <fuel> <receipt.bin> [u32-inputs...]\n  rwasm-openvm verify [--limits limits.json] <wasm-or-wat> <entrypoint> <fuel> <receipt.bin> [u32-inputs...]"),
+        _ => bail!("usage:\n  rwasm-openvm demo [output-directory]\n  rwasm-openvm prove [--limits limits.json] <wasm-or-wat> <entrypoint> <fuel> <receipt.bin> [u32-inputs...]\n  rwasm-openvm verify [--limits limits.json] <wasm-or-wat> <entrypoint> <fuel> <receipt.bin> [u32-inputs...]\n  rwasm-openvm prove-fluent [--limits limits.json] <wasm-or-wat> <entrypoint> <fuel> <context.json> <receipt.bin> [u32-inputs...]\n  rwasm-openvm verify-fluent [--limits limits.json] <wasm-or-wat> <entrypoint> <fuel> <context.json> <receipt.bin> [u32-inputs...]"),
     }
 }
 

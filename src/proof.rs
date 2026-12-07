@@ -81,8 +81,12 @@ pub struct CpuProver {
 
 impl CpuProver {
     pub fn new() -> Result<Self> {
+        Self::new_with_public_values(PUBLIC_VALUES)
+    }
+
+    fn new_with_public_values(public_values: usize) -> Result<Self> {
         let start = Instant::now();
-        let mut config = Rv32ImConfig::with_public_values(PUBLIC_VALUES);
+        let mut config = Rv32ImConfig::with_public_values(public_values);
         // Keep the physical register window within the RV32 executors' operand encoding.
         // The lowerer reuses dead registers and loads constants from committed main memory.
         config.rv32i.system.memory_config.addr_spaces[1].num_cells = REGISTER_BYTES;
@@ -133,6 +137,10 @@ impl CpuProver {
         fuel_limit: u64,
         snapshot: bool,
     ) -> Result<(ExecutionOutcome, Vec<u8>)> {
+        ensure!(
+            program.fluent.is_none(),
+            "use FluentProver for Fluentbase programs"
+        );
         let lowered = lower(program, inputs, fuel_limit)?;
         let vm = self
             .vm
@@ -179,8 +187,23 @@ impl CpuProver {
         inputs: &[u32],
         fuel_limit: u64,
     ) -> Result<(Receipt, ProofMetrics)> {
+        ensure!(
+            program.fluent.is_none(),
+            "use FluentProver for Fluentbase programs"
+        );
         let start = Instant::now();
         let lowered = lower(program, inputs, fuel_limit)?;
+        let lowering_ms = start.elapsed().as_secs_f64() * 1000.0;
+        let (receipt, mut metrics) = self.prove_lowered(lowered)?;
+        metrics.preparation_ms += lowering_ms;
+        Ok((receipt, metrics))
+    }
+
+    fn prove_lowered(
+        &mut self,
+        lowered: crate::lower::LoweredProgram,
+    ) -> Result<(Receipt, ProofMetrics)> {
+        let start = Instant::now();
         let vm = self
             .vm
             .take()
@@ -194,7 +217,7 @@ impl CpuProver {
         self.vm = Some(instance.vm);
         let proof = result?;
         let proving_ms = start.elapsed().as_secs_f64() * 1000.0;
-        let outcome = ExecutionOutcome::decode(&proof.user_public_values.public_values)?;
+        let outcome = decode_execution(&proof.user_public_values.public_values)?;
         let segments = proof.per_segment.len();
         let airs: Vec<_> = self
             .vk
@@ -245,30 +268,14 @@ impl CpuProver {
         fuel_limit: u64,
         receipt: &Receipt,
     ) -> Result<ExecutionOutcome> {
-        let vm = self
-            .vm
-            .as_ref()
-            .context("prover is unavailable after failed initialization")?;
-        let lowered = lower(program, inputs, fuel_limit)?;
-        let cached_program = vm.commit_program_on_device(&lowered.exe.program);
-        let expected_commit = compute_exe_commit_from_mem_config(
-            &cached_program.commitment,
-            &lowered.exe,
-            &vm.config().rv32i.system.memory_config,
-        );
-        let verified = verify_segments(&vm.engine, &self.vk, &receipt.proof.per_segment)?;
         ensure!(
-            verified.exe_commit == expected_commit,
-            "canonical executable commitment mismatch"
+            program.fluent.is_none(),
+            "use FluentProver for Fluentbase programs"
         );
-        ensure!(
-            receipt.proof.user_public_values.public_values.len() == PUBLIC_VALUES,
-            "incorrect public-value length"
-        );
-        receipt.proof.user_public_values.verify(
-            &vm_poseidon2_hasher(),
-            vm.config().rv32i.system.memory_config.memory_dimensions(),
-            verified.final_memory_root,
+        self.verify_native(
+            lower(program, inputs, fuel_limit)?,
+            &receipt.proof,
+            PUBLIC_VALUES,
         )?;
         let authenticated =
             ExecutionOutcome::decode(&receipt.proof.user_public_values.public_values)?;
@@ -278,6 +285,225 @@ impl CpuProver {
         );
         Ok(authenticated)
     }
+
+    fn verify_native(
+        &self,
+        lowered: crate::lower::LoweredProgram,
+        proof: &ContinuationVmProof<Config>,
+        public_values: usize,
+    ) -> Result<()> {
+        let vm = self
+            .vm
+            .as_ref()
+            .context("prover is unavailable after failed initialization")?;
+        let cached_program = vm.commit_program_on_device(&lowered.exe.program);
+        let expected_commit = compute_exe_commit_from_mem_config(
+            &cached_program.commitment,
+            &lowered.exe,
+            &vm.config().rv32i.system.memory_config,
+        );
+        let verified = verify_segments(&vm.engine, &self.vk, &proof.per_segment)?;
+        ensure!(
+            verified.exe_commit == expected_commit,
+            "canonical executable commitment mismatch"
+        );
+        ensure!(
+            proof.user_public_values.public_values.len() == public_values,
+            "incorrect public-value length"
+        );
+        proof.user_public_values.verify(
+            &vm_poseidon2_hasher(),
+            vm.config().rv32i.system.memory_config.memory_dimensions(),
+            verified.final_memory_root,
+        )?;
+        Ok(())
+    }
+}
+
+fn decode_execution(values: &[crate::lower::F]) -> Result<ExecutionOutcome> {
+    if values.len() == PUBLIC_VALUES {
+        return ExecutionOutcome::decode(values);
+    }
+    ensure!(
+        values.len() == crate::fluent::PUBLIC_VALUES,
+        "incorrect public-value length"
+    );
+    let mut prefix = values[..PUBLIC_VALUES].to_vec();
+    prefix[24..].fill(crate::lower::F::ZERO);
+    ExecutionOutcome::decode(&prefix)
+}
+
+#[derive(Clone, Serialize, Deserialize)]
+pub struct FluentReceipt {
+    pub outcome: crate::FluentOutcome,
+    pub proof: ContinuationVmProof<Config>,
+}
+impl FluentReceipt {
+    pub fn to_bytes(&self) -> Result<Vec<u8>> {
+        Ok(postcard::to_allocvec(self)?)
+    }
+    pub fn from_bytes(bytes: &[u8]) -> Result<Self> {
+        ensure!(
+            bytes.len() <= 64 * 1024 * 1024,
+            "receipt exceeds prototype size limit"
+        );
+        let (receipt, tail) = postcard::take_from_bytes(bytes)?;
+        ensure!(tail.is_empty(), "trailing receipt bytes");
+        Ok(receipt)
+    }
+}
+
+/// Separate fixed circuit profile: 64 public bytes, including the constrained output digest.
+pub struct FluentProver {
+    inner: CpuProver,
+}
+impl FluentProver {
+    pub fn new() -> Result<Self> {
+        Ok(Self {
+            inner: CpuProver::new_with_public_values(crate::fluent::PUBLIC_VALUES)?,
+        })
+    }
+    pub fn keygen_ms(&self) -> f64 {
+        self.inner.keygen_ms
+    }
+
+    pub fn execute(
+        &self,
+        program: &RwasmProgram,
+        inputs: &[u32],
+        fuel_limit: u64,
+    ) -> Result<crate::FluentOutcome> {
+        Ok(self.execute_with_memory(program, inputs, fuel_limit)?.0)
+    }
+
+    pub fn execute_with_memory(
+        &self,
+        program: &RwasmProgram,
+        inputs: &[u32],
+        fuel_limit: u64,
+    ) -> Result<(crate::FluentOutcome, Vec<u8>)> {
+        let f = program
+            .layout
+            .fluent
+            .as_ref()
+            .context("not a Fluentbase program")?;
+        let lowered = lower(program, inputs, fuel_limit)?;
+        let vm = self.inner.vm.as_ref().context("prover unavailable")?;
+        let state = vm
+            .interpreter(&lowered.exe)?
+            .execute(Vec::<Vec<F>>::new(), None)?;
+        // SAFETY: the fixed profile configures 64 public bytes at AS3 address zero.
+        let values = unsafe { state.memory.read::<u8, 64>(3, 0) }.map(F::from_u8);
+        // SAFETY: control is a checked, aligned private region reserved by MemoryLayout.
+        let len = u32::from_le_bytes(unsafe { state.memory.read::<u8, 4>(2, f.control.base) });
+        ensure!(len <= f.output.bytes, "invalid Fluentbase output length");
+        let mut output = Vec::with_capacity(len as usize);
+        for i in 0..len {
+            // SAFETY: i is bounded by the reserved output capacity above.
+            output.push(unsafe { state.memory.read::<u8, 1>(2, f.output.base + i) }[0]);
+        }
+        let outcome = decode_fluent(&values, output)?;
+        // SAFETY: this aligned private length cell is maintained by bounded memory.grow.
+        let len = u32::from_le_bytes(unsafe {
+            state
+                .memory
+                .read::<u8, 4>(2, crate::lower::memory::MEMORY_BYTES)
+        });
+        ensure!(
+            len as usize <= program.limits.memory_bytes(),
+            "invalid lowered memory length"
+        );
+        let mut memory = Vec::with_capacity(len as usize);
+        for i in (0..len).step_by(4) {
+            // SAFETY: page length and guest base are multiples of four and the layout reserves capacity.
+            memory.extend_from_slice(&unsafe {
+                state
+                    .memory
+                    .read::<u8, 4>(2, crate::lower::memory::GUEST_MEMORY_BASE + i)
+            });
+        }
+        Ok((outcome, memory))
+    }
+
+    pub fn prove(
+        &mut self,
+        program: &RwasmProgram,
+        inputs: &[u32],
+        fuel_limit: u64,
+    ) -> Result<(FluentReceipt, ProofMetrics)> {
+        // Recover the output through constrained native execution, then authenticate its
+        // digest against the real proof. No canonical interpreter is used by this path.
+        let start = Instant::now();
+        let outcome = self.execute(program, inputs, fuel_limit)?;
+        let lowered = lower(program, inputs, fuel_limit)?;
+        let preflight_ms = start.elapsed().as_secs_f64() * 1000.0;
+        let (receipt, mut metrics) = self.inner.prove_lowered(lowered)?;
+        ensure!(
+            decode_fluent(
+                &receipt.proof.user_public_values.public_values,
+                outcome.output.clone()
+            )? == outcome,
+            "native execution/proof outcome mismatch"
+        );
+        let receipt = FluentReceipt {
+            outcome,
+            proof: receipt.proof,
+        };
+        metrics.preparation_ms += preflight_ms;
+        metrics.receipt_bytes = receipt.to_bytes()?.len();
+        Ok((receipt, metrics))
+    }
+
+    pub fn verify(
+        &self,
+        program: &RwasmProgram,
+        inputs: &[u32],
+        fuel_limit: u64,
+        receipt: &FluentReceipt,
+    ) -> Result<crate::FluentOutcome> {
+        ensure!(program.fluent.is_some(), "not a Fluentbase program");
+        self.inner.verify_native(
+            lower(program, inputs, fuel_limit)?,
+            &receipt.proof,
+            crate::fluent::PUBLIC_VALUES,
+        )?;
+        let outcome = decode_fluent(
+            &receipt.proof.user_public_values.public_values,
+            receipt.outcome.output.clone(),
+        )?;
+        ensure!(
+            outcome == receipt.outcome,
+            "claimed Fluentbase outcome differs from authenticated output"
+        );
+        Ok(outcome)
+    }
+}
+
+fn decode_fluent(values: &[F], output: Vec<u8>) -> Result<crate::FluentOutcome> {
+    use openvm_stark_backend::p3_field::PrimeField32;
+    ensure!(
+        values.len() == crate::fluent::PUBLIC_VALUES,
+        "incorrect public-value length"
+    );
+    let bytes: Vec<u8> = values
+        .iter()
+        .map(|v| u8::try_from(v.as_canonical_u32()))
+        .collect::<std::result::Result<_, _>>()?;
+    let exit_code = i32::from_le_bytes(bytes[24..28].try_into().unwrap());
+    let len = u32::from_le_bytes(bytes[28..32].try_into().unwrap());
+    ensure!(
+        output.len() == len as usize,
+        "claimed output length mismatch"
+    );
+    ensure!(
+        crate::fluent::keccak256(&output) == bytes[32..64],
+        "claimed output digest mismatch"
+    );
+    Ok(crate::FluentOutcome {
+        execution: decode_execution(values)?,
+        exit_code,
+        output,
+    })
 }
 
 #[cfg(test)]

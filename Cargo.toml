@@ -22,6 +22,7 @@ rwasm = { git = "https://github.com/fluentlabs-xyz/rwasm.git", rev = "56625487d1
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 sha2 = "0.10"
+tiny-keccak = { version = "=2.0.2", features = ["keccak"] }
 wasmparser = "0.248.0"
 wat = "1.248.0"
 
