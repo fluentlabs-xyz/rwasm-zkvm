@@ -1,4 +1,4 @@
-.PHONY: build clippy test demo fmt bench e2e e2e-full capacity crypto-full
+.PHONY: build clippy test demo fmt bench e2e e2e-full capacity crypto-full hello-world
 
 build:
 	cargo check --locked --all-targets
@@ -21,12 +21,16 @@ e2e-full:
 crypto-full:
 	cargo test --release --locked --test crypto every_crypto_import_has_a_real_proof -- --ignored --exact --nocapture
 
+hello-world:
+	python3 scripts/prove-hello-world.py
+
 demo:
 	cargo build --release --locked
 	python3 scripts/measure-demo.py
 
 fmt:
 	cargo fmt --all --check
+	cargo fmt --manifest-path examples/fluentbase-hello-world/Cargo.toml --check
 
 bench:
 	cargo build --release --locked --bin rwasm-native-bench

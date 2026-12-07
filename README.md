@@ -21,7 +21,7 @@ CPU STARK segment proofs + authenticated public outputs
 
 ## Run locally
 
-Requires Rust 1.93.1 with Clippy and rustfmt. `make demo` also uses Python 3 on macOS/Linux to measure peak process RSS. No guest toolchain, GPU, Solidity tooling, or API keys are required. The first Cargo build downloads pinned git dependencies and their submodules.
+Requires Rust 1.93.1 with Clippy and rustfmt. `make test` and the Fluentbase hello-world example also require its `wasm32-unknown-unknown` target. `make demo` also uses Python 3 on macOS/Linux to measure peak process RSS. No guest toolchain, GPU, Solidity tooling, or API keys are required. The first Cargo build downloads pinned git dependencies and their submodules.
 
 ```sh
 make build
@@ -40,6 +40,22 @@ cargo run --release --locked -- verify fixtures/add.wat main 1000 artifacts/add.
 ```
 
 Create the receipt's parent directory first. Inputs are unsigned 32-bit bit patterns; for example, use `4294967295` for the i32 value `-1`. Both `.wat` and `.wasm` files are accepted. Verification reconstructs the expected program and invocation; it does not accept a verifying key or executable commitment from the receipt.
+
+## Fluentbase hello world
+
+Build a Rust application using the stateless Fluentbase SDK and prove its output
+`Hello, World!` with the zkVM:
+
+```sh
+rustup target add wasm32-unknown-unknown --toolchain 1.93.1
+make hello-world
+```
+
+The [example](examples/fluentbase-hello-world/README.md) uses the stateless API in
+[Fluentbase PR #583](https://github.com/fluentlabs-xyz/fluentbase/pull/583), pinned to
+an exact SDK commit. The command builds real Wasm, proves it and verifies the receipt
+in a separate process, writing artifacts to `artifacts/fluentbase-hello-world/`.
+It needs raw input/output and no blockchain context, storage or nested calls.
 
 ## Supported execution
 

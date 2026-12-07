@@ -1,0 +1,24 @@
+[package]
+name = "fluentbase-hello-world"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+# Build separately from the host zkVM and its circuit dependencies.
+[workspace]
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+fluentbase-sdk = { git = "https://github.com/fluentlabs-xyz/fluentbase.git", rev = "ed76f418dfe3dafc77403e3e7a7132627aac2ae7", default-features = false }
+
+[profile.release]
+panic = "abort"
+lto = "fat"
+opt-level = "z"
+strip = true
+codegen-units = 1
+
+[patch.crates-io]
+rwasm = { git = "https://github.com/fluentlabs-xyz/rwasm.git", rev = "56625487d1afbcf4cc6eba9391ea48b2bb6b59d9" }
