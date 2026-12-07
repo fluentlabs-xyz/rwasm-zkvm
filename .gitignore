@@ -2,3 +2,4 @@
 /artifacts/
 /benchmarks/sp1/*/target/
 /scripts/__pycache__/
+/.idea
