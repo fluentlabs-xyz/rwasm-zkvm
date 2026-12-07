@@ -1,6 +1,6 @@
 //! Full unkeyed BLAKE3 tree hashing, including chunk counters and root-domain compression.
 use super::*;
-use crate::fluent::crypto_params::SHA_IV as IV;
+use crate::syscall::crypto_params::SHA_IV as IV;
 const PERM: [usize; 16] = [2, 6, 3, 10, 7, 0, 4, 13, 1, 11, 12, 5, 9, 14, 15, 8];
 
 impl General {

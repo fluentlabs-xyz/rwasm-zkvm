@@ -1,7 +1,7 @@
 //! Constrained radix-2^16 arithmetic. Each multiply/add accumulator fits in a u32.
 //! Public prime constants select Montgomery arithmetic; no guest arithmetic is evaluated on the host.
 use super::*;
-use crate::fluent::crypto_params::Prime;
+use crate::syscall::crypto_params::Prime;
 use num_bigint::BigUint;
 use num_traits::{One, ToPrimitive};
 use openvm_rv32im_transpiler::MulOpcode;

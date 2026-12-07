@@ -1,16 +1,11 @@
 use super::*;
-use crate::fluent::crypto_params::Prime;
+use crate::syscall::crypto_params::field_params;
+use fluentbase_types::{ExitCode, SysFuncIdx};
 
 impl General {
-    pub(super) fn field_call(&mut self, index: u32) -> Result<()> {
+    pub(super) fn field_call(&mut self, index: SysFuncIdx) -> Result<()> {
         let c = self.layout.fluent.as_ref().unwrap().crypto.base;
-        let fp2 = index >= 0x307;
-        let operation = if fp2 { index - 0x307 } else { index - 0x301 };
-        let prime = if operation < 3 {
-            Prime::Bn254
-        } else {
-            Prime::Bls12381
-        };
+        let (prime, fp2, operation) = field_params(index).context("unsupported field syscall")?;
         let bytes = prime.bytes() as u32;
         for i in (0..if fp2 { 4 } else { 2 }).rev() {
             let ptr = self.pop()?;
@@ -31,7 +26,7 @@ impl General {
             } {
                 self.limb_add(a, self.slot(2), self.slot(35), n)?;
                 let invalid = self.limb_less(self.slot(35), b, n + 1)?;
-                self.fluent_halt_if(invalid, -1003)?;
+                self.fluent_halt_if(invalid, ExitCode::MalformedBuiltinParams as i32)?;
             }
         }
         for &slot in &slots {

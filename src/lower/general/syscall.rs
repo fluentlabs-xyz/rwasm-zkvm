@@ -1,6 +1,13 @@
 //! Every syscall effect below is emitted as constrained RV32 operations. No host hint is used.
 use super::*;
-use crate::fluent::{id::*, IO_BOUNDS_EXIT};
+use crate::syscall::{
+    crypto_params::{curve_params, field_params},
+    IO_BOUNDS_EXIT,
+};
+use fluentbase_types::{
+    ExitCode,
+    SysFuncIdx::{self, *},
+};
 
 impl General {
     pub(super) fn charge64(&mut self, lo: u32, hi: u32) -> Result<()> {
@@ -87,18 +94,33 @@ impl General {
             .as_ref()
             .context("host calls require Fluentbase ABI")?;
         let f = self.layout.fluent.clone().unwrap();
+        let index = SysFuncIdx::from_repr(index).context("unknown syscall ID")?;
         match index {
             EXIT => {
                 let code = self.pop()?;
                 let valid = self.tmp(None)?;
                 self.op(Alu::ADD, valid, 0, 0);
                 for (base, len) in [
-                    (0u32, 1),
-                    ((-1i32) as u32, 1),
-                    ((-3i32) as u32, 1),
-                    ((-1015i32) as u32, 14),
-                    ((-2011i32) as u32, 11),
-                    ((-3002i32) as u32, 2),
+                    (ExitCode::Ok as u32, 1),
+                    (ExitCode::Panic as u32, 1),
+                    (ExitCode::InterruptionCalled as u32, 1),
+                    (
+                        ExitCode::InsufficientBalance as u32,
+                        (ExitCode::RootCallOnly as i32 - ExitCode::InsufficientBalance as i32 + 1)
+                            as u32,
+                    ),
+                    (
+                        ExitCode::UnknownExternalFunction as u32,
+                        (ExitCode::UnreachableCodeReached as i32
+                            - ExitCode::UnknownExternalFunction as i32
+                            + 1) as u32,
+                    ),
+                    (
+                        ExitCode::MissingStorageSlot as u32,
+                        (ExitCode::UnexpectedFatalExecutionFailure as i32
+                            - ExitCode::MissingStorageSlot as i32
+                            + 1) as u32,
+                    ),
                 ] {
                     let mark = self.l.scratch.len();
                     let delta = self.tmp(None)?;
@@ -110,7 +132,7 @@ impl General {
                     self.l.scratch.truncate(mark);
                 }
                 let recognized = self.l.branch(Branch::BNE, valid, 0);
-                self.l.constant(code, (-1006i32) as u32)?;
+                self.l.constant(code, ExitCode::UnknownError as u32)?;
                 self.l.patch_branch(recognized, self.l.exe.program.len())?;
                 self.absolute_store(f.control.base + 4, code)?;
                 self.trap_if(Branch::BEQ, 0, 0, TrapCode::ExecutionHalted);
@@ -134,11 +156,11 @@ impl General {
                 self.charge64(lo, hi)?;
             }
             ENTER_UNCONSTRAINED | EXIT_UNCONSTRAINED => {}
-            READ | READ_OUTPUT => {
+            READ_INPUT | READ_OUTPUT => {
                 let len = self.pop()?;
                 let offset = self.pop()?;
                 let ptr = self.pop()?;
-                let region = if index == READ {
+                let region = if index == READ_INPUT {
                     f.input
                 } else {
                     f.return_data
@@ -150,7 +172,7 @@ impl General {
                 let dst = self.physical(ptr, memory::GUEST_MEMORY_BASE, false)?;
                 self.transfer(dst, Some(src), 0, len, false)?;
             }
-            WRITE | FORWARD_OUTPUT | DEBUG_LOG => {
+            WRITE_OUTPUT | FORWARD_OUTPUT | DEBUG_LOG => {
                 let len = self.pop()?;
                 let ptr = self.pop()?;
                 let base = if index == FORWARD_OUTPUT {
@@ -222,10 +244,10 @@ impl General {
                     self.crypto_write(f.crypto.base + 700, 32, f.crypto.base + 1280)?;
                 }
             }
-            0x301..=0x30c => self.field_call(index)?,
-            0x201..=0x702 => self.curve_call(index)?,
-            0x801..=0x802 => self.uint_call(index)?,
-            _ => bail!("unsupported Fluentbase syscall {index:#x}"),
+            index if field_params(index).is_some() => self.field_call(index)?,
+            index if curve_params(index).is_some() => self.curve_call(index)?,
+            UINT256_MUL_MOD | UINT256_X2048_MUL => self.uint_call(index)?,
+            _ => bail!("unsupported Fluentbase syscall {index:?}"),
         }
         Ok(())
     }

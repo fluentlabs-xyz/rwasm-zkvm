@@ -70,7 +70,7 @@ impl RwasmProgram {
         }
         CompilationConfig::default()
             .with_entrypoint_name(entrypoint.into())
-            .with_import_linker(crate::fluent::import_linker())
+            .with_import_linker(crate::syscall::import_linker())
             .with_builtins_consume_fuel(true)
             .with_max_code_len(limits.max_compiled_instructions)
             .with_max_allowed_memory_pages(limits.max_memory_pages)
@@ -145,7 +145,7 @@ impl RwasmProgram {
                         let wasmparser::TypeRef::Func(ty) = import.ty else {
                             bail!("only allowlisted function imports are supported");
                         };
-                        let linker = crate::fluent::import_linker();
+                        let linker = crate::syscall::import_linker();
                         ensure!(
                             linker
                                 .resolve_by_import_name(&rwasm::ImportName::new(
@@ -272,7 +272,7 @@ impl RwasmProgram {
             ensure!(
                 supported(*opcode)
                     || (fluent.is_some()
-                        && matches!(opcode, Opcode::Call(id) | Opcode::ReturnCall(id) if crate::fluent::import_linker().resolve_by_func_idx(*id).is_some())),
+                        && matches!(opcode, Opcode::Call(id) | Opcode::ReturnCall(id) if crate::syscall::import_linker().resolve_by_func_idx(*id).is_some())),
                 "unsupported rWasm opcode at pc {pc}: {opcode:?}"
             );
             general |= crate::lower::general::requires(*opcode)
@@ -291,8 +291,8 @@ impl RwasmProgram {
         let mut hash = Sha256::new();
         hash.update(b"rwasm-openvm/code/v2\0");
         if fluent.is_some() {
-            hash.update(crate::fluent::ABI);
-            hash.update(crate::fluent::FLUENTBASE_REVISION.as_bytes());
+            hash.update(crate::syscall::ABI);
+            hash.update(crate::syscall::FLUENTBASE_REVISION.as_bytes());
         }
         hash.update(limits.statement_bytes());
         hash.update(RUNTIME_REVISION.as_bytes());

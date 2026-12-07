@@ -1,20 +1,21 @@
 //! Independent host oracle. Never invoked by native lowering, proving or verification.
 use super::{
-    crypto_params::{Prime, SHA_K},
+    crypto_params::{curve_params, field_params, Prime, SHA_K},
     ReferenceContext,
 };
+use fluentbase_types::{ExitCode, SysFuncIdx};
 use num_bigint::BigUint;
 use num_traits::{One, Zero};
 use rwasm::{StoreTr, TrapCode, TypedCaller, Value};
 pub(crate) fn arithmetic_handler(
     caller: &mut TypedCaller<'_, ReferenceContext>,
-    id: u32,
+    id: SysFuncIdx,
     params: &[Value],
 ) -> Result<(), TrapCode> {
     let p = |i: usize| params[i].i32().unwrap() as u32 as usize;
     let malformed = |caller: &mut TypedCaller<'_, ReferenceContext>| {
         caller.data_mut().halted = true;
-        caller.data_mut().exit_code = -1003;
+        caller.data_mut().exit_code = ExitCode::MalformedBuiltinParams as i32;
         TrapCode::ExecutionHalted
     };
     let read = |caller: &mut TypedCaller<'_, ReferenceContext>, ptr, size| {
@@ -23,14 +24,8 @@ pub(crate) fn arithmetic_handler(
             .map(|v| BigUint::from_bytes_le(&v))
     };
     match id {
-        0x301..=0x30c => {
-            let fp2 = id >= 0x307;
-            let index = if fp2 { id - 0x307 } else { id - 0x301 };
-            let prime = if index < 3 {
-                Prime::Bn254
-            } else {
-                Prime::Bls12381
-            };
+        id if field_params(id).is_some() => {
+            let (prime, fp2, index) = field_params(id).unwrap();
             let width = prime.bytes();
             let m = prime.modulus();
             let a0 = read(caller, p(0), width)?;
@@ -68,7 +63,7 @@ pub(crate) fn arithmetic_handler(
                 caller.memory_write(p(1), &fixed(&y, width))?;
             }
         }
-        0x801 => {
+        SysFuncIdx::UINT256_MUL_MOD => {
             let a = read(caller, p(0), 32)?;
             let b = read(caller, p(1), 32)?;
             let m = read(caller, p(2), 32)?;
@@ -79,7 +74,7 @@ pub(crate) fn arithmetic_handler(
             };
             caller.memory_write(p(0), &fixed(&((a * b) % m), 32))?;
         }
-        0x802 => {
+        SysFuncIdx::UINT256_X2048_MUL => {
             let a = read(caller, p(0), 32)?;
             let b = read(caller, p(1), 256)?;
             let product = a * b;
@@ -98,27 +93,20 @@ pub(crate) fn fixed(value: &BigUint, size: usize) -> Vec<u8> {
 }
 fn curve_handler(
     caller: &mut TypedCaller<'_, ReferenceContext>,
-    id: u32,
+    id: SysFuncIdx,
     params: &[Value],
 ) -> Result<(), TrapCode> {
     use k256::elliptic_curve::{point::DecompressPoint, sec1::ToEncodedPoint, subtle::Choice};
-    let prime = match id & 0xf00 {
-        0x200 => Prime::Ed25519,
-        0x400 => Prime::Secp256k1,
-        0x500 => Prime::Secp256r1,
-        0x600 => Prime::Bls12381,
-        0x700 => Prime::Bn254,
-        _ => return Err(TrapCode::UnknownExternalFunction),
-    };
+    let (prime, decompress, double) = curve_params(id).ok_or(TrapCode::UnknownExternalFunction)?;
     let width = prime.bytes();
     let p = prime.modulus();
     let pointer = params[0].i32().unwrap() as u32 as usize;
     let malformed = |caller: &mut TypedCaller<'_, ReferenceContext>| {
         caller.data_mut().halted = true;
-        caller.data_mut().exit_code = -1003;
+        caller.data_mut().exit_code = ExitCode::MalformedBuiltinParams as i32;
         TrapCode::ExecutionHalted
     };
-    if matches!(id, 0x201 | 0x402 | 0x502 | 0x602) {
+    if decompress {
         // Freeze the 64-bit release host's signed-pointer addition, including wraparound.
         let source = (params[0].i32().unwrap() as i64 as u64).wrapping_add(width as u64);
         let bytes = caller.memory_read_into_vec(
@@ -192,7 +180,6 @@ fn curve_handler(
         return Ok(());
     }
     let first = caller.memory_read_into_vec(pointer, width * 2)?;
-    let double = matches!(id, 0x403 | 0x503 | 0x603 | 0x702);
     let second = if double {
         first.clone()
     } else {

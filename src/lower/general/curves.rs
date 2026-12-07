@@ -1,21 +1,13 @@
 use super::*;
-use crate::fluent::crypto_params::Prime;
+use crate::syscall::crypto_params::{curve_params, Prime};
+use fluentbase_types::{ExitCode, SysFuncIdx};
 use num_bigint::BigUint;
 use num_traits::{One, Zero};
 
 impl General {
-    pub(super) fn curve_call(&mut self, id: u32) -> Result<()> {
-        let prime = match id & 0xf00 {
-            0x200 => Prime::Ed25519,
-            0x400 => Prime::Secp256k1,
-            0x500 => Prime::Secp256r1,
-            0x600 => Prime::Bls12381,
-            0x700 => Prime::Bn254,
-            _ => bail!("unsupported curve"),
-        };
+    pub(super) fn curve_call(&mut self, id: SysFuncIdx) -> Result<()> {
+        let (prime, decompress, double) = curve_params(id).context("unsupported curve syscall")?;
         let c = self.layout.fluent.as_ref().unwrap().crypto.base;
-        let decompress = matches!(id, 0x201 | 0x402 | 0x502 | 0x602);
-        let double = matches!(id, 0x403 | 0x503 | 0x603 | 0x702);
         if !double {
             let second = self.pop()?;
             self.put(c + 704, second)?;
@@ -132,7 +124,7 @@ impl General {
         let one = self.tmp(Some(1))?;
         let invalid = self.tmp(None)?;
         self.op(Lt::SLTU, invalid, one, sign);
-        self.fluent_halt_if(invalid, -1003)?;
+        self.fluent_halt_if(invalid, ExitCode::MalformedBuiltinParams as i32)?;
         self.copy_words(self.slot(9), self.slot(8), width as usize / 2 + 1)
     }
     fn curve_decompress(&mut self, prime: Prime, n: usize) -> Result<()> {
@@ -177,13 +169,13 @@ impl General {
             self.math_pow(n, self.slot(11), &((&p + 1u32) >> 2), self.slot(12))?;
             self.math_mul(n, self.slot(12), self.slot(12), self.slot(13))?;
             let invalid = self.limb_difference(self.slot(13), self.slot(11), n)?;
-            self.fluent_halt_if(invalid, -1003)?;
+            self.fluent_halt_if(invalid, ExitCode::MalformedBuiltinParams as i32)?;
             if matches!(prime, Prime::Bls12381) {
                 let value = self.limb_nonzero(self.slot(11), n)?;
                 let invalid = self.tmp(None)?;
                 self.op(Lt::SLTU, invalid, 0, value);
                 self.imm(Alu::XOR, invalid, invalid, 1)?;
-                self.fluent_halt_if(invalid, -1003)?;
+                self.fluent_halt_if(invalid, ExitCode::MalformedBuiltinParams as i32)?;
             }
             self.math_decode(n, self.slot(12))?;
             self.l.scratch.clear();
@@ -250,7 +242,7 @@ impl General {
         self.l.patch_branch(skip, self.l.exe.program.len())?;
         self.math_mul(n, self.slot(15), self.slot(15), self.slot(16))?;
         let invalid = self.limb_difference(self.slot(16), self.slot(14), n)?;
-        self.fluent_halt_if(invalid, -1003)?;
+        self.fluent_halt_if(invalid, ExitCode::MalformedBuiltinParams as i32)?;
         self.math_decode(n, self.slot(15))?;
         self.l.scratch.clear();
         let low = self.word(self.slot(15))?;

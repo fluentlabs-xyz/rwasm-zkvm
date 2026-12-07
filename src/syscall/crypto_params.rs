@@ -1,37 +1,8 @@
-//! Frozen ABI metadata and public standard parameters. Host arithmetic here only derives
+//! Syscall classification and public standard parameters. Host arithmetic here only derives
 //! constants; all arithmetic on guest operands is emitted as constrained native instructions.
+use fluentbase_types::SysFuncIdx;
 use num_bigint::BigUint;
 use num_traits::{One, Zero};
-pub(crate) const ARITHMETIC_IMPORTS: &[(&str, u32, usize, u64)] = &[
-    ("_ed25519_decompress", 0x201, 2, 100000),
-    ("_ed25519_add", 0x202, 2, 30000),
-    ("_tower_fp1_bn254_add", 0x301, 2, 120),
-    ("_tower_fp1_bn254_sub", 0x302, 2, 120),
-    ("_tower_fp1_bn254_mul", 0x303, 2, 480),
-    ("_tower_fp1_bls12381_add", 0x304, 2, 160),
-    ("_tower_fp1_bls12381_sub", 0x305, 2, 160),
-    ("_tower_fp1_bls12381_mul", 0x306, 2, 640),
-    ("_tower_fp2_bn254_add", 0x307, 4, 240),
-    ("_tower_fp2_bn254_sub", 0x308, 4, 240),
-    ("_tower_fp2_bn254_mul", 0x309, 4, 960),
-    ("_tower_fp2_bls12381_add", 0x30a, 4, 320),
-    ("_tower_fp2_bls12381_sub", 0x30b, 4, 320),
-    ("_tower_fp2_bls12381_mul", 0x30c, 4, 1280),
-    ("_secp256k1_add", 0x401, 2, 3000),
-    ("_secp256k1_decompress", 0x402, 2, 80000),
-    ("_secp256k1_double", 0x403, 1, 3000),
-    ("_secp256r1_add", 0x501, 2, 3000),
-    ("_secp256r1_decompress", 0x502, 2, 80000),
-    ("_secp256r1_double", 0x503, 1, 3000),
-    ("_bls12381_add", 0x601, 2, 12000),
-    ("_bls12381_decompress", 0x602, 2, 12000),
-    ("_bls12381_double", 0x603, 1, 12000),
-    ("_bn254_add", 0x701, 2, 3000),
-    ("_bn254_double", 0x702, 1, 3000),
-    ("_uint256_mul_mod", 0x801, 3, 160),
-    ("_uint256_x2048_mul", 0x802, 4, 100000),
-];
-
 #[derive(Clone, Copy, Debug)]
 pub(crate) enum Prime {
     Bn254,
@@ -96,3 +67,45 @@ pub(crate) const SHA_K: [u32; 64] = [
     0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
     0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
 ];
+
+/// Classify by canonical enum variants, without assuming any numeric ID layout.
+pub(crate) fn field_params(index: SysFuncIdx) -> Option<(Prime, bool, u32)> {
+    use Prime::{Bls12381, Bn254};
+    use SysFuncIdx::*;
+    Some(match index {
+        TOWER_FP1_BN254_ADD => (Bn254, false, 0),
+        TOWER_FP1_BN254_SUB => (Bn254, false, 1),
+        TOWER_FP1_BN254_MUL => (Bn254, false, 2),
+        TOWER_FP1_BLS12381_ADD => (Bls12381, false, 0),
+        TOWER_FP1_BLS12381_SUB => (Bls12381, false, 1),
+        TOWER_FP1_BLS12381_MUL => (Bls12381, false, 2),
+        TOWER_FP2_BN254_ADD => (Bn254, true, 0),
+        TOWER_FP2_BN254_SUB => (Bn254, true, 1),
+        TOWER_FP2_BN254_MUL => (Bn254, true, 2),
+        TOWER_FP2_BLS12381_ADD => (Bls12381, true, 0),
+        TOWER_FP2_BLS12381_SUB => (Bls12381, true, 1),
+        TOWER_FP2_BLS12381_MUL => (Bls12381, true, 2),
+        _ => return None,
+    })
+}
+
+pub(crate) fn curve_params(index: SysFuncIdx) -> Option<(Prime, bool, bool)> {
+    use Prime::*;
+    use SysFuncIdx::*;
+    Some(match index {
+        ED25519_DECOMPRESS => (Ed25519, true, false),
+        ED25519_ADD => (Ed25519, false, false),
+        SECP256K1_ADD => (Secp256k1, false, false),
+        SECP256K1_DECOMPRESS => (Secp256k1, true, false),
+        SECP256K1_DOUBLE => (Secp256k1, false, true),
+        SECP256R1_ADD => (Secp256r1, false, false),
+        SECP256R1_DECOMPRESS => (Secp256r1, true, false),
+        SECP256R1_DOUBLE => (Secp256r1, false, true),
+        BLS12381_ADD => (Bls12381, false, false),
+        BLS12381_DECOMPRESS => (Bls12381, true, false),
+        BLS12381_DOUBLE => (Bls12381, false, true),
+        BN254_ADD => (Bn254, false, false),
+        BN254_DOUBLE => (Bn254, false, true),
+        _ => return None,
+    })
+}

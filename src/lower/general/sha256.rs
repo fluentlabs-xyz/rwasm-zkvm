@@ -1,6 +1,6 @@
 //! SHA-256 software, including the ABI's arbitrary 64-word compression schedules.
 use super::*;
-use crate::fluent::crypto_params::{SHA_IV, SHA_K};
+use crate::syscall::crypto_params::{SHA_IV, SHA_K};
 
 impl General {
     fn sha_sigma(&mut self, x: u32, rotations: [u32; 2], last: u32, shift: bool) -> Result<u32> {

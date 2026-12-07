@@ -1,15 +1,12 @@
 //! A bounded, fresh Fluentbase frame. State transitions and resumptions are not accepted.
-//! ABI/fuel snapshot: fluentbase revision below, crates/types/{import_linker,block_fuel}.rs.
+//! IDs, import signatures, fuel and exit codes come from the pinned `fluentbase-types` ABI.
 use std::sync::Arc;
 
 use anyhow::{ensure, Result};
-use rwasm::{
-    ImportLinker, ImportName, LinearFuelParams, StoreTr, SyscallFuelParams, TrapCode, TypedCaller,
-    Value,
-};
+use fluentbase_types::{import_linker_v1_preview, ExitCode, SysFuncIdx};
+use rwasm::{ImportLinker, StoreTr, TrapCode, TypedCaller, Value};
 use serde::{Deserialize, Serialize};
 use tiny_keccak::{Hasher, Keccak};
-use wasmparser::ValType;
 
 use crate::ExecutionOutcome;
 pub(crate) mod crypto_params;
@@ -19,7 +16,7 @@ pub const FLUENTBASE_REVISION: &str = "2a0687b2a5ea09a086e9e04d910b8425174630ab"
 pub(crate) const ABI: &[u8] = b"fluentbase_v1preview/openvm/metered-sdk/fresh-frame/v2\0";
 pub(crate) const PUBLIC_VALUES: usize = 64;
 pub(crate) const MAX_IO_BYTES: usize = 16 * 1024 * 1024;
-pub(crate) const IO_BOUNDS_EXIT: i32 = -1007;
+pub(crate) const IO_BOUNDS_EXIT: i32 = ExitCode::InputOutputOutOfBounds as i32;
 
 /// All fields are committed invocation inputs. `return_data` is supplied by the caller,
 /// not authenticated chain state or a proved child execution. `_output_size` and
@@ -73,136 +70,47 @@ pub(crate) fn keccak256(input: &[u8]) -> [u8; 32] {
     out
 }
 
-// Frozen identifiers and signatures, independent of Wasm import order.
-pub(crate) mod id {
-    pub const EXIT: u32 = 1;
-    pub const STATE: u32 = 2;
-    pub const READ: u32 = 3;
-    pub const INPUT_SIZE: u32 = 4;
-    pub const WRITE: u32 = 5;
-    pub const OUTPUT_SIZE: u32 = 6;
-    pub const READ_OUTPUT: u32 = 7;
-    pub const FORWARD_OUTPUT: u32 = 0xb;
-    pub const FUEL: u32 = 0xd;
-    pub const DEBUG_LOG: u32 = 0x10;
-    pub const CHARGE_FUEL: u32 = 0x11;
-    pub const ENTER_UNCONSTRAINED: u32 = 0x12;
-    pub const EXIT_UNCONSTRAINED: u32 = 0x13;
-    pub const KECCAK256: u32 = 0x101;
-    pub const KECCAK256_PERMUTE: u32 = 0x102;
-    pub const SHA256_EXTEND: u32 = 0x105;
-    pub const SHA256_COMPRESS: u32 = 0x106;
-    pub const SHA256: u32 = 0x118;
-    pub const BLAKE3: u32 = 0x117;
+/// Explicit capability allowlist: importing the upstream ABI never enables a host fallback.
+fn supported(index: SysFuncIdx) -> bool {
+    use SysFuncIdx::*;
+    matches!(
+        index,
+        EXIT | STATE
+            | READ_INPUT
+            | INPUT_SIZE
+            | WRITE_OUTPUT
+            | OUTPUT_SIZE
+            | READ_OUTPUT
+            | FORWARD_OUTPUT
+            | FUEL
+            | DEBUG_LOG
+            | CHARGE_FUEL
+            | ENTER_UNCONSTRAINED
+            | EXIT_UNCONSTRAINED
+            | KECCAK256
+            | KECCAK256_PERMUTE
+            | SHA256_EXTEND
+            | SHA256_COMPRESS
+            | SHA256
+            | BLAKE3
+            | UINT256_MUL_MOD
+            | UINT256_X2048_MUL
+    ) || crypto_params::field_params(index).is_some()
+        || crypto_params::curve_params(index).is_some()
 }
 
 pub(crate) fn import_linker() -> Arc<ImportLinker> {
-    use id::*;
-    use ValType::{I32, I64};
     let mut linker = ImportLinker::default();
-    let mut add = |name, id, params, result, fuel| {
-        linker.insert_function(
-            ImportName::new("fluentbase_v1preview", name),
-            id,
-            fuel,
-            params,
-            result,
-        )
-    };
-    let constant = |n| SyscallFuelParams::Const(n);
-    let linear = |param_index, base_fuel, word_cost| {
-        SyscallFuelParams::LinearFuel(LinearFuelParams {
-            param_index,
-            base_fuel,
-            word_cost,
-        })
-    };
-    add("_exit", EXIT, &[I32], &[], SyscallFuelParams::None);
-    add("_state", STATE, &[], &[I32], constant(400));
-    add("_read", READ, &[I32; 3], &[], linear(1, 400, 60));
-    add("_input_size", INPUT_SIZE, &[], &[I32], constant(400));
-    add("_write", WRITE, &[I32; 2], &[], linear(1, 400, 500));
-    add("_output_size", OUTPUT_SIZE, &[], &[I32], constant(400));
-    add(
-        "_read_output",
-        READ_OUTPUT,
-        &[I32; 3],
-        &[],
-        linear(1, 400, 60),
-    );
-    add(
-        "_forward_output",
-        FORWARD_OUTPUT,
-        &[I32; 2],
-        &[],
-        linear(1, 400, 500),
-    );
-    add("_fuel", FUEL, &[], &[I64], constant(400));
-    add(
-        "_debug_log",
-        DEBUG_LOG,
-        &[I32; 2],
-        &[],
-        linear(1, 1000, 320),
-    );
-    add("_charge_fuel", CHARGE_FUEL, &[I64], &[], constant(400));
-    add(
-        "_enter_unconstrained",
-        ENTER_UNCONSTRAINED,
-        &[],
-        &[],
-        SyscallFuelParams::None,
-    );
-    add(
-        "_exit_unconstrained",
-        EXIT_UNCONSTRAINED,
-        &[],
-        &[],
-        SyscallFuelParams::None,
-    );
-    add("_keccak256", KECCAK256, &[I32; 3], &[], linear(2, 600, 120));
-    add(
-        "_keccak256_permute",
-        KECCAK256_PERMUTE,
-        &[I32],
-        &[],
-        constant(600),
-    );
-    add("_sha256_extend", SHA256_EXTEND, &[I32], &[], constant(1200));
-    add(
-        "_sha256_compress",
-        SHA256_COMPRESS,
-        &[I32; 2],
-        &[],
-        constant(1200),
-    );
-    add("_sha256", SHA256, &[I32; 3], &[], linear(2, 1200, 240));
-    add("_blake3", BLAKE3, &[I32; 3], &[], linear(2, 1200, 240));
-    for (name, index, arity, fuel) in crypto_params::ARITHMETIC_IMPORTS {
-        add(
-            name,
-            *index,
-            if *arity == 1 {
-                &[I32][..]
-            } else if *arity == 2 {
-                &[I32; 2][..]
-            } else if *arity == 3 {
-                &[I32; 3][..]
-            } else {
-                &[I32; 4][..]
-            },
-            &[],
-            constant(*fuel),
-        );
+    for (name, entity) in import_linker_v1_preview().iter() {
+        if SysFuncIdx::from_repr(entity.sys_func_idx).is_some_and(supported) {
+            linker.insert_entity(name, entity);
+        }
     }
     Arc::new(linker)
 }
 
 pub(crate) fn normalize_exit(code: i32) -> i32 {
-    match code {
-        0 | -1 | -3 | -1015..=-1002 | -2011..=-2001 | -3002..=-3001 => code,
-        _ => -1006,
-    }
+    ExitCode::from(code).into_i32()
 }
 
 /// Independent reference callback: uses Rust host routines, never the native lowerer.
@@ -220,21 +128,22 @@ pub(crate) fn reference_handler(
     params: &[Value],
     result: &mut [Value],
 ) -> std::result::Result<(), TrapCode> {
-    use id::*;
+    use SysFuncIdx::*;
     let p = |i: usize| params[i].i32().unwrap() as u32 as usize;
     let halt = |caller: &mut TypedCaller<'_, ReferenceContext>, code| {
         caller.data_mut().exit_code = code;
         caller.data_mut().halted = true;
         TrapCode::ExecutionHalted
     };
+    let index = SysFuncIdx::from_repr(index).ok_or(TrapCode::UnknownExternalFunction)?;
     match index {
         EXIT => return Err(halt(caller, normalize_exit(params[0].i32().unwrap()))),
         STATE => result[0] = Value::I32(caller.data().invocation.state as i32),
         INPUT_SIZE => result[0] = Value::I32(caller.data().invocation.input.len() as i32),
         OUTPUT_SIZE => result[0] = Value::I32(caller.data().invocation.return_data.len() as i32),
         FUEL => result[0] = Value::I64(caller.remaining_fuel().unwrap() as i64),
-        READ | READ_OUTPUT => {
-            let buffer = if index == READ {
+        READ_INPUT | READ_OUTPUT => {
+            let buffer = if index == READ_INPUT {
                 &caller.data().invocation.input
             } else {
                 &caller.data().invocation.return_data
@@ -247,8 +156,8 @@ pub(crate) fn reference_handler(
             let bytes = buffer[offset..offset + len].to_vec();
             caller.memory_write(p(0), &bytes)?;
         }
-        WRITE | FORWARD_OUTPUT => {
-            let data = if index == WRITE {
+        WRITE_OUTPUT | FORWARD_OUTPUT => {
+            let data = if index == WRITE_OUTPUT {
                 caller.memory_read_into_vec(p(0), p(1))?
             } else {
                 let buffer = &caller.data().invocation.return_data;
@@ -325,7 +234,13 @@ pub(crate) fn reference_handler(
             let bytes: Vec<_> = state.iter().flat_map(|v| v.to_le_bytes()).collect();
             caller.memory_write(p(0), &bytes)?;
         }
-        0x201..=0x802 => return crypto_reference::arithmetic_handler(caller, index, params),
+        index
+            if crypto_params::field_params(index).is_some()
+                || crypto_params::curve_params(index).is_some()
+                || matches!(index, UINT256_MUL_MOD | UINT256_X2048_MUL) =>
+        {
+            return crypto_reference::arithmetic_handler(caller, index, params);
+        }
         _ => return Err(TrapCode::UnknownExternalFunction),
     }
     Ok(())
@@ -397,5 +312,92 @@ impl crate::RwasmProgram {
         };
         let memory = executor.memory_read_into_vec(0, executor.memory_size_bytes())?;
         Ok((outcome, memory))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rwasm::{CompilationConfig, RwasmModule};
+
+    #[test]
+    fn canonical_import_table_matches_supported_capabilities() -> Result<()> {
+        use SysFuncIdx::{EXEC, RESUME};
+        let upstream = import_linker_v1_preview();
+        let selected = import_linker();
+        let mut accepted = 0;
+        let mut rejected = 0;
+        for (name, entity) in upstream.iter() {
+            let index = SysFuncIdx::from_repr(entity.sys_func_idx).unwrap();
+            let signature = |values: &[rwasm::ValType], kind| {
+                if values.is_empty() {
+                    String::new()
+                } else {
+                    format!(
+                        "({kind} {})",
+                        values
+                            .iter()
+                            .map(|t| match t {
+                                rwasm::ValType::I32 => "i32",
+                                rwasm::ValType::I64 => "i64",
+                                _ => panic!("unexpected syscall value type"),
+                            })
+                            .collect::<Vec<_>>()
+                            .join(" ")
+                    )
+                }
+            };
+            let wasm = wat::parse_str(format!(
+                "(module (import \"{}\" \"{}\" (func {} {})) (func (export \"main\")))",
+                name.module(),
+                name.name(),
+                signature(entity.params, "param"),
+                signature(entity.result, "result"),
+            ))?;
+            let compile = |linker| {
+                RwasmModule::compile(
+                    CompilationConfig::default()
+                        .with_entrypoint_name("main".into())
+                        .with_import_linker(linker),
+                    &wasm,
+                )
+            };
+            assert!(compile(upstream.clone()).is_ok(), "upstream {name}");
+            let compile_selected =
+                crate::RwasmProgram::compile_fluent(&wasm, "main", FluentContext::default());
+            if matches!(index, EXEC | RESUME) {
+                assert!(compile_selected.is_err(), "must reject {name}");
+                assert!(selected.resolve_by_func_idx(entity.sys_func_idx).is_none());
+                rejected += 1;
+            } else {
+                assert!(
+                    compile_selected.is_ok(),
+                    "must accept {name}: {:?}",
+                    compile_selected.err()
+                );
+                let actual = selected.resolve_by_func_idx(entity.sys_func_idx).unwrap();
+                assert_eq!(actual.params, entity.params, "{name}");
+                assert_eq!(actual.result, entity.result, "{name}");
+                assert_eq!(
+                    actual.syscall_fuel_param, entity.syscall_fuel_param,
+                    "{name}"
+                );
+                assert!(
+                    actual.intrinsic.is_none(),
+                    "unexpected intrinsic for {name}"
+                );
+                accepted += 1;
+            }
+        }
+        assert_eq!((accepted, rejected), (46, 2));
+        assert_eq!(selected.iter().count(), accepted);
+        for index in [
+            SysFuncIdx::WRITE_FD as u32,
+            SysFuncIdx::POSEIDON as u32,
+            u32::MAX,
+        ] {
+            assert!(selected.resolve_by_func_idx(index).is_none());
+        }
+        Ok(())
     }
 }

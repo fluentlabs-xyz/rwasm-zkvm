@@ -20,10 +20,10 @@ mod bigint;
 mod blake3;
 mod curves;
 mod fields;
-mod fluent;
 mod keccak;
 mod native;
 mod sha256;
+mod syscall;
 mod uint;
 
 const SP: u32 = 4;
@@ -387,7 +387,7 @@ pub(super) fn lower(
             }
         }
         // Fixed-size digest of the complete context also binds semantically unused fields.
-        let context_hash = crate::fluent::keccak256(&serde_json::to_vec(context)?);
+        let context_hash = crate::syscall::keccak256(&serde_json::to_vec(context)?);
         for (i, byte) in context_hash.into_iter().enumerate() {
             g.l.exe
                 .init_memory

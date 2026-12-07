@@ -325,7 +325,7 @@ fn decode_execution(values: &[crate::lower::F]) -> Result<ExecutionOutcome> {
         return ExecutionOutcome::decode(values);
     }
     ensure!(
-        values.len() == crate::fluent::PUBLIC_VALUES,
+        values.len() == crate::syscall::PUBLIC_VALUES,
         "incorrect public-value length"
     );
     let mut prefix = values[..PUBLIC_VALUES].to_vec();
@@ -360,7 +360,7 @@ pub struct FluentProver {
 impl FluentProver {
     pub fn new() -> Result<Self> {
         Ok(Self {
-            inner: CpuProver::new_with_public_values(crate::fluent::PUBLIC_VALUES)?,
+            inner: CpuProver::new_with_public_values(crate::syscall::PUBLIC_VALUES)?,
         })
     }
     pub fn keygen_ms(&self) -> f64 {
@@ -465,7 +465,7 @@ impl FluentProver {
         self.inner.verify_native(
             lower(program, inputs, fuel_limit)?,
             &receipt.proof,
-            crate::fluent::PUBLIC_VALUES,
+            crate::syscall::PUBLIC_VALUES,
         )?;
         let outcome = decode_fluent(
             &receipt.proof.user_public_values.public_values,
@@ -482,7 +482,7 @@ impl FluentProver {
 fn decode_fluent(values: &[F], output: Vec<u8>) -> Result<crate::FluentOutcome> {
     use openvm_stark_backend::p3_field::PrimeField32;
     ensure!(
-        values.len() == crate::fluent::PUBLIC_VALUES,
+        values.len() == crate::syscall::PUBLIC_VALUES,
         "incorrect public-value length"
     );
     let bytes: Vec<u8> = values
@@ -496,7 +496,7 @@ fn decode_fluent(values: &[F], output: Vec<u8>) -> Result<crate::FluentOutcome> 
         "claimed output length mismatch"
     );
     ensure!(
-        crate::fluent::keccak256(&output) == bytes[32..64],
+        crate::syscall::keccak256(&output) == bytes[32..64],
         "claimed output digest mismatch"
     );
     Ok(crate::FluentOutcome {

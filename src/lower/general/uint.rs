@@ -1,4 +1,5 @@
 use super::*;
+use fluentbase_types::SysFuncIdx;
 use openvm_rv32im_transpiler::MulOpcode;
 
 impl General {
@@ -107,13 +108,19 @@ impl General {
         self.l.patch_branch(finished, self.l.exe.program.len())?;
         Ok(())
     }
-    pub(super) fn uint_call(&mut self, index: u32) -> Result<()> {
+    pub(super) fn uint_call(&mut self, index: SysFuncIdx) -> Result<()> {
         let c = self.layout.fluent.as_ref().unwrap().crypto.base;
-        for i in (0..if index == 0x801 { 3 } else { 4 }).rev() {
+        for i in (0..if index == SysFuncIdx::UINT256_MUL_MOD {
+            3
+        } else {
+            4
+        })
+            .rev()
+        {
             let p = self.pop()?;
             self.put(c + 700 + i * 4, p)?;
         }
-        if index == 0x801 {
+        if index == SysFuncIdx::UINT256_MUL_MOD {
             let a = self.slot(8);
             let b = self.slot(9);
             let product = self.slot(40);
