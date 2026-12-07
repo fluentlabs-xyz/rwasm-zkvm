@@ -12,9 +12,11 @@ use tiny_keccak::{Hasher, Keccak};
 use wasmparser::ValType;
 
 use crate::ExecutionOutcome;
+pub(crate) mod crypto_params;
+pub(crate) mod crypto_reference;
 
 pub const FLUENTBASE_REVISION: &str = "2a0687b2a5ea09a086e9e04d910b8425174630ab";
-pub(crate) const ABI: &[u8] = b"fluentbase_v1preview/openvm/metered-sdk/fresh-frame/v1\0";
+pub(crate) const ABI: &[u8] = b"fluentbase_v1preview/openvm/metered-sdk/fresh-frame/v2\0";
 pub(crate) const PUBLIC_VALUES: usize = 64;
 pub(crate) const MAX_IO_BYTES: usize = 16 * 1024 * 1024;
 pub(crate) const IO_BOUNDS_EXIT: i32 = -1007;
@@ -88,6 +90,10 @@ pub(crate) mod id {
     pub const EXIT_UNCONSTRAINED: u32 = 0x13;
     pub const KECCAK256: u32 = 0x101;
     pub const KECCAK256_PERMUTE: u32 = 0x102;
+    pub const SHA256_EXTEND: u32 = 0x105;
+    pub const SHA256_COMPRESS: u32 = 0x106;
+    pub const SHA256: u32 = 0x118;
+    pub const BLAKE3: u32 = 0x117;
 }
 
 pub(crate) fn import_linker() -> Arc<ImportLinker> {
@@ -162,6 +168,33 @@ pub(crate) fn import_linker() -> Arc<ImportLinker> {
         &[],
         constant(600),
     );
+    add("_sha256_extend", SHA256_EXTEND, &[I32], &[], constant(1200));
+    add(
+        "_sha256_compress",
+        SHA256_COMPRESS,
+        &[I32; 2],
+        &[],
+        constant(1200),
+    );
+    add("_sha256", SHA256, &[I32; 3], &[], linear(2, 1200, 240));
+    add("_blake3", BLAKE3, &[I32; 3], &[], linear(2, 1200, 240));
+    for (name, index, arity, fuel) in crypto_params::ARITHMETIC_IMPORTS {
+        add(
+            name,
+            *index,
+            if *arity == 1 {
+                &[I32][..]
+            } else if *arity == 2 {
+                &[I32; 2][..]
+            } else if *arity == 3 {
+                &[I32; 3][..]
+            } else {
+                &[I32; 4][..]
+            },
+            &[],
+            constant(*fuel),
+        );
+    }
     Arc::new(linker)
 }
 
@@ -254,6 +287,45 @@ pub(crate) fn reference_handler(
             }
             caller.memory_write(p(0), &bytes)?;
         }
+        SHA256 | BLAKE3 => {
+            use sha2::Digest;
+            let bytes = caller.memory_read_into_vec(p(0), p(1))?;
+            let digest: [u8; 32] = if index == SHA256 {
+                sha2::Sha256::digest(&bytes).into()
+            } else {
+                *blake3::hash(&bytes).as_bytes()
+            };
+            caller.memory_write(p(2), &digest)?;
+        }
+        SHA256_EXTEND => {
+            let mut bytes = [0; 64];
+            caller.memory_read(p(0), &mut bytes)?;
+            let mut w = [0; 64];
+            for (word, bytes) in w.iter_mut().zip(bytes.chunks_exact(4)) {
+                *word = u32::from_le_bytes(bytes.try_into().unwrap());
+            }
+            crypto_reference::sha_extend(&mut w);
+            let out: Vec<_> = w.iter().flat_map(|v| v.to_le_bytes()).collect();
+            caller.memory_write(p(0), &out)?;
+        }
+        SHA256_COMPRESS => {
+            let mut h = [0; 32];
+            caller.memory_read(p(0), &mut h)?;
+            let mut w = [0; 256];
+            caller.memory_read(p(1), &mut w)?;
+            let mut state = [0; 8];
+            let mut words = [0; 64];
+            for (word, bytes) in state.iter_mut().zip(h.chunks_exact(4)) {
+                *word = u32::from_le_bytes(bytes.try_into().unwrap());
+            }
+            for (word, bytes) in words.iter_mut().zip(w.chunks_exact(4)) {
+                *word = u32::from_le_bytes(bytes.try_into().unwrap());
+            }
+            crypto_reference::sha_compress(&mut state, &words);
+            let bytes: Vec<_> = state.iter().flat_map(|v| v.to_le_bytes()).collect();
+            caller.memory_write(p(0), &bytes)?;
+        }
+        0x201..=0x802 => return crypto_reference::arithmetic_handler(caller, index, params),
         _ => return Err(TrapCode::UnknownExternalFunction),
     }
     Ok(())

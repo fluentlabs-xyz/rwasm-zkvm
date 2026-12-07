@@ -17,7 +17,7 @@ Canonical i64 Wasm operators expand into these base instructions and shared snip
 
 Remaining boundaries:
 
-- The Fluentbase profile supports 15 of 48 active imports, including signed host exits; other imports and interruptions remain rejected. The pure profile rejects all imports. There are no unauthenticated host-response witnesses.
+- The Fluentbase profile supports 46 of 48 active imports: all 13 basic and 33 crypto imports, including signed host exits. `exec`/`resume` and interruptions remain rejected. The pure profile rejects all imports. There are no unauthenticated host-response witnesses.
 - The optional FPU extension contains 70 additional variants and is disabled in this pinned canonical build. Floating-point arithmetic is not implemented. The default compiler's explicit `IllegalOpcode` behavior is preserved; this is not floating-point support.
 - The pure public invocation ABI remains at most 16 i32 inputs and one i32 output. The Fluentbase profile also permits void entrypoints and authenticated byte output. Internal functions can use i64 and multiple results. Start functions remain rejected.
 - Prototype limits remain: one 64 MiB memory, 16 MiB Wasm, 65,536 canonical instructions, 1,048,576 native instructions, canonical stack/call bounds and a 1,048,576-block general execution budget; smaller authenticated profiles are configurable. This is not full Wasm conformance.

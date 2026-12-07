@@ -1,0 +1,358 @@
+{
+  "schema": "rwasm-openvm/crypto-validation/v1",
+  "date": "2026-12-07",
+  "complete": true,
+  "proved_and_verified_crypto_imports": 33,
+  "changed_output_rejected_for_each": true,
+  "case_scope": "one successful representative case per import; not exhaustive conformance",
+  "fixture": "tests/crypto.rs::crypto_cases",
+  "source_fingerprint_sha256": "46f0f9376076e314b661326eec519d36a6c822a1062982a31b575d6f5a630748",
+  "source_fingerprint_scope": "Cargo.toml, Cargo.lock, tests/crypto.rs and all files under src/",
+  "mixed_workload_test_sha256": "3a67a065353717518bf944d6b84519a91a5dd08284ad890f4df51c9f9c1102f5",
+  "raw_artifact_sha256": "6d64d7d677f638f4a6e7992dfc4b66056a0fc5f7995ae6e40ec7282fb8aaa02a",
+  "fluentbase_revision": "2a0687b2a5ea09a086e9e04d910b8425174630ab",
+  "rwasm_revision": "56625487d1afbcf4cc6eba9391ea48b2bb6b59d9",
+  "openvm_revision": "05f3b73e7294fbb6d38155abafc98f1fe2bcfb73",
+  "abi_domain": "fluentbase_v1preview/openvm/metered-sdk/fresh-frame/v2",
+  "parameters": "App 100-bit security constructor, log height 20",
+  "crypto_backend": "constrained RV32IM software; no crypto-specific chips",
+  "host": {
+    "os": "Darwin",
+    "arch": "x86_64",
+    "logical_cpus": 18
+  },
+  "timings_not_isolated": true,
+  "timing_scope": "Collected concurrently with regressions. Preparation includes native preflight and lowering; proving includes execution, traces and segment proofs. Compilation, keygen, peak RSS and full process time are excluded. No comparative speedup claim.",
+  "imports": [
+    {
+      "import": "_keccak256",
+      "canonical_opcodes": 90,
+      "native_instructions": 100933,
+      "preparation_ms": 327.43058300000007,
+      "proving_ms": 12938.928667,
+      "segments": 1,
+      "receipt_bytes": 1632097,
+      "padded_trace_cells": 82888420
+    },
+    {
+      "import": "_sha256",
+      "canonical_opcodes": 90,
+      "native_instructions": 58215,
+      "preparation_ms": 465.028,
+      "proving_ms": 7774.098666000001,
+      "segments": 1,
+      "receipt_bytes": 987555,
+      "padded_trace_cells": 35951732
+    },
+    {
+      "import": "_blake3",
+      "canonical_opcodes": 90,
+      "native_instructions": 55718,
+      "preparation_ms": 590.8970410000001,
+      "proving_ms": 6816.2011250000005,
+      "segments": 1,
+      "receipt_bytes": 777239,
+      "padded_trace_cells": 21515636
+    },
+    {
+      "import": "_keccak256_permute",
+      "canonical_opcodes": 74,
+      "native_instructions": 100594,
+      "preparation_ms": 445.662624,
+      "proving_ms": 5714.898875,
+      "segments": 1,
+      "receipt_bytes": 700533,
+      "padded_trace_cells": 15237614
+    },
+    {
+      "import": "_sha256_extend",
+      "canonical_opcodes": 74,
+      "native_instructions": 53241,
+      "preparation_ms": 88.202291,
+      "proving_ms": 6057.428584,
+      "segments": 1,
+      "receipt_bytes": 608816,
+      "padded_trace_cells": 9788398
+    },
+    {
+      "import": "_sha256_compress",
+      "canonical_opcodes": 75,
+      "native_instructions": 55134,
+      "preparation_ms": 119.430959,
+      "proving_ms": 6015.334333,
+      "segments": 1,
+      "receipt_bytes": 578092,
+      "padded_trace_cells": 7371758
+    },
+    {
+      "import": "_tower_fp1_bn254_add",
+      "canonical_opcodes": 75,
+      "native_instructions": 55159,
+      "preparation_ms": 132.56775,
+      "proving_ms": 5214.897166,
+      "segments": 1,
+      "receipt_bytes": 609092,
+      "padded_trace_cells": 9837154
+    },
+    {
+      "import": "_tower_fp1_bn254_sub",
+      "canonical_opcodes": 75,
+      "native_instructions": 55785,
+      "preparation_ms": 125.466251,
+      "proving_ms": 4059.839375,
+      "segments": 1,
+      "receipt_bytes": 608799,
+      "padded_trace_cells": 9837154
+    },
+    {
+      "import": "_tower_fp1_bn254_mul",
+      "canonical_opcodes": 75,
+      "native_instructions": 54735,
+      "preparation_ms": 139.973624,
+      "proving_ms": 3896.993625,
+      "segments": 1,
+      "receipt_bytes": 608757,
+      "padded_trace_cells": 9900642
+    },
+    {
+      "import": "_tower_fp2_bn254_add",
+      "canonical_opcodes": 77,
+      "native_instructions": 58018,
+      "preparation_ms": 89.809208,
+      "proving_ms": 3286.682708,
+      "segments": 1,
+      "receipt_bytes": 608987,
+      "padded_trace_cells": 9910338
+    },
+    {
+      "import": "_tower_fp2_bn254_sub",
+      "canonical_opcodes": 77,
+      "native_instructions": 59270,
+      "preparation_ms": 76.73724999999999,
+      "proving_ms": 5229.049875000001,
+      "segments": 1,
+      "receipt_bytes": 609333,
+      "padded_trace_cells": 9910338
+    },
+    {
+      "import": "_tower_fp2_bn254_mul",
+      "canonical_opcodes": 77,
+      "native_instructions": 59457,
+      "preparation_ms": 407.37995900000004,
+      "proving_ms": 6209.238458,
+      "segments": 1,
+      "receipt_bytes": 670264,
+      "padded_trace_cells": 14174274
+    },
+    {
+      "import": "_tower_fp1_bls12381_add",
+      "canonical_opcodes": 75,
+      "native_instructions": 57094,
+      "preparation_ms": 99.94120799999999,
+      "proving_ms": 5742.2236250000005,
+      "segments": 1,
+      "receipt_bytes": 608379,
+      "padded_trace_cells": 9910114
+    },
+    {
+      "import": "_tower_fp1_bls12381_sub",
+      "canonical_opcodes": 75,
+      "native_instructions": 58016,
+      "preparation_ms": 134.069792,
+      "proving_ms": 4475.470167,
+      "segments": 1,
+      "receipt_bytes": 608785,
+      "padded_trace_cells": 9910114
+    },
+    {
+      "import": "_tower_fp1_bls12381_mul",
+      "canonical_opcodes": 75,
+      "native_instructions": 56470,
+      "preparation_ms": 125.11695900000001,
+      "proving_ms": 5657.690584,
+      "segments": 1,
+      "receipt_bytes": 655806,
+      "padded_trace_cells": 12396386
+    },
+    {
+      "import": "_tower_fp2_bls12381_add",
+      "canonical_opcodes": 77,
+      "native_instructions": 61265,
+      "preparation_ms": 389.753418,
+      "proving_ms": 6446.518959,
+      "segments": 1,
+      "receipt_bytes": 685523,
+      "padded_trace_cells": 14783042
+    },
+    {
+      "import": "_tower_fp2_bls12381_sub",
+      "canonical_opcodes": 77,
+      "native_instructions": 63109,
+      "preparation_ms": 163.521458,
+      "proving_ms": 7737.735959000001,
+      "segments": 1,
+      "receipt_bytes": 685519,
+      "padded_trace_cells": 14783042
+    },
+    {
+      "import": "_tower_fp2_bls12381_mul",
+      "canonical_opcodes": 77,
+      "native_instructions": 63392,
+      "preparation_ms": 92.44924900000001,
+      "proving_ms": 8507.225999999999,
+      "segments": 1,
+      "receipt_bytes": 761919,
+      "padded_trace_cells": 19755586
+    },
+    {
+      "import": "_secp256k1_add",
+      "canonical_opcodes": 75,
+      "native_instructions": 69904,
+      "preparation_ms": 283.86358400000006,
+      "proving_ms": 12566.626166,
+      "segments": 1,
+      "receipt_bytes": 1125024,
+      "padded_trace_cells": 44551746
+    },
+    {
+      "import": "_secp256k1_double",
+      "canonical_opcodes": 74,
+      "native_instructions": 71489,
+      "preparation_ms": 90.39641700000001,
+      "proving_ms": 10250.059625,
+      "segments": 1,
+      "receipt_bytes": 1124786,
+      "padded_trace_cells": 45158402
+    },
+    {
+      "import": "_secp256k1_decompress",
+      "canonical_opcodes": 75,
+      "native_instructions": 58300,
+      "preparation_ms": 93.222042,
+      "proving_ms": 41678.374792,
+      "segments": 3,
+      "receipt_bytes": 4395699,
+      "padded_trace_cells": 214983578
+    },
+    {
+      "import": "_secp256r1_add",
+      "canonical_opcodes": 75,
+      "native_instructions": 69912,
+      "preparation_ms": 122.14350000000002,
+      "proving_ms": 10903.432999999999,
+      "segments": 1,
+      "receipt_bytes": 1124289,
+      "padded_trace_cells": 44551746
+    },
+    {
+      "import": "_secp256r1_double",
+      "canonical_opcodes": 74,
+      "native_instructions": 71506,
+      "preparation_ms": 106.198125,
+      "proving_ms": 10662.56775,
+      "segments": 1,
+      "receipt_bytes": 1124419,
+      "padded_trace_cells": 44552194
+    },
+    {
+      "import": "_secp256r1_decompress",
+      "canonical_opcodes": 75,
+      "native_instructions": 60074,
+      "preparation_ms": 198.73379100000002,
+      "proving_ms": 23346.794583000003,
+      "segments": 2,
+      "receipt_bytes": 2783843,
+      "padded_trace_cells": 130058382
+    },
+    {
+      "import": "_bn254_add",
+      "canonical_opcodes": 75,
+      "native_instructions": 69930,
+      "preparation_ms": 89.64241600000001,
+      "proving_ms": 9312.253208,
+      "segments": 1,
+      "receipt_bytes": 1003703,
+      "padded_trace_cells": 36818498
+    },
+    {
+      "import": "_bn254_double",
+      "canonical_opcodes": 74,
+      "native_instructions": 71515,
+      "preparation_ms": 211.6915,
+      "proving_ms": 5262.360042,
+      "segments": 1,
+      "receipt_bytes": 700638,
+      "padded_trace_cells": 15569922
+    },
+    {
+      "import": "_bls12381_add",
+      "canonical_opcodes": 75,
+      "native_instructions": 78833,
+      "preparation_ms": 95.813417,
+      "proving_ms": 15164.232709,
+      "segments": 1,
+      "receipt_bytes": 1658643,
+      "padded_trace_cells": 83661378
+    },
+    {
+      "import": "_bls12381_double",
+      "canonical_opcodes": 74,
+      "native_instructions": 81210,
+      "preparation_ms": 214.36925,
+      "proving_ms": 14844.221625,
+      "segments": 1,
+      "receipt_bytes": 1673614,
+      "padded_trace_cells": 84874242
+    },
+    {
+      "import": "_bls12381_decompress",
+      "canonical_opcodes": 75,
+      "native_instructions": 62585,
+      "preparation_ms": 112.394833,
+      "proving_ms": 96687.186875,
+      "segments": 7,
+      "receipt_bytes": 10463284,
+      "padded_trace_cells": 523512714
+    },
+    {
+      "import": "_ed25519_add",
+      "canonical_opcodes": 75,
+      "native_instructions": 70468,
+      "preparation_ms": 105.535333,
+      "proving_ms": 15431.372709,
+      "segments": 1,
+      "receipt_bytes": 1673415,
+      "padded_trace_cells": 84567042
+    },
+    {
+      "import": "_ed25519_decompress",
+      "canonical_opcodes": 75,
+      "native_instructions": 67895,
+      "preparation_ms": 130.227958,
+      "proving_ms": 37879.073833,
+      "segments": 3,
+      "receipt_bytes": 5017599,
+      "padded_trace_cells": 258386842
+    },
+    {
+      "import": "_uint256_mul_mod",
+      "canonical_opcodes": 76,
+      "native_instructions": 52572,
+      "preparation_ms": 141.09775,
+      "proving_ms": 7247.96825,
+      "segments": 1,
+      "receipt_bytes": 777013,
+      "padded_trace_cells": 20708594
+    },
+    {
+      "import": "_uint256_x2048_mul",
+      "canonical_opcodes": 77,
+      "native_instructions": 53771,
+      "preparation_ms": 92.347333,
+      "proving_ms": 4658.918500000001,
+      "segments": 1,
+      "receipt_bytes": 685139,
+      "padded_trace_cells": 14628722
+    }
+  ]
+}

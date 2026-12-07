@@ -34,7 +34,7 @@ impl General {
         Ok(())
     }
 
-    fn fluent_halt_if(&mut self, invalid: u32, code: i32) -> Result<()> {
+    pub(super) fn fluent_halt_if(&mut self, invalid: u32, code: i32) -> Result<()> {
         let good = self.l.branch(Branch::BEQ, invalid, 0);
         let value = self.tmp(Some(code as u32))?;
         self.absolute_store(self.layout.fluent.as_ref().unwrap().control.base + 4, value)?;
@@ -56,7 +56,7 @@ impl General {
         Ok(())
     }
 
-    fn guest_range(&mut self, ptr: u32, len: u32) -> Result<()> {
+    pub(super) fn guest_range(&mut self, ptr: u32, len: u32) -> Result<()> {
         let mark = self.l.scratch.len();
         let bytes = self.absolute_load(memory::MEMORY_BYTES)?;
         self.range(ptr, len, bytes, TrapCode::MemoryOutOfBounds)?;
@@ -166,7 +166,7 @@ impl General {
                     self.append_fluent(src, len)?;
                 }
             }
-            KECCAK256 => {
+            KECCAK256 | SHA256 | BLAKE3 => {
                 let output = self.pop()?;
                 let len = self.pop()?;
                 let input = self.pop()?;
@@ -175,7 +175,11 @@ impl General {
                 let src = self.physical(input, memory::GUEST_MEMORY_BASE, false)?;
                 self.absolute_store(f.crypto.base + 700, output)?;
                 let dst = self.tmp(Some(f.crypto.base + 640))?;
-                self.keccak_hash(src, len, dst)?;
+                match index {
+                    KECCAK256 => self.keccak_hash(src, len, dst)?,
+                    SHA256 => self.sha_hash(src, len)?,
+                    _ => self.blake3_hash(src, len)?,
+                }
                 self.l.scratch.clear();
                 let output = self.absolute_load(f.crypto.base + 700)?;
                 let count = self.tmp(Some(32))?;
@@ -200,6 +204,27 @@ impl General {
                 let count = self.tmp(Some(200))?;
                 self.transfer(dst, Some(src), 0, count, false)?;
             }
+            SHA256_EXTEND | SHA256_COMPRESS => {
+                if index == SHA256_COMPRESS {
+                    let w = self.pop()?;
+                    self.put(f.crypto.base + 704, w)?;
+                }
+                let h = self.pop()?;
+                self.put(f.crypto.base + 700, h)?;
+                if index == SHA256_EXTEND {
+                    self.crypto_read(f.crypto.base + 700, 64, f.crypto.base + 1024)?;
+                    self.sha_extend()?;
+                    self.crypto_write(f.crypto.base + 700, 256, f.crypto.base + 1024)?;
+                } else {
+                    self.crypto_read(f.crypto.base + 700, 32, f.crypto.base + 1280)?;
+                    self.crypto_read(f.crypto.base + 704, 256, f.crypto.base + 1024)?;
+                    self.sha_compress()?;
+                    self.crypto_write(f.crypto.base + 700, 32, f.crypto.base + 1280)?;
+                }
+            }
+            0x301..=0x30c => self.field_call(index)?,
+            0x201..=0x702 => self.curve_call(index)?,
+            0x801..=0x802 => self.uint_call(index)?,
             _ => bail!("unsupported Fluentbase syscall {index:#x}"),
         }
         Ok(())

@@ -16,8 +16,15 @@ use openvm_rv32im_transpiler::{
 use rwasm::{Opcode, TrapCode};
 use std::collections::BTreeMap;
 
+mod bigint;
+mod blake3;
+mod curves;
+mod fields;
 mod fluent;
 mod keccak;
+mod native;
+mod sha256;
+mod uint;
 
 const SP: u32 = 4;
 const RP: u32 = 8;
@@ -85,6 +92,7 @@ struct General {
     layout: MemoryLayout,
     result_count: usize,
     fluent_finishes: Vec<usize>,
+    routines: BTreeMap<u32, (usize, u32)>,
 }
 impl General {
     fn tmp(&mut self, value: Option<u32>) -> Result<u32> {
@@ -350,6 +358,7 @@ pub(super) fn lower(
         layout: program.layout.clone(),
         result_count: program.result_count,
         fluent_finishes: Vec::new(),
+        routines: BTreeMap::new(),
     };
     let mut metadata = b"rwasm-openvm/statement/general/v2\0".to_vec();
     metadata.extend_from_slice(&program.code_hash);

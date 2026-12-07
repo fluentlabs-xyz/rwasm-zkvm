@@ -231,7 +231,7 @@ fn strict_import_validation_preserves_pure_mode_and_rejects_pending_operations()
             "_resume",
             "(param i32 i32 i32 i32 i32) (result i32)",
         ),
-        ("fluentbase_v1preview", "_blake3", "(param i32 i32 i32)"),
+        ("fluentbase_v1preview", "_poseidon", "(param i32 i32 i32)"),
     ] {
         let wasm = wat::parse_str(format!(
             "(module (import \"{module}\" \"{name}\" (func {params})) (func (export \"main\")))"

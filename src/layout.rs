@@ -65,7 +65,7 @@ impl MemoryLayout {
             return_data: a.take(context.return_data.len())?,
             output: a.take(context.max_output_bytes as usize)?,
             control: a.take(8)?,
-            crypto: a.take(2048)?,
+            crypto: a.take(16384)?,
         });
         self.end = a.end;
         self.validate()
