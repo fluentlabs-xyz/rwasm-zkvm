@@ -1,18 +1,22 @@
 # Capacity and resource profiles
 
-The default profile raises module input from 1 MiB to 16 MiB, compiled code from 4,096 to 65,536 canonical instructions and guest linear memory from four pages to 1,024 pages (64 MiB). General execution permits 1,048,576 canonical blocks. Native expansion is separately limited to 1,048,576 OpenVM instructions, keeping the fixed production App parameters at log height 20. The first exhausted budget returns an error; a maximum-sized source file is not a guarantee that its computation fits every other budget.
+The default profile admits a 16 MiB module, 65,536 canonical instructions and 1,024 pages (64 MiB) of guest linear memory. General execution defaults to a budget of 67,108,864 canonical instructions. Native expansion defaults to 1,048,576 OpenVM instructions, which fits the production App parameters at trace height 2^20. The first exhausted budget returns an error; a maximum-sized source file is not a guarantee that its computation fits every other budget.
 
-| Field | Default and supported upper bound | Unit |
-|---|---:|---|
-| `max_wasm_bytes` | 16,777,216 | Input binary bytes, including custom sections |
-| `max_compiled_instructions` | 65,536 | Whole canonical module, including initializer/snippets |
-| `max_memory_pages` | 1,024 | 64 KiB pages; zero is allowed |
-| `max_execution_steps` | 1,048,576 | Canonical block visits in general execution |
-| `max_native_instructions` | 1,048,576 | Emitted native instructions |
+| Field | Default | Upper bound | Unit |
+|---|---:|---:|---|
+| `max_wasm_bytes` | 16,777,216 | 16,777,216 | Input binary bytes, including custom sections |
+| `max_compiled_instructions` | 65,536 | 1,048,576 | Whole canonical module, including initializer/snippets |
+| `max_memory_pages` | 1,024 | 1,024 | 64 KiB pages; zero is allowed |
+| `max_execution_steps` | 67,108,864 | 2,147,483,647 | Canonical instructions executed on the general path |
+| `max_native_instructions` | 1,048,576 | 16,777,216 | Emitted native instructions |
 
 All caps except memory pages must be positive. Larger values are rejected by this capacity envelope. The pure i32 invocation ABI, canonical value-stack/headroom and 1,024-call recursion limits remain unchanged. The separate [Fluentbase profile](fluentbase-imports.md) adds bounded byte I/O and selected imports; FPU remains outside scope.
 
-## Select a smaller policy
+The execution budget is a service bound on prover work, not a canonical limit. Fuel does not bound the instruction count tightly: the canonical i64 division and remainder snippets loop for thousands of instructions on a constant charge, so an execution of a few thousand fuel can run more than a million instructions, and a fuzz case with 200,000 fuel ran past the default budget of 67 million. A caller that must prove every execution within a fuel limit has to size the budget for that worst case, about 840 instructions per unit of fuel.
+
+The committed program is one trace, so `max_native_instructions` fixes the minimum trace height of the proof system. A budget above the default selects the taller App parameter profile, up to the 2^24 those parameters support, and with it a different verifying key. Prover and verifier construct it from the policy with `CpuProver::with_limits` or `FluentProver::with_limits`; the CLI does so for `--limits`.
+
+## Select a policy
 
 Library callers use `RwasmProgram::compile_with_limits(wasm, entrypoint, ResourceLimits { ... })`. `RwasmProgram::compile` uses defaults. The public `limits()` method reports the selected policy.
 

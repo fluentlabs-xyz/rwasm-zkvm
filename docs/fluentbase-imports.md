@@ -33,7 +33,7 @@ Execution uses this repository's pinned rWasm 0.7.3 revision, not Fluentbase's 0
 
 ## Buffers, exits and fuel
 
-`FluentContext` provides the input bytes, last-call return data, frame state selector and output capacity. Every field is committed, including fields the program does not read. Return data is a public caller-supplied dependency, not an authenticated chain read or proved child result.
+`FluentContext` provides the input bytes, last-call return data, frame state selector and output capacity. Every field is committed, including fields the program does not read. None of them shapes the program: the frame regions are reserved at their full 16 MiB capacity, and the state selector, both buffer lengths and the selected output capacity are committed cells that the imports read inside the proof. Two frames of one module therefore prove the same program commitment. Return data is a public caller-supplied dependency, not an authenticated chain read or proved child result.
 
 The output starts empty. `_write` appends; `_output_size` reports **return-data** length, `_read_output` reads return data, and `_forward_output` appends a return-data slice. Guest pointers are checked against current linear-memory size; private buffers, control cells and crypto scratch are allocated after the complete guest capacity. Zero-length accesses retain endpoint checks. Invalid I/O buffer ranges halt with signed exit code -1007 before guest-pointer checks, matching the host handlers. `_exit` normalizes unknown codes to -1006. Output accumulated before a trap or halt is preserved as a raw frame observation; transaction-level discard/rollback is not implemented.
 

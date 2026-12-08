@@ -78,9 +78,11 @@ The pinned **default** rWasm build disables floating-point execution. Its compil
 
 The straight-line path retains register-alias optimization. General control flow uses a proved operand stack, call stack and mutable store in isolated OpenVM main-memory regions. It executes the canonical initializer as native instructions and binds its data/elements and PC map through the executable commitment. Register/constant-pool pressure in the fast path selects this same native backend with a memory-backed operand stack.
 
-The default [resource profile](docs/capacity.md) permits 16 MiB input Wasm, 65,536 canonical instructions, 1,048,576 native instructions and 64 MiB guest memory. General execution permits 1,048,576 canonical blocks. The first exhausted budget rejects the job; these maxima do not imply all maximum workloads have the same proving cost. Constants use native immediate/LUI instructions. Private regions are allocated after the entire configured guest-memory capacity using checked, aligned arithmetic. Exceeding that service budget fails OpenVM execution and produces no valid receipt; it never substitutes an rWasm trap. These limits and all compilation settings are reconstructed by the verifier.
+The default [resource profile](docs/capacity.md) permits 16 MiB input Wasm, 65,536 canonical instructions, 1,048,576 native instructions and 64 MiB guest memory. General execution defaults to a budget of 67,108,864 canonical instructions. Larger code and native budgets are selectable; a native budget above the default selects a taller proof parameter profile. The first exhausted budget rejects the job; these maxima do not imply all maximum workloads have the same proving cost. Private regions are allocated after the entire configured guest-memory capacity using checked, aligned arithmetic. Exceeding a service budget fails OpenVM execution and produces no valid receipt; it never substitutes an rWasm trap. These limits and all compilation settings are reconstructed by the verifier.
 
-See [integer lowering](docs/integer-lowering.md), [store state](docs/store-state.md), and [general lowering](docs/general-lowering.md). Straight-line statements use domain `v4`; general statements use `general/v2`, and code identity uses `code/v2`. Resource policies are authenticated. Earlier receipts must be regenerated. Executable reconstruction determines compatibility; old benchmark receipts retain their historical source snapshots.
+The lowered program does not depend on the invocation. Inputs, the fuel limit and a Fluentbase frame are read from committed initial memory, so every invocation of a module proves the same program commitment (`CpuProver::program_commitment`).
+
+See [integer lowering](docs/integer-lowering.md), [store state](docs/store-state.md), and [general lowering](docs/general-lowering.md). Straight-line statements use domain `v5`; general statements use `general/v3`, and code identity uses `code/v2`. Resource policies are authenticated. Earlier receipts must be regenerated. Executable reconstruction determines compatibility; old benchmark receipts retain their historical source snapshots.
 
 The library offers `RwasmProgram::compile_with_limits` with `ResourceLimits`. CLI users can pass `--limits limits.json` after `prove` or `verify`; omitted fields use the default profile. Both sides must use the same limits. See [capacity and examples](docs/capacity.md).
 
@@ -100,11 +102,15 @@ OpenVM's production App parameter constructor is used, targeting its documented 
 
 `tests/differential.rs` executes the OpenVM instructions without proving so it can cover many cases quickly. `tests/proof.rs` produces cryptographic proofs; it does not substitute a mock constraint check.
 
+`tests/fuzz.rs` generates random validated Wasm modules and compares result, trap, fuel and the complete guest memory of the lowered program with the canonical interpreter. `make test-fast` runs a fixed sample with the other execution-only tests in seconds; `make fuzz` runs a long sample and proves some of its cases. CI runs `make test-fast` first and the proof-generating tests as parallel shards (`make test-proofs GROUP=...`).
+
 `make e2e` runs the [Wasm end-to-end suite](e2e/README.md): pinned official i32 assertions, real proofs for every supported export, and binary Wasm scenarios proved and verified in separate CLI processes. `make e2e-full` proves all 374 upstream i32 invocations. Standard e2e coverage is included in `make test`; unsupported cases are counted explicitly.
 
 ## Performance comparison
 
-See the [measured CPU comparison](docs/benchmarks/2026-12-04-openvm-sp1-cpu.md) and [benchmark methodology](benchmarks/README.md) for the matched native OpenVM versus SP1-interpreter runs, pinned versions, build commands and limitations. The SP1 integration is optional and has separate dependency lockfiles.
+The [general-path measurements](docs/benchmarks/2026-12-08-general-path-macos-arm64.md) give native instructions per canonical instruction and proving time for loops, memory access, i64 arithmetic, calls and bulk copies. They are the numbers to use for real programs.
+
+The [measured CPU comparison](docs/benchmarks/2026-12-04-openvm-sp1-cpu.md) and [benchmark methodology](benchmarks/README.md) cover matched native OpenVM versus SP1-interpreter runs of straight-line addition chains only. Its 13.6–19.4× ratios do not carry over to programs with control flow: that workload runs on the register-aliased straight-line path, and the SP1 guest decodes and hashes the module in every run, which dominates such short executions. The SP1 integration is optional and has separate dependency lockfiles.
 
 The [native rWasm SP1 fork assessment](docs/benchmarks/2026-12-04-sp1-native.md) covers the dedicated rWasm AIR fork separately, including reproducible bring-up failures and the statement differences that prevent a matched timing comparison.
 
@@ -122,7 +128,7 @@ The 2–5× target remains an untested hypothesis. Production deployment and set
 
 ## Dependency pins
 
-- rWasm 0.7.3: `56625487d1afbcf4cc6eba9391ea48b2bb6b59d9` (canonical `devel` snapshot).
+- rWasm 0.7.3: `56625487d1afbcf4cc6eba9391ea48b2bb6b59d9` (canonical `devel` snapshot). This revision under-reserves the value stack for `return_call_indirect`; see [soundness](docs/soundness.md#known-divergence-from-the-pinned-canonical-interpreter). Move the pin once the fix is merged.
 - Fluentbase types: `2a0687b2a5ea09a086e9e04d910b8425174630ab` (shared syscall ABI; patched to the same rWasm pin).
 - OpenVM v2.1.0: `05f3b73e7294fbb6d38155abafc98f1fe2bcfb73`.
 - OpenVM STARK backend v2.1.0: resolved commit recorded in `Cargo.lock`.
