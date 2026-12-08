@@ -14,14 +14,20 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_BUILD_JOBS: 2
+  RAYON_NUM_THREADS: 4
+  RUST_TEST_THREADS: 1
+
 jobs:
-  test:
+  # Build, lint and every check that needs no STARK proof: seconds of test time after the build.
+  check:
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
-    env:
-      CARGO_BUILD_JOBS: 2
-      RAYON_NUM_THREADS: 4
-      RUST_TEST_THREADS: 1
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
@@ -30,25 +36,82 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             target
-          key: rust-${{ runner.os }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock', 'examples/hello-world/Cargo.lock', 'examples/apps/guests/Cargo.lock') }}
+          key: rust-check-${{ runner.os }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock', 'examples/hello-world/Cargo.lock', 'examples/apps/guests/Cargo.lock') }}
       - name: Install build prerequisites
         run: |
           sudo apt-get update
           sudo apt-get install -y clang libclang-dev pkg-config
           rustup toolchain install 1.93.1 --profile minimal --component clippy --component rustfmt
           rustup target add wasm32-unknown-unknown --toolchain 1.93.1
-      - name: Build, lint and test including standard e2e
-        run: make build clippy test fmt
+      - name: Build, lint and format
+        run: make build clippy fmt check-test-groups
+      - name: Differential fuzz and execution-only tests
+        run: make test-fast
+      - name: Save diverging fuzz cases
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: fuzz-failures
+          path: artifacts/fuzz/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # Proof generation dominates the suite, so it runs as independent shards: one job could not
+  # finish all of it on a hosted runner. The Makefile lists what each shard covers.
+  proofs:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [core, state, wasm, fluent, crypto, apps]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: rust-proofs-${{ matrix.group }}-${{ runner.os }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock', 'examples/hello-world/Cargo.lock', 'examples/apps/guests/Cargo.lock') }}
+      - name: Install build prerequisites
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang libclang-dev pkg-config
+          rustup toolchain install 1.93.1 --profile minimal --component clippy --component rustfmt
+          rustup target add wasm32-unknown-unknown --toolchain 1.93.1
+      - name: Proof tests (${{ matrix.group }})
+        run: make test-proofs GROUP=${{ matrix.group }}
+      - name: Save e2e reports and receipts
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: proofs-${{ matrix.group }}
+          path: |
+            artifacts/e2e/
+            artifacts/apps/standard/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  full-proofs:
+    if: github.event_name == 'workflow_dispatch' && inputs.full_proofs
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Install build prerequisites
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang libclang-dev pkg-config
+          rustup toolchain install 1.93.1 --profile minimal --component clippy --component rustfmt
+          rustup target add wasm32-unknown-unknown --toolchain 1.93.1
       - name: Full upstream proof suite
-        if: github.event_name == 'workflow_dispatch' && inputs.full_proofs
         run: make e2e-full
       - name: Save e2e reports and receipts
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: wasm-e2e
-          path: |
-            artifacts/e2e/
-            artifacts/apps/standard/
+          name: wasm-e2e-full
+          path: artifacts/e2e/
           if-no-files-found: ignore
           retention-days: 7
