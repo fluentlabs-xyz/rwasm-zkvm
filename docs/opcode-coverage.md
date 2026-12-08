@@ -1,6 +1,6 @@
 # Opcode implementation coverage
 
-Pinned runtime: `56625487d1afbcf4cc6eba9391ea48b2bb6b59d9`, default build (`std`, without `fpu`). Its base ISA contains 94 opcode variants. All 92 pure variants have native lowerings. `Call` and `ReturnCall` are additionally lowered for the [allowlisted Fluentbase imports](fluentbase-imports.md) in the separate frame profile; the pure profile rejects them. The unit inventory classifies the 94 variants under the pure profile. This count describes implemented variants, not exhaustive execution/proof coverage or complete host ABI coverage.
+Pinned runtime: `70629413bb4c155945d1010194a24e42c78db7c4`, default build (`std`, without `fpu`). Its base ISA contains 94 opcode variants. All 92 pure variants have native lowerings. `Call` and `ReturnCall` are additionally lowered for the [allowlisted Fluentbase imports](fluentbase-imports.md) in the separate frame profile; the pure profile rejects them. The unit inventory classifies the 94 variants under the pure profile. This count describes implemented variants, not exhaustive execution/proof coverage or complete host ABI coverage.
 
 | Family | Implemented semantics | Main validation |
 |---|---|---|
@@ -21,6 +21,5 @@ Remaining boundaries:
 - The optional FPU extension contains 70 additional variants and is disabled in this pinned canonical build. Floating-point arithmetic is not implemented. The default compiler's explicit `IllegalOpcode` behavior is preserved; this is not floating-point support.
 - The pure public invocation ABI remains at most 16 i32 inputs and one i32 output. The Fluentbase profile also permits void entrypoints and authenticated byte output. Internal functions can use i64 and multiple results. Start functions remain rejected.
 - Limits remain: one 64 MiB memory, 16 MiB Wasm, canonical stack/call bounds, and the selected [resource policy](capacity.md): by default 65,536 canonical instructions, 1,048,576 native instructions and an execution budget of 67,108,864 canonical instructions. This is not full Wasm conformance.
-- Indirect tail calls follow the Wasm specification, which the pinned canonical interpreter does not for deep recursions; see [soundness](soundness.md#known-divergence-from-the-pinned-canonical-interpreter).
 
 Real proof generation, interpreter differential checks, classification coverage and full conformance are distinct. Passing the inventory alone does not prove semantic correctness. See `artifacts/e2e/` for execution/proof reports and the recorded validation command log for the current checkout.

@@ -21,4 +21,4 @@ strip = true
 codegen-units = 1
 
 [patch.crates-io]
-rwasm = { git = "https://github.com/fluentlabs-xyz/rwasm.git", rev = "56625487d1afbcf4cc6eba9391ea48b2bb6b59d9" }
+rwasm = { git = "https://github.com/fluentlabs-xyz/rwasm.git", rev = "70629413bb4c155945d1010194a24e42c78db7c4" }

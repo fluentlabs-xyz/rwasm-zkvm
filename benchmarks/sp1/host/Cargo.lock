@@ -4688,7 +4688,7 @@ checksum = "cf54715a573b99ac80df0bc206da022bcd442c974952c7b9720069370852e21f"
 [[package]]
 name = "rwasm"
 version = "0.7.3"
-source = "git+https://github.com/fluentlabs-xyz/rwasm.git?rev=56625487d1afbcf4cc6eba9391ea48b2bb6b59d9#56625487d1afbcf4cc6eba9391ea48b2bb6b59d9"
+source = "git+https://github.com/fluentlabs-xyz/rwasm.git?rev=70629413bb4c155945d1010194a24e42c78db7c4#70629413bb4c155945d1010194a24e42c78db7c4"
 dependencies = [
  "bincode 2.0.1",
  "bitvec",

@@ -13,7 +13,7 @@ use crate::{layout::MemoryLayout, ExecutionOutcome, ResourceLimits};
 
 pub const MAX_STACK_SLOTS: usize = 256;
 pub const MAX_INPUTS: usize = 16;
-pub const RUNTIME_REVISION: &str = "56625487d1afbcf4cc6eba9391ea48b2bb6b59d9";
+pub const RUNTIME_REVISION: &str = "70629413bb4c155945d1010194a24e42c78db7c4";
 
 /// A validated, canonical compiler artifact. Raw decoded rWasm is deliberately not accepted.
 #[derive(Clone)]

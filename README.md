@@ -128,7 +128,7 @@ The 2–5× target remains an untested hypothesis. Production deployment and set
 
 ## Dependency pins
 
-- rWasm 0.7.3: `56625487d1afbcf4cc6eba9391ea48b2bb6b59d9` (canonical `devel` snapshot). This revision under-reserves the value stack for `return_call_indirect`; see [soundness](docs/soundness.md#known-divergence-from-the-pinned-canonical-interpreter). Move the pin once the fix is merged.
+- rWasm 0.7.3 with the `return_call_indirect` stack reservation fix: `70629413bb4c155945d1010194a24e42c78db7c4` (canonical `devel` snapshot).
 - Fluentbase types: `2a0687b2a5ea09a086e9e04d910b8425174630ab` (shared syscall ABI; patched to the same rWasm pin).
 - OpenVM v2.1.0: `05f3b73e7294fbb6d38155abafc98f1fe2bcfb73`.
 - OpenVM STARK backend v2.1.0: resolved commit recorded in `Cargo.lock`.

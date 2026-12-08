@@ -24,7 +24,7 @@ openvm-rv32im-circuit = { git = "https://github.com/openvm-org/openvm.git", rev 
 openvm-rv32im-transpiler = { git = "https://github.com/openvm-org/openvm.git", rev = "05f3b73e7294fbb6d38155abafc98f1fe2bcfb73", default-features = false }
 openvm-stark-backend = { git = "https://github.com/openvm-org/stark-backend.git", tag = "v2.1.0", default-features = false, features = ["parallel"] }
 openvm-stark-sdk = { git = "https://github.com/openvm-org/stark-backend.git", tag = "v2.1.0", default-features = false, features = ["cpu-backend", "parallel"] }
-rwasm = { git = "https://github.com/fluentlabs-xyz/rwasm.git", rev = "56625487d1afbcf4cc6eba9391ea48b2bb6b59d9", default-features = false, features = ["std"] }
+rwasm = { git = "https://github.com/fluentlabs-xyz/rwasm.git", rev = "70629413bb4c155945d1010194a24e42c78db7c4", default-features = false, features = ["std"] }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 sha2 = "0.10"
@@ -49,4 +49,4 @@ debug = "line-tables-only"
 
 # Share the canonical ISA types with Fluentbase without changing our pinned rWasm.
 [patch.crates-io]
-rwasm = { git = "https://github.com/fluentlabs-xyz/rwasm.git", rev = "56625487d1afbcf4cc6eba9391ea48b2bb6b59d9" }
+rwasm = { git = "https://github.com/fluentlabs-xyz/rwasm.git", rev = "70629413bb4c155945d1010194a24e42c78db7c4" }

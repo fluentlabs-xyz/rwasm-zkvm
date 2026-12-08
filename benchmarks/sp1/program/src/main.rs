@@ -23,7 +23,7 @@ pub fn main() {
     // against its validated compiler artifact; arbitrary decoded modules are not trusted.
     let mut hash = Sha256::new();
     hash.update(b"rwasm-openvm/code/v1\0");
-    hash.update(b"56625487d1afbcf4cc6eba9391ea48b2bb6b59d9");
+    hash.update(b"70629413bb4c155945d1010194a24e42c78db7c4");
     hash.update((entrypoint.len() as u64).to_le_bytes());
     hash.update(entrypoint.as_bytes());
     hash.update(&module_bytes);
