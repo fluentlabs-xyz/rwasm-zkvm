@@ -1,0 +1,17 @@
+[package]
+name = "apps"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.93"
+publish = false
+
+[dependencies]
+anyhow = "1.0"
+codec = { package = "fluentbase-codec", git = "https://github.com/fluentlabs-xyz/fluentbase.git", rev = "ed76f418dfe3dafc77403e3e7a7132627aac2ae7", default-features = false }
+runtime-types = { package = "fluentbase-types", git = "https://github.com/fluentlabs-xyz/fluentbase.git", rev = "2a0687b2a5ea09a086e9e04d910b8425174630ab", default-features = false, features = ["std"] }
+rwasm-openvm = { path = "../.." }
+rwasm = { git = "https://github.com/fluentlabs-xyz/rwasm.git", rev = "56625487d1afbcf4cc6eba9391ea48b2bb6b59d9", default-features = false, features = ["std"] }
+serde_json = "1.0"
+sha2 = "0.10"
+tiny-keccak = { version = "=2.0.2", features = ["keccak"] }
+wasmparser = "0.248.0"

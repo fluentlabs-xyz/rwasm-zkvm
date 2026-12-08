@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build a pinned Fluentbase SDK app and prove/verify its binary Wasm."""
+"""Build a pinned SDK app and prove/verify its binary Wasm."""
 import argparse
 import hashlib
 import json
@@ -9,7 +9,7 @@ import subprocess
 import time
 
 ROOT = Path(__file__).resolve().parents[1]
-APP = ROOT / "examples/fluentbase-hello-world"
+APP = ROOT / "examples/hello-world"
 FUEL = 100_000
 EXPECTED = b"Hello, World!"
 
@@ -23,19 +23,19 @@ def run(args, capture=False):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output-dir", type=Path, default=ROOT / "artifacts/fluentbase-hello-world")
+    parser.add_argument("--output-dir", type=Path, default=ROOT / "artifacts/hello-world")
     parser.add_argument("--zkvm", type=Path, help="Use an existing zkVM CLI instead of building it")
     args = parser.parse_args()
     out = args.output_dir.resolve()
     out.mkdir(parents=True, exist_ok=True)
-    guest_target = ROOT / "target/fluentbase-hello-world"
+    guest_target = ROOT / "target/hello-world"
     run(["cargo", "build", "--release", "--locked", "--target", "wasm32-unknown-unknown",
          "--manifest-path", APP / "Cargo.toml", "--target-dir", guest_target])
     if args.zkvm is None:
         run(["cargo", "build", "--release", "--locked", "--bin", "rwasm-openvm"])
     zkvm = args.zkvm.resolve() if args.zkvm else ROOT / "target/release/rwasm-openvm"
     wasm = out / "hello-world.wasm"
-    shutil.copyfile(guest_target / "wasm32-unknown-unknown/release/fluentbase_hello_world.wasm", wasm)
+    shutil.copyfile(guest_target / "wasm32-unknown-unknown/release/hello_world.wasm", wasm)
     context = out / "context.json"
     shutil.copyfile(APP / "context.json", context)
     receipt = out / "receipt.bin"
@@ -52,7 +52,7 @@ def main():
             or outcome["execution"]["trap"] is not None):
         raise RuntimeError("hello-world application did not return the expected output")
     report = {
-        "schema": "rwasm-openvm/fluentbase-hello-world/v1",
+        "schema": "rwasm-openvm/hello-world/v1",
         "entrypoint": "main", "fuel_limit": FUEL,
         "wasm_sha256": hashlib.sha256(wasm.read_bytes()).hexdigest(),
         "source_sha256": hashlib.sha256((APP / "src/lib.rs").read_bytes()).hexdigest(),

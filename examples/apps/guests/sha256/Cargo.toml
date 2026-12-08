@@ -1,0 +1,12 @@
+[package]
+name = "sha256"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+path = "lib.rs"
+
+[dependencies]
+fluentbase-sdk = { workspace = true }

@@ -1,0 +1,16 @@
+[workspace]
+members = ["chess", "sha256", "keccak"]
+resolver = "2"
+
+[workspace.dependencies]
+fluentbase-sdk = { git = "https://github.com/fluentlabs-xyz/fluentbase.git", rev = "ed76f418dfe3dafc77403e3e7a7132627aac2ae7", default-features = false }
+
+[profile.release]
+panic = "abort"
+lto = "fat"
+opt-level = 3
+strip = true
+debug = false
+debug-assertions = false
+codegen-units = 1
+overflow-checks = false

@@ -1,13 +1,13 @@
-.PHONY: build clippy test demo fmt bench e2e e2e-full capacity crypto-full hello-world fluentbase-apps fluentbase-apps-full
+.PHONY: build clippy test demo fmt bench e2e e2e-full capacity crypto-full hello-world examples examples-full
 
 build:
-	cargo check --locked --all-targets
+	cargo check --locked --workspace --all-targets
 
 clippy:
-	cargo clippy --locked --all-targets -- -D warnings
+	cargo clippy --locked --workspace --all-targets -- -D warnings
 
 test:
-	cargo test --release --locked --all-targets
+	cargo test --release --locked --workspace --all-targets
 
 e2e:
 	cargo test --release --locked --test wasm_e2e --test wasm_cli_e2e -- --test-threads=1 --nocapture
@@ -21,12 +21,11 @@ e2e-full:
 crypto-full:
 	cargo test --release --locked --test crypto every_crypto_import_has_a_real_proof -- --ignored --exact --nocapture
 
-fluentbase-apps:
-	cargo build --release --locked --bin rwasm-openvm --example fluentbase_apps
-	target/release/examples/fluentbase_apps
+examples:
+	$(MAKE) -C examples/apps prove
 
-fluentbase-apps-full:
-	cargo test --release --locked --test fluentbase_apps every_upstream_application_case_has_a_real_proof -- --ignored --exact --nocapture
+examples-full:
+	$(MAKE) -C examples/apps test-full
 
 hello-world:
 	python3 scripts/prove-hello-world.py
@@ -37,7 +36,8 @@ demo:
 
 fmt:
 	cargo fmt --all --check
-	cargo fmt --manifest-path examples/fluentbase-hello-world/Cargo.toml --check
+	cargo fmt --manifest-path examples/hello-world/Cargo.toml --check
+	cargo fmt --manifest-path examples/apps/guests/Cargo.toml --all --check
 
 bench:
 	cargo build --release --locked --bin rwasm-native-bench

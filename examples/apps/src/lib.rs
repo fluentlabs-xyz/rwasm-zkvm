@@ -1,10 +1,10 @@
-//! Shared runner for real upstream SDK applications. Used by the example and e2e tests.
+//! Build, execute, prove and verify the local application guests.
 use anyhow::{ensure, Context, Result};
-use fluentbase_codec::{
+use codec::{
     bytes::{Bytes, BytesMut},
     SolidityABI,
 };
-use fluentbase_types::ExitCode;
+use runtime_types::ExitCode;
 use rwasm::TrapCode;
 use rwasm_openvm::{FluentContext, FluentOutcome, FluentProver, FluentReceipt, RwasmProgram};
 use serde_json::{json, Value};
@@ -18,7 +18,7 @@ use std::{
 };
 use tiny_keccak::{Hasher, Keccak};
 
-const ROOT: &str = env!("CARGO_MANIFEST_DIR");
+pub const ROOT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
 const FUEL: u64 = 100_000_000;
 const MATE_FEN: &str = "rnbq1k1r/1p1p3p/5npb/2pQ1p2/p1B1P2P/8/PPP2PP1/RNB1K1NR w KQ - 2 11";
 const INITIAL_FEN: &str = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
@@ -56,7 +56,7 @@ fn board(board: &str, mv: &str) -> Result<Vec<u8>> {
 }
 
 fn framed(header: usize, data: &[u8]) -> Vec<u8> {
-    // These IO-only upstream apps skip this opaque prefix. No chain-state claim is made.
+    // These IO-only apps skip this opaque prefix. No chain-state claim is made.
     let mut input = vec![0; header];
     input.extend_from_slice(data);
     input
@@ -69,7 +69,7 @@ fn cases(header: usize) -> Result<Vec<Case>> {
     let mut cases = Vec::new();
     for (name, body, expected, standard_proof) in [
         (
-            "chess-upstream-checkmate",
+            "chess-checkmate",
             mate.clone(),
             Expected::Success(Vec::new()),
             true,
@@ -122,7 +122,7 @@ fn cases(header: usize) -> Result<Vec<Case>> {
     ] {
         cases.push(Case {
             name: name.into(),
-            app: "checkmate",
+            app: "chess",
             input: framed(header, &body),
             fuel: FUEL,
             expected,
@@ -131,7 +131,7 @@ fn cases(header: usize) -> Result<Vec<Case>> {
     }
     cases.push(Case {
         name: "chess-short-context-header".into(),
-        app: "checkmate",
+        app: "chess",
         input: vec![0; header - 1],
         fuel: FUEL,
         expected: Expected::HostError(ExitCode::InputOutputOutOfBounds),
@@ -139,7 +139,7 @@ fn cases(header: usize) -> Result<Vec<Case>> {
     });
     cases.push(Case {
         name: "chess-out-of-fuel".into(),
-        app: "checkmate",
+        app: "chess",
         input: framed(header, &mate),
         fuel: 1,
         expected: Expected::OutOfFuel,
@@ -244,18 +244,22 @@ fn verify_process(
         .output()?)
 }
 
-pub fn run(output: &Path, cli: &Path, full: bool) -> Result<Value> {
+pub fn run(output: &Path, cli: &Path, full: bool, app: Option<&str>) -> Result<Value> {
+    ensure!(
+        matches!(app, None | Some("chess" | "sha256" | "keccak" | "hashes")),
+        "unknown app; expected chess, sha256, keccak or hashes"
+    );
     fs::create_dir_all(output)?;
     let output = fs::canonicalize(output)?;
     let built = Command::new("python3")
         .current_dir(ROOT)
-        .arg("scripts/build-fluentbase-apps.py")
+        .arg(Path::new(env!("CARGO_MANIFEST_DIR")).join("build.py"))
         .arg("--output-dir")
         .arg(output.join("wasm"))
         .output()?;
     ensure!(
         built.status.success(),
-        "upstream Wasm build failed: {}",
+        "guest Wasm build failed: {}",
         String::from_utf8_lossy(&built.stderr)
     );
     let source: Value = serde_json::from_slice(&built.stdout)?;
@@ -266,7 +270,7 @@ pub fn run(output: &Path, cli: &Path, full: bool) -> Result<Value> {
     )?;
     ensure!(header > 0 && header <= 4096, "unexpected SDK header size");
     let mut apps = BTreeMap::new();
-    for app in ["checkmate", "sha256", "keccak"] {
+    for app in ["chess", "sha256", "keccak"] {
         let path = PathBuf::from(
             source["apps"][app]["wasm"]
                 .as_str()
@@ -290,10 +294,23 @@ pub fn run(output: &Path, cli: &Path, full: bool) -> Result<Value> {
         apps.insert(app, (path, bytes, imports));
     }
     let mut prover = FluentProver::new()?;
-    let mut report = json!({"schema":"rwasm-openvm/fluentbase-apps/v1", "source":source, "full_proof_matrix":full, "timings_are_isolated_benchmarks":false, "keygen_ms":prover.keygen_ms(), "complete":false, "cases":[]});
+    let mut report = json!({"schema":"rwasm-openvm/apps/v2", "source":source, "full_proof_matrix":full, "timings_are_isolated_benchmarks":false, "keygen_ms":prover.keygen_ms(), "complete":false, "cases":[]});
     let report_path = output.join("report.json");
     save(&report_path, &report)?;
-    for case in cases(header)? {
+    let cases: Vec<_> = cases(header)?
+        .into_iter()
+        .filter(|case| match app {
+            None => true,
+            Some("hashes") => matches!(case.app, "sha256" | "keccak"),
+            Some(selected) => case.app == selected,
+        })
+        .collect();
+    let expected_proofs = cases
+        .iter()
+        .filter(|case| full || case.standard_proof)
+        .count();
+    report["app"] = json!(app);
+    for case in cases {
         eprintln!("{}: canonical/native execution", case.name);
         let (wasm_path, wasm, imports) = &apps[case.app];
         let context = FluentContext {
@@ -403,7 +420,7 @@ pub fn run(output: &Path, cli: &Path, full: bool) -> Result<Value> {
                 row["changed_code_rejected"] = json!(true);
             }
             ensure!(
-                case.app != "checkmate" || row["changed_code_rejected"] == true,
+                case.app != "chess" || row["changed_code_rejected"] == true,
                 "missing chess code-binding check"
             );
             row["proof_generated"] = json!(true);
@@ -425,7 +442,7 @@ pub fn run(output: &Path, cli: &Path, full: bool) -> Result<Value> {
         .filter(|r| r["proof_generated"] == true)
         .count();
     ensure!(
-        proofs == if full { 14 } else { 5 },
+        proofs == expected_proofs,
         "incomplete application proof coverage"
     );
     report["proof_cases"] = json!(proofs);

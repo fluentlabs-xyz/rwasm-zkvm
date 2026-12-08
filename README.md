@@ -21,7 +21,7 @@ CPU STARK segment proofs + authenticated public outputs
 
 ## Run locally
 
-Requires Rust 1.93.1 with Clippy and rustfmt. `make test` and the Fluentbase hello-world example also require its `wasm32-unknown-unknown` target. `make demo` also uses Python 3 on macOS/Linux to measure peak process RSS. No guest toolchain, GPU, Solidity tooling, or API keys are required. The first Cargo build downloads pinned git dependencies and their submodules.
+Requires Rust 1.93.1 with Clippy and rustfmt. `make test` and the hello-world example also require its `wasm32-unknown-unknown` target. `make demo` also uses Python 3 on macOS/Linux to measure peak process RSS. No guest toolchain, GPU, Solidity tooling, or API keys are required. The first Cargo build downloads pinned git dependencies and their submodules.
 
 ```sh
 make build
@@ -41,38 +41,27 @@ cargo run --release --locked -- verify fixtures/add.wat main 1000 artifacts/add.
 
 Create the receipt's parent directory first. Inputs are unsigned 32-bit bit patterns; for example, use `4294967295` for the i32 value `-1`. Both `.wat` and `.wasm` files are accepted. Verification reconstructs the expected program and invocation; it does not accept a verifying key or executable commitment from the receipt.
 
-## Fluentbase hello world
+## Application examples
 
-Build a Rust application using the stateless Fluentbase SDK and prove its output
-`Hello, World!` with the zkVM:
+The [`examples/apps`](examples/apps/README.md) crate contains local chess, SHA-256
+and Keccak applications, a proof runner, an integration suite and its own Makefile.
 
 ```sh
-rustup target add wasm32-unknown-unknown --toolchain 1.93.1
-make hello-world
+make -C examples/apps build
+make -C examples/apps chess
+make -C examples/apps hashes
+make -C examples/apps test-full
 ```
 
-The [example](examples/fluentbase-hello-world/README.md) uses the stateless API in
-[Fluentbase PR #583](https://github.com/fluentlabs-xyz/fluentbase/pull/583), pinned to
-an exact SDK commit. The command builds real Wasm, proves it and verifies the receipt
-in a separate process, writing artifacts to `artifacts/fluentbase-hello-world/`.
-It needs raw input/output and no blockchain context, storage or nested calls.
+The standard suite executes 14 scenarios and generates five real STARK receipts,
+verified in fresh processes. It checks complete guest memory against the canonical
+interpreter and rejects changed input, output, exit codes and chess code. It is
+included in `make test`; the full target proves all 14 scenarios.
 
-## Real Fluentbase applications
-
-`make fluentbase-apps` builds and runs the unchanged upstream chess/checkmate,
-SHA-256 and Keccak examples from the pinned Fluentbase checkout. The chess app
-uses Shakmaty to parse a FEN position and SAN move, applies the move, and checks
-checkmate. The suite tests successful mates, rejected moves, malformed ABI,
-header bounds, fuel exhaustion and hash boundaries.
-
-The standard suite compares outcomes and complete guest memory for 14 scenarios
-and generates five real STARK receipts, each verified in a fresh CLI process.
-It also rejects modified input, output, exit codes and chess code. Run
-`make fluentbase-apps-full` to prove all 14 scenarios. This coverage is included in
-`make test`, with the full matrix explicitly ignored by default.
-
-See [the application suite](e2e/fluentbase-apps.md) for source/lockfile provenance,
-input framing, exact proof coverage, resource use and generated artifacts.
+The separate [`hello-world`](examples/hello-world/README.md) crate demonstrates a
+stateless SDK application with raw input/output. Run `make -C examples/hello-world prove`
+to prove its `Hello, World!` output. All examples require Rust's
+`wasm32-unknown-unknown` target.
 
 ## Supported execution
 

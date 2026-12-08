@@ -1,3 +1,8 @@
+[workspace]
+members = [".", "examples/apps"]
+exclude = ["examples/apps/guests", "examples/hello-world"]
+resolver = "2"
+
 [package]
 name = "rwasm-openvm"
 version = "0.1.0"
@@ -34,7 +39,6 @@ wasmparser = "0.248.0"
 wat = "1.248.0"
 
 [dev-dependencies]
-fluentbase-codec = { git = "https://github.com/fluentlabs-xyz/fluentbase.git", rev = "ed76f418dfe3dafc77403e3e7a7132627aac2ae7", default-features = false }
 tempfile = "=3.27.0"
 wast = { version = "=264.0.0", default-features = false, features = ["wasm-module"] }
 
