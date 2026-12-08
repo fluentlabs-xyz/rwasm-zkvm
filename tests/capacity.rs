@@ -141,7 +141,8 @@ fn large_native_program_proves_forward_and_backward_branches_beyond_one_mib() ->
             local.get 0 if (result i32) i32.const 0 call $other else i32.const 42 end)
         (func $padding (param i32) (result i32) local.get 0 "#,
     );
-    source.push_str(&"i32.clz ".repeat(6000));
+    // Each count lowers to a few dozen native instructions; enough of them to pass 1 MiB of PC.
+    source.push_str(&"i32.clz ".repeat(9000));
     source.push_str(r#") (func $other (param i32) (result i32) local.get 0 return_call $main))"#);
     let p = compile(&source)?;
     assert!(p.opcodes().len() > 4096);
@@ -323,5 +324,45 @@ fn large_guest_memory_cannot_alias_runtime_stacks_globals_tables_or_code_maps() 
         &[0x100000 - 65536, 0x89abcdef],
         "guest-store-isolation",
     )?;
+    Ok(())
+}
+
+#[test]
+fn a_program_beyond_the_default_native_budget_proves_with_a_taller_profile() -> Result<()> {
+    // About 1.5 million native instructions: more than the default 2^20 budget admits.
+    let mut source = String::from(
+        r#"(module
+        (func $main (export "main") (param i32) (result i32)
+            local.get 0 if (result i32) i32.const 0 call $other else i32.const 42 end)
+        (func $padding (param i32) (result i32) local.get 0 "#,
+    );
+    source.push_str(&"i32.clz ".repeat(40_000));
+    source.push_str(r#") (func $other (param i32) (result i32) local.get 0 return_call $main))"#);
+    let wasm = wat::parse_str(&source)?;
+    let default = RwasmProgram::compile(&wasm, "main")?;
+    let error = CpuProver::lowering_stats(&default, &[1], 100000).unwrap_err();
+    assert!(error.to_string().contains("native instruction budget"));
+
+    let limits = ResourceLimits {
+        max_native_instructions: 1 << 21,
+        ..Default::default()
+    };
+    let p = RwasmProgram::compile_with_limits(&wasm, "main", limits)?;
+    let stats = CpuProver::lowering_stats(&p, &[1], 100000)?;
+    assert!(stats.openvm_instructions > 1 << 20);
+    // The default profile cannot commit this program, and says so instead of failing later.
+    let mut small = CpuProver::new()?;
+    let error = small
+        .prove(&p, &[1], 100000)
+        .err()
+        .expect("the default profile must refuse a larger policy");
+    assert!(error.to_string().contains("resource policy"), "{error:#}");
+    let mut prover = CpuProver::with_limits(limits)?;
+    check(&prover, &p, &[1])?;
+    proof(&mut prover, &p, &[1], "two-million-instruction-budget")?;
+    // A receipt of the taller profile is not accepted by the default one.
+    let (receipt, _) = prover.prove(&p, &[0], 100000)?;
+    assert_eq!(prover.verify(&p, &[0], 100000, &receipt)?.result, 42);
+    assert!(small.verify(&p, &[0], 100000, &receipt).is_err());
     Ok(())
 }

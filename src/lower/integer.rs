@@ -60,28 +60,24 @@ impl Lowerer {
     }
 
     fn invert_bool(&mut self, result: u32) -> Result<()> {
-        self.scratch.push(result);
-        let one = self.temporary(Some(1))?;
-        self.compute(Alu::XOR, result, result, one);
-        Ok(())
+        self.compute_imm(Alu::XOR, result, result, 1)
     }
 
-    pub(super) fn integer(&mut self, opcode: Opcode, remaining: u64) -> Result<()> {
+    pub(super) fn integer(&mut self, opcode: Opcode, consumed: u64) -> Result<()> {
         match opcode {
             Opcode::I32DivS | Opcode::I32DivU | Opcode::I32RemS | Opcode::I32RemU => {
                 let rhs = self.pop()?;
                 let lhs = self.pop()?;
                 self.scratch.extend([lhs, rhs]);
-                let zero = self.trap_exit(rwasm::TrapCode::IntegerDivisionByZero, remaining);
+                let zero = self.trap_exit(rwasm::TrapCode::IntegerDivisionByZero, consumed);
                 self.trap_branch(Branch::BEQ, rhs, 0, zero);
                 if opcode == Opcode::I32DivS {
-                    let constant = self.temporary(Some(0x8000_0000))?;
                     let work = self.temporary(None)?;
-                    self.compute(Alu::XOR, work, lhs, constant);
-                    self.constant(constant, u32::MAX)?;
-                    self.compute(Alu::XOR, constant, rhs, constant);
-                    self.compute(Alu::OR, work, work, constant);
-                    let overflow = self.trap_exit(rwasm::TrapCode::IntegerOverflow, remaining);
+                    let other = self.temporary(None)?;
+                    self.compute_imm(Alu::XOR, work, lhs, 0x8000_0000)?;
+                    self.compute_imm(Alu::XOR, other, rhs, u32::MAX)?;
+                    self.compute(Alu::OR, work, work, other);
+                    let overflow = self.trap_exit(rwasm::TrapCode::IntegerOverflow, consumed);
                     self.trap_branch(Branch::BEQ, work, 0, overflow);
                 }
                 let result = self.register(None)?;
@@ -116,21 +112,21 @@ impl Lowerer {
             Opcode::I32Eqz => {
                 let source = self.pop()?;
                 let result = self.register(None)?;
-                self.compute(Lt::SLTU, result, 0, source);
-                self.invert_bool(result)?;
+                // Unsigned `source < 1` holds exactly for zero.
+                self.compute_imm(Lt::SLTU, result, source, 1)?;
                 self.push(result)?;
             }
             Opcode::I32Extend8S | Opcode::I32Extend16S => {
                 let source = self.pop()?;
                 self.scratch.push(source);
                 let result = self.temporary(None)?;
-                let shift = self.temporary(Some(if opcode == Opcode::I32Extend8S {
+                let shift = if opcode == Opcode::I32Extend8S {
                     24
                 } else {
                     16
-                }))?;
-                self.compute(Shift::SLL, result, source, shift);
-                self.compute(Shift::SRA, result, result, shift);
+                };
+                self.compute_imm(Shift::SLL, result, source, shift)?;
+                self.compute_imm(Shift::SRA, result, result, shift)?;
                 self.push(result)?;
             }
             Opcode::I32Clz | Opcode::I32Ctz | Opcode::I32Popcnt => {
@@ -144,21 +140,19 @@ impl Lowerer {
                     // Spread the highest set bit downwards. 32 - popcnt gives clz,
                     // including clz(0) = 32, without a host-side value-dependent path.
                     for shift in [1, 2, 4, 8, 16] {
-                        self.constant(constant, shift)?;
-                        self.compute(Shift::SRL, work, result, constant);
+                        self.compute_imm(Shift::SRL, work, result, shift)?;
                         self.compute(Alu::OR, result, result, work);
                     }
                 } else if opcode == Opcode::I32Ctz {
                     // popcnt((x & -x) - 1); wrapping arithmetic also gives ctz(0) = 32.
                     self.compute(Alu::SUB, work, 0, result);
                     self.compute(Alu::AND, result, result, work);
-                    self.constant(constant, 1)?;
-                    self.compute(Alu::SUB, result, result, constant);
+                    self.compute_imm(Alu::SUB, result, result, 1)?;
                 }
                 self.popcount(result, work, constant)?;
                 if opcode == Opcode::I32Clz {
-                    self.constant(constant, 32)?;
-                    self.compute(Alu::SUB, result, constant, result);
+                    self.compute(Alu::SUB, result, 0, result);
+                    self.compute_imm(Alu::ADD, result, result, 32)?;
                 }
                 self.push(result)?;
             }
@@ -202,9 +196,10 @@ impl Lowerer {
                     Opcode::I32ShrU => self.compute(Shift::SRL, result, lhs, rhs),
                     Opcode::I32Eq | Opcode::I32Ne => {
                         self.compute(Alu::XOR, result, lhs, rhs);
-                        self.compute(Lt::SLTU, result, 0, result);
                         if opcode == Opcode::I32Eq {
-                            self.invert_bool(result)?;
+                            self.compute_imm(Lt::SLTU, result, result, 1)?;
+                        } else {
+                            self.compute(Lt::SLTU, result, 0, result);
                         }
                     }
                     Opcode::I32LtS
@@ -244,31 +239,26 @@ impl Lowerer {
     /// SWAR population count. All operations use the existing ALU/shift AIRs;
     /// constants are loaded from committed memory, never evaluated against the input.
     fn popcount(&mut self, value: u32, work: u32, constant: u32) -> Result<()> {
-        self.constant(constant, 1)?;
-        self.compute(Shift::SRL, work, value, constant);
+        self.compute_imm(Shift::SRL, work, value, 1)?;
         self.constant(constant, 0x5555_5555)?;
         self.compute(Alu::AND, work, work, constant);
         self.compute(Alu::SUB, value, value, work);
 
-        self.constant(constant, 2)?;
-        self.compute(Shift::SRL, work, value, constant);
+        self.compute_imm(Shift::SRL, work, value, 2)?;
         self.constant(constant, 0x3333_3333)?;
         self.compute(Alu::AND, work, work, constant);
         self.compute(Alu::AND, value, value, constant);
         self.compute(Alu::ADD, value, value, work);
 
-        self.constant(constant, 4)?;
-        self.compute(Shift::SRL, work, value, constant);
+        self.compute_imm(Shift::SRL, work, value, 4)?;
         self.compute(Alu::ADD, value, value, work);
         self.constant(constant, 0x0f0f_0f0f)?;
         self.compute(Alu::AND, value, value, constant);
         for shift in [8, 16] {
-            self.constant(constant, shift)?;
-            self.compute(Shift::SRL, work, value, constant);
+            self.compute_imm(Shift::SRL, work, value, shift)?;
             self.compute(Alu::ADD, value, value, work);
         }
-        self.constant(constant, 0x3f)?;
-        self.compute(Alu::AND, value, value, constant);
+        self.compute_imm(Alu::AND, value, value, 0x3f)?;
         Ok(())
     }
 }

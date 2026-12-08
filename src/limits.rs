@@ -3,10 +3,23 @@ use anyhow::{ensure, Result};
 use serde::{Deserialize, Serialize};
 
 pub const MAX_WASM_BYTES: u32 = 16 * 1024 * 1024;
-pub const MAX_CODE_LEN: u32 = 65536;
+/// Largest selectable canonical code size, and the default.
+pub const MAX_CODE_LEN: u32 = 1 << 20;
+pub const DEFAULT_CODE_LEN: u32 = 65536;
 pub const MAX_MEMORY_PAGES: u32 = 1024;
-pub const MAX_EXECUTION_STEPS: u32 = 1 << 20;
-pub const MAX_NATIVE_INSTRUCTIONS: u32 = 1 << 20;
+/// Largest selectable execution budget. The proved step counter is a signed 32-bit word that is
+/// decremented once per canonical instruction and checked at every control transfer.
+pub const MAX_EXECUTION_STEPS: u32 = i32::MAX as u32;
+/// Default execution budget in canonical instructions. This is a service bound on prover work,
+/// not a canonical limit: canonical execution is bounded by fuel, and one unit of fuel can cover
+/// thousands of instructions (the i64 division snippets loop without charging).
+pub const DEFAULT_EXECUTION_STEPS: u32 = 1 << 26;
+/// Largest selectable native program, and the default. The committed program is one trace, so
+/// its length fixes the minimum trace height of the proof system: the default fits OpenVM's
+/// App parameters at height 2^20, and a larger budget selects a taller parameter profile (up to
+/// the 2^24 those parameters support), with a different verifying key.
+pub const MAX_NATIVE_INSTRUCTIONS: u32 = 1 << 24;
+pub const DEFAULT_NATIVE_INSTRUCTIONS: u32 = 1 << 20;
 pub const MEMORY_PAGE_BYTES: usize = 65536;
 
 /// Supported capacity envelope. Callers can select smaller caps, and the verifier
@@ -24,10 +37,10 @@ impl Default for ResourceLimits {
     fn default() -> Self {
         Self {
             max_wasm_bytes: MAX_WASM_BYTES,
-            max_compiled_instructions: MAX_CODE_LEN,
+            max_compiled_instructions: DEFAULT_CODE_LEN,
             max_memory_pages: MAX_MEMORY_PAGES,
-            max_execution_steps: MAX_EXECUTION_STEPS,
-            max_native_instructions: MAX_NATIVE_INSTRUCTIONS,
+            max_execution_steps: DEFAULT_EXECUTION_STEPS,
+            max_native_instructions: DEFAULT_NATIVE_INSTRUCTIONS,
         }
     }
 }
@@ -61,6 +74,15 @@ impl ResourceLimits {
             "max_memory_pages must not exceed {MAX_MEMORY_PAGES}"
         );
         Ok(())
+    }
+    /// Base-two logarithm of the trace height the proof parameters must support for this
+    /// policy: at least the default 2^20, and enough for the largest admitted native program.
+    pub(crate) fn log_trace_height(self) -> usize {
+        let needed = self
+            .max_native_instructions
+            .next_power_of_two()
+            .trailing_zeros();
+        needed.max(DEFAULT_NATIVE_INSTRUCTIONS.trailing_zeros()) as usize
     }
     pub(crate) fn memory_bytes(self) -> usize {
         self.max_memory_pages as usize * MEMORY_PAGE_BYTES

@@ -32,7 +32,11 @@ pub struct RwasmProgram {
 }
 
 pub(crate) fn compilation_config(entrypoint: &str, limits: ResourceLimits) -> CompilationConfig {
-    CompilationConfig::default_strategy_compatible()
+    // The canonical configuration for untrusted code: bulk memory/table operations charge fuel
+    // for their length, and locals for their count. The strategy-compatible configuration
+    // leaves both unmetered, so a constant charge could cover an arbitrarily long copy and
+    // fuel would not bound the proved work.
+    CompilationConfig::default()
         .with_entrypoint_name(entrypoint.into())
         .with_consume_fuel(true)
         .with_max_code_len(limits.max_compiled_instructions)
@@ -216,7 +220,12 @@ impl RwasmProgram {
                         let end = start
                             .checked_add(data.data.len())
                             .context("data offset overflow")?;
-                        ensure!(end <= bytes.len(), "active data segment is out of bounds");
+                        if end > bytes.len() {
+                            // Instantiation traps. The general path runs the canonical
+                            // initializer inside the proof and reports that trap.
+                            general = true;
+                            continue;
+                        }
                         bytes[start..end].copy_from_slice(data.data);
                         initialization.op_i32_const(start as u32);
                         initialization.op_i32_const(data_offset);
@@ -300,8 +309,8 @@ impl RwasmProgram {
         hash.update(entrypoint.as_bytes());
         hash.update(module.serialize());
         let mut layout = MemoryLayout::new(&module, limits)?;
-        if let Some(context) = &fluent {
-            layout.add_fluent(context)?;
+        if fluent.is_some() {
+            layout.add_fluent()?;
         }
         Ok(Self {
             limits,
@@ -373,13 +382,15 @@ impl RwasmProgram {
             compilation_config(&self.entrypoint, self.limits),
             &self.wasm,
         )?;
-        let mut executor = strategy.create_executor(
+        let Ok(mut executor) = strategy.create_executor(
             Arc::new(ImportLinker::default()),
             (),
             always_failing_syscall_handler,
             Some(fuel_limit),
             Some(self.limits.max_memory_pages),
-        )?;
+        ) else {
+            return self.reference_initialization_trap(fuel_limit, snapshot);
+        };
         let params: Vec<_> = inputs.iter().map(|&x| Value::I32(x as i32)).collect();
         let mut result = [Value::I32(0)];
         let trap = executor
@@ -395,10 +406,48 @@ impl RwasmProgram {
             trap: trap.map(|trap| trap as u8),
             fuel_consumed: fuel_limit - remaining,
             fuel_remaining: remaining,
+            during_initialization: false,
         };
         let memory = if snapshot {
             let rwasm::StrategyExecutor::Rwasm { store, .. } = &executor;
             executor.memory_read_into_vec(0, store.memory_size_bytes())?
+        } else {
+            Vec::new()
+        };
+        Ok((outcome, memory))
+    }
+}
+
+impl RwasmProgram {
+    /// The canonical instance API rejects a module whose initializer traps and rolls the store
+    /// back. Observe that trap, its fuel and the memory it left through the raw engine, so the
+    /// outcome can be compared with the proved initializer.
+    fn reference_initialization_trap(
+        &self,
+        fuel_limit: u64,
+        snapshot: bool,
+    ) -> Result<(ExecutionOutcome, Vec<u8>)> {
+        let mut store = rwasm::RwasmStore::new(
+            Arc::new(ImportLinker::default()),
+            (),
+            always_failing_syscall_handler,
+            Some(fuel_limit),
+            Some(self.limits.max_memory_pages),
+        );
+        let trap = rwasm::ExecutionEngine::new()
+            .entrypoint(&mut store, &self.module)
+            .err()
+            .context("canonical instantiation failed without an initializer trap")?;
+        let remaining = store.remaining_fuel().context("expected bounded fuel")?;
+        let outcome = ExecutionOutcome {
+            result: 0,
+            trap: Some(trap as u8),
+            fuel_consumed: fuel_limit - remaining,
+            fuel_remaining: remaining,
+            during_initialization: true,
+        };
+        let memory = if snapshot {
+            store.memory_read_into_vec(0, store.memory_size_bytes())?
         } else {
             Vec::new()
         };

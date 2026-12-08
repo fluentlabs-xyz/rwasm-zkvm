@@ -285,8 +285,9 @@ impl crate::RwasmProgram {
         let params: Vec<_> = inputs.iter().map(|&x| Value::I32(x as i32)).collect();
         let mut results = vec![Value::I32(0); self.result_count];
         let engine = rwasm::ExecutionEngine::new();
-        let trap = engine
-            .entrypoint(&mut executor, &module)
+        let initialization = engine.entrypoint(&mut executor, &module);
+        let during_initialization = initialization.is_err();
+        let trap = initialization
             .and_then(|()| engine.execute(&mut executor, &module, &params, &mut results))
             .err()
             .or_else(|| executor.data().halted.then_some(TrapCode::ExecutionHalted));
@@ -304,6 +305,7 @@ impl crate::RwasmProgram {
             trap: trap.map(|t| t as u8),
             fuel_consumed: fuel_limit - remaining,
             fuel_remaining: remaining,
+            during_initialization,
         };
         let outcome = FluentOutcome {
             execution,

@@ -4,13 +4,16 @@ use anyhow::{ensure, Context, Result};
 use openvm_circuit::{
     arch::{
         hasher::poseidon2::vm_poseidon2_hasher, verify_segments, ContinuationVmProof,
-        ContinuationVmProver, VirtualMachine, VmInstance,
+        ContinuationVmProver, VirtualMachine, VmInstance, PROGRAM_AIR_ID,
+        PROGRAM_CACHED_TRACE_INDEX,
     },
     system::program::trace::compute_exe_commit_from_mem_config,
 };
 use openvm_rv32im_circuit::{Rv32ImConfig, Rv32ImCpuBuilder};
 use openvm_stark_backend::{
-    keygen::types::MultiStarkVerifyingKey, p3_field::PrimeCharacteristicRing, StarkEngine,
+    keygen::types::MultiStarkVerifyingKey,
+    p3_field::{PrimeCharacteristicRing, PrimeField32},
+    StarkEngine,
 };
 use openvm_stark_sdk::config::{
     app_params_with_100_bits_security,
@@ -34,7 +37,30 @@ pub struct Receipt {
     pub proof: ContinuationVmProof<Config>,
 }
 
+fn digest(commitment: impl Into<[F; 8]>) -> [u32; 8] {
+    commitment.into().map(|word| word.as_canonical_u32())
+}
+
+/// The program commitment carried by a proof's first segment. Verification binds it, through
+/// the executable commitment, to the expected module; every later segment must repeat it.
+fn proved_program_commitment(proof: &ContinuationVmProof<Config>) -> Result<[u32; 8]> {
+    let commitment = proof
+        .per_segment
+        .first()
+        .and_then(|segment| segment.trace_vdata.get(PROGRAM_AIR_ID))
+        .and_then(|data| data.as_ref())
+        .and_then(|data| data.cached_commitments.get(PROGRAM_CACHED_TRACE_INDEX))
+        .context("receipt carries no program commitment")?;
+    Ok(digest(*commitment))
+}
+
 impl Receipt {
+    /// Commitment to the lowered instructions this receipt was proved against. It identifies
+    /// the module, entrypoint and resource policy, and is the same for every invocation.
+    pub fn program_commitment(&self) -> Result<[u32; 8]> {
+        proved_program_commitment(&self.proof)
+    }
+
     pub fn to_bytes(&self) -> Result<Vec<u8>> {
         Ok(postcard::to_allocvec(self)?)
     }
@@ -71,30 +97,63 @@ pub struct ProofMetrics {
     pub airs: Vec<AirMetrics>,
 }
 
+/// Diagnostic counts of one lowered execution. They are not part of any proof statement.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ExecutionCounts {
+    /// OpenVM instructions executed, including the terminating one.
+    pub native_instructions: u64,
+    /// Canonical rWasm instructions executed, including the module initializer. `None` on the
+    /// straight-line path, which keeps no step counter.
+    pub canonical_instructions: Option<u64>,
+}
+
 /// A fixed, locally constructed circuit configuration and its canonical verifying key.
 /// Uses OpenVM's production App parameter constructor, rather than testing parameters.
 pub struct CpuProver {
     vm: Option<Vm>,
     vk: MultiStarkVerifyingKey<Config>,
+    /// Trace height (log2) of the selected parameter profile.
+    log_trace_height: usize,
     pub keygen_ms: f64,
 }
 
 impl CpuProver {
+    /// Prover and verifier for the default resource policy.
     pub fn new() -> Result<Self> {
-        Self::new_with_public_values(PUBLIC_VALUES)
+        Self::with_limits(crate::ResourceLimits::default())
     }
 
-    fn new_with_public_values(public_values: usize) -> Result<Self> {
+    /// Prover and verifier for a resource policy. A native-instruction budget above the default
+    /// selects a taller parameter profile and therefore a different verifying key, so both
+    /// sides must construct it from the same policy.
+    pub fn with_limits(limits: crate::ResourceLimits) -> Result<Self> {
+        limits.validate()?;
+        Self::new_with_public_values(PUBLIC_VALUES, limits.log_trace_height())
+    }
+
+    fn supports(&self, program: &RwasmProgram) -> Result<()> {
+        ensure!(
+            program.limits.log_trace_height() <= self.log_trace_height,
+            "the program's resource policy admits native programs up to 2^{}, beyond this \
+             prover's 2^{} profile; construct it with the same policy",
+            program.limits.log_trace_height(),
+            self.log_trace_height
+        );
+        Ok(())
+    }
+
+    fn new_with_public_values(public_values: usize, log_trace_height: usize) -> Result<Self> {
         let start = Instant::now();
         let mut config = Rv32ImConfig::with_public_values(public_values);
         // Keep the physical register window within the RV32 executors' operand encoding.
         // The lowerer reuses dead registers and loads constants from committed main memory.
         config.rv32i.system.memory_config.addr_spaces[1].num_cells = REGISTER_BYTES;
-        let engine = Engine::new(app_params_with_100_bits_security(20));
+        let engine = Engine::new(app_params_with_100_bits_security(log_trace_height));
         let (vm, pk) = VirtualMachine::new_with_keygen(engine, Rv32ImCpuBuilder, config)?;
         Ok(Self {
             vm: Some(vm),
             vk: pk.get_vk(),
+            log_trace_height,
             keygen_ms: start.elapsed().as_secs_f64() * 1000.0,
         })
     }
@@ -105,6 +164,71 @@ impl CpuProver {
         fuel_limit: u64,
     ) -> Result<LoweringStats> {
         Ok(lower(program, inputs, fuel_limit)?.stats)
+    }
+
+    /// Commitment to the lowered instructions of `program`. The instructions read the inputs,
+    /// the fuel limit and any Fluentbase frame from committed initial memory, so this value
+    /// depends on the module, its entrypoint and the resource policy alone. A verifier can
+    /// compute it once per module; only the initial-memory root changes between invocations.
+    pub fn program_commitment(&self, program: &RwasmProgram) -> Result<[u32; 8]> {
+        self.supports(program)?;
+        let lowered = lower(program, &vec![0; program.input_count], 0)?;
+        let vm = self
+            .vm
+            .as_ref()
+            .context("prover is unavailable after failed initialization")?;
+        Ok(digest(
+            vm.commit_program_on_device(&lowered.exe.program).commitment,
+        ))
+    }
+
+    /// Counts the instructions one invocation executes, by running the lowered program
+    /// without proving. Use it to relate proving cost to canonical work.
+    pub fn execution_counts(
+        &self,
+        program: &RwasmProgram,
+        inputs: &[u32],
+        fuel_limit: u64,
+    ) -> Result<ExecutionCounts> {
+        let lowered = lower(program, inputs, fuel_limit)?;
+        let vm = self
+            .vm
+            .as_ref()
+            .context("prover is unavailable after failed initialization")?;
+        let interpreter = vm.interpreter(&lowered.exe)?;
+        let finished = interpreter.execute(Vec::<Vec<F>>::new(), None)?;
+        let canonical_instructions = lowered.general.then(|| {
+            // SAFETY: the step counter is an aligned word of the configured register file.
+            let left = u32::from_le_bytes(unsafe {
+                finished
+                    .memory
+                    .read::<u8, 4>(1, crate::lower::general::STEPS)
+            });
+            u64::from(program.limits.max_execution_steps.wrapping_sub(left))
+        });
+        // The program counter reaches its final value exactly once, at termination: find the
+        // first instruction count at which a bounded run has arrived there.
+        let end = finished.pc();
+        let arrived = |count: u64| -> Result<bool> {
+            Ok(interpreter.execute(Vec::<Vec<F>>::new(), Some(count))?.pc() == end)
+        };
+        let mut high = 1u64;
+        while !arrived(high)? {
+            high *= 2;
+        }
+        let mut low = high / 2;
+        while low < high {
+            let middle = (low + high) / 2;
+            if arrived(middle)? {
+                high = middle;
+            } else {
+                low = middle + 1;
+            }
+        }
+        Ok(ExecutionCounts {
+            native_instructions: low + 1,
+            canonical_instructions,
+        })
     }
 
     /// Executes the lowered program for differential testing, without producing a proof.
@@ -191,6 +315,7 @@ impl CpuProver {
             program.fluent.is_none(),
             "use FluentProver for Fluentbase programs"
         );
+        self.supports(program)?;
         let start = Instant::now();
         let lowered = lower(program, inputs, fuel_limit)?;
         let lowering_ms = start.elapsed().as_secs_f64() * 1000.0;
@@ -272,6 +397,7 @@ impl CpuProver {
             program.fluent.is_none(),
             "use FluentProver for Fluentbase programs"
         );
+        self.supports(program)?;
         self.verify_native(
             lower(program, inputs, fuel_limit)?,
             &receipt.proof,
@@ -339,6 +465,11 @@ pub struct FluentReceipt {
     pub proof: ContinuationVmProof<Config>,
 }
 impl FluentReceipt {
+    /// See [`Receipt::program_commitment`].
+    pub fn program_commitment(&self) -> Result<[u32; 8]> {
+        proved_program_commitment(&self.proof)
+    }
+
     pub fn to_bytes(&self) -> Result<Vec<u8>> {
         Ok(postcard::to_allocvec(self)?)
     }
@@ -359,12 +490,27 @@ pub struct FluentProver {
 }
 impl FluentProver {
     pub fn new() -> Result<Self> {
+        Self::with_limits(crate::ResourceLimits::default())
+    }
+
+    /// See [`CpuProver::with_limits`].
+    pub fn with_limits(limits: crate::ResourceLimits) -> Result<Self> {
+        limits.validate()?;
         Ok(Self {
-            inner: CpuProver::new_with_public_values(crate::syscall::PUBLIC_VALUES)?,
+            inner: CpuProver::new_with_public_values(
+                crate::syscall::PUBLIC_VALUES,
+                limits.log_trace_height(),
+            )?,
         })
     }
     pub fn keygen_ms(&self) -> f64 {
         self.inner.keygen_ms
+    }
+
+    /// See [`CpuProver::program_commitment`]: independent of the frame context as well.
+    pub fn program_commitment(&self, program: &RwasmProgram) -> Result<[u32; 8]> {
+        ensure!(program.fluent.is_some(), "not a Fluentbase program");
+        self.inner.program_commitment(program)
     }
 
     pub fn execute(
@@ -396,7 +542,14 @@ impl FluentProver {
         let values = unsafe { state.memory.read::<u8, 64>(3, 0) }.map(F::from_u8);
         // SAFETY: control is a checked, aligned private region reserved by MemoryLayout.
         let len = u32::from_le_bytes(unsafe { state.memory.read::<u8, 4>(2, f.control.base) });
-        ensure!(len <= f.output.bytes, "invalid Fluentbase output length");
+        let capacity = program
+            .fluent
+            .as_ref()
+            .map_or(0, |context| context.max_output_bytes);
+        ensure!(
+            len <= capacity && capacity <= f.output.bytes,
+            "invalid Fluentbase output length"
+        );
         let mut output = Vec::with_capacity(len as usize);
         for i in 0..len {
             // SAFETY: i is bounded by the reserved output capacity above.
@@ -433,6 +586,7 @@ impl FluentProver {
     ) -> Result<(FluentReceipt, ProofMetrics)> {
         // Recover the output through constrained native execution, then authenticate its
         // digest against the real proof. No canonical interpreter is used by this path.
+        self.inner.supports(program)?;
         let start = Instant::now();
         let outcome = self.execute(program, inputs, fuel_limit)?;
         let lowered = lower(program, inputs, fuel_limit)?;
@@ -462,6 +616,7 @@ impl FluentProver {
         receipt: &FluentReceipt,
     ) -> Result<crate::FluentOutcome> {
         ensure!(program.fluent.is_some(), "not a Fluentbase program");
+        self.inner.supports(program)?;
         self.inner.verify_native(
             lower(program, inputs, fuel_limit)?,
             &receipt.proof,
@@ -549,6 +704,7 @@ mod tests {
                     trap: Some(rwasm::TrapCode::BadSignature as u8),
                     fuel_consumed: 0,
                     fuel_remaining: fuel,
+                    during_initialization: false,
                 }
             } else {
                 program.execute_reference(&[], fuel)?

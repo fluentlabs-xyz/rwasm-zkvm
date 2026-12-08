@@ -7,7 +7,7 @@
         4294967295,
         2
       ],
-      "fuel": 1000,
+      "fuel": 100000,
       "result": 1
     },
     {
@@ -17,7 +17,7 @@
         2147483647,
         2147483647
       ],
-      "fuel": 1000,
+      "fuel": 100000,
       "result": 1
     },
     {
@@ -27,7 +27,7 @@
         17,
         25
       ],
-      "fuel": 3,
+      "fuel": 5,
       "result": 0,
       "trap": "out_of_fuel",
       "consumed": 0
@@ -39,9 +39,9 @@
         17,
         25
       ],
-      "fuel": 4,
+      "fuel": 6,
       "result": 42,
-      "consumed": 4
+      "consumed": 6
     },
     {
       "id": "bitmix",
@@ -51,7 +51,7 @@
         4294967295,
         2
       ],
-      "fuel": 1000,
+      "fuel": 100000,
       "result": 1073741793
     },
     {
@@ -61,7 +61,7 @@
         1,
         2271560481
       ],
-      "fuel": 1000,
+      "fuel": 100000,
       "result": 2271560481
     },
     {
@@ -71,7 +71,7 @@
         65533,
         25
       ],
-      "fuel": 1000,
+      "fuel": 100000,
       "result": 0,
       "trap": "memory_out_of_bounds"
     },
@@ -82,7 +82,7 @@
         4294967295,
         25
       ],
-      "fuel": 1000,
+      "fuel": 100000,
       "result": 0,
       "trap": "memory_out_of_bounds"
     },
@@ -93,14 +93,14 @@
         3,
         33023
       ],
-      "fuel": 1000,
+      "fuel": 100000,
       "result": 4294934783
     },
     {
       "id": "unreachable",
       "fixture": "e2e/fixtures/unreachable.wat",
       "inputs": [],
-      "fuel": 1000,
+      "fuel": 100000,
       "result": 0,
       "trap": "unreachable"
     },
@@ -108,21 +108,21 @@
       "id": "zero-pages",
       "fixture": "e2e/fixtures/zero-pages.wat",
       "inputs": [],
-      "fuel": 1000,
+      "fuel": 100000,
       "result": 0
     },
     {
       "id": "memory-grow",
       "fixture": "e2e/fixtures/memory-grow.wat",
       "inputs": [],
-      "fuel": 1000,
+      "fuel": 100000,
       "result": 1
     },
     {
       "id": "globals",
       "fixture": "e2e/fixtures/globals.wat",
       "inputs": [],
-      "fuel": 1000,
+      "fuel": 100000,
       "result": 0
     },
     {
@@ -131,14 +131,14 @@
       "inputs": [
         0
       ],
-      "fuel": 1000,
+      "fuel": 100000,
       "result": 2
     },
     {
       "id": "indirect-call",
       "fixture": "e2e/fixtures/indirect-call.wat",
       "inputs": [],
-      "fuel": 1000,
+      "fuel": 100000,
       "result": 0,
       "trap": "indirect_call_to_null"
     },
@@ -148,21 +148,21 @@
       "inputs": [
         10
       ],
-      "fuel": 1000,
+      "fuel": 100000,
       "result": 55
     },
     {
       "id": "i64-div",
       "fixture": "e2e/fixtures/i64-div.wat",
       "inputs": [],
-      "fuel": 1000,
+      "fuel": 100000,
       "result": 1431655765
     },
     {
       "id": "bulk-memory",
       "fixture": "e2e/fixtures/bulk-memory.wat",
       "inputs": [],
-      "fuel": 1000,
+      "fuel": 100000,
       "result": 1667391841
     },
     {
@@ -171,7 +171,7 @@
       "inputs": [
         1
       ],
-      "fuel": 1000,
+      "fuel": 100000,
       "result": 0,
       "trap": "integer_division_by_zero"
     },
@@ -179,7 +179,7 @@
       "id": "div-overflow",
       "fixture": "e2e/fixtures/div-overflow.wat",
       "inputs": [],
-      "fuel": 1000,
+      "fuel": 100000,
       "result": 0,
       "trap": "integer_overflow"
     }

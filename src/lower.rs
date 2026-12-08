@@ -5,7 +5,10 @@ use openvm_instructions::{
     program::{Program, DEFAULT_PC_STEP, MAX_ALLOWED_PC},
     LocalOpcode, SystemOpcode,
 };
-use openvm_rv32im_transpiler::{BaseAluOpcode, Rv32JalLuiOpcode, Rv32LoadStoreOpcode};
+use openvm_rv32im_transpiler::{
+    BaseAluOpcode, BranchEqualOpcode, BranchLessThanOpcode, LessThanOpcode, Rv32JalLuiOpcode,
+    Rv32LoadStoreOpcode, ShiftOpcode,
+};
 use openvm_stark_backend::p3_field::PrimeField32;
 use openvm_stark_sdk::p3_baby_bear::BabyBear;
 use rwasm::{Opcode, TrapCode};
@@ -19,8 +22,27 @@ pub(crate) mod memory;
 
 pub(crate) const PUBLIC_VALUES: usize = 32;
 pub(crate) const REGISTER_BYTES: usize = 32 * 4;
+/// Domain separator, code identity and resource policy.
 const METADATA_ADDRESS: u32 = 1 << 15;
+/// Word-aligned invocation cells. The lowered program reads the public invocation from these
+/// committed cells, so its instructions are the same for every invocation of a module.
+pub(crate) const INVOCATION_ADDRESS: u32 = METADATA_ADDRESS + 2048;
+pub(crate) const FUEL_LIMIT_LO: u32 = INVOCATION_ADDRESS;
+pub(crate) const FUEL_LIMIT_HI: u32 = INVOCATION_ADDRESS + 4;
+/// One when the fuel limit is `u64::MAX`: the canonical store saturates consumption there, so a
+/// charge above the remaining fuel succeeds and leaves none instead of trapping.
+pub(crate) const FUEL_UNLIMITED: u32 = INVOCATION_ADDRESS + 8;
+pub(crate) const INPUT_COUNT: u32 = INVOCATION_ADDRESS + 12;
+pub(crate) const INPUTS: u32 = INVOCATION_ADDRESS + 16;
+/// Fluentbase frame cells: state selector, input length, return-data length, output capacity.
+pub(crate) const FLUENT_STATE: u32 = INVOCATION_ADDRESS + 128;
+pub(crate) const FLUENT_INPUT_BYTES: u32 = INVOCATION_ADDRESS + 132;
+pub(crate) const FLUENT_RETURN_BYTES: u32 = INVOCATION_ADDRESS + 136;
+pub(crate) const FLUENT_OUTPUT_CAPACITY: u32 = INVOCATION_ADDRESS + 140;
 pub(crate) type F = BabyBear;
+
+/// Status bit set when a trap was raised by the module initializer rather than the invocation.
+pub(crate) const INITIALIZATION_STATUS: u32 = 1 << 16;
 
 /// A trapped execution has no result; the result field is then normalized to zero.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -29,6 +51,11 @@ pub struct ExecutionOutcome {
     pub trap: Option<u8>,
     pub fuel_consumed: u64,
     pub fuel_remaining: u64,
+    /// The trap was raised while instantiating the module (memory, table, global and segment
+    /// initialization), before the entrypoint ran. The canonical instance API reports this as a
+    /// failed instantiation; it is never an outcome of the invocation itself.
+    #[serde(default)]
+    pub during_initialization: bool,
 }
 
 impl ExecutionOutcome {
@@ -42,8 +69,13 @@ impl ExecutionOutcome {
             .map(|x| u8::try_from(x.as_canonical_u32()))
             .collect::<std::result::Result<_, _>>()?;
         let word = |i| u32::from_le_bytes(bytes[i..i + 4].try_into().unwrap());
-        let status = word(4);
+        let during_initialization = word(4) & INITIALIZATION_STATUS != 0;
+        let status = word(4) & !INITIALIZATION_STATUS;
         ensure!(status <= u8::MAX as u32 + 1, "invalid execution status");
+        ensure!(
+            status != 0 || !during_initialization,
+            "initialization status without a trap"
+        );
         ensure!(
             bytes[24..].iter().all(|&x| x == 0),
             "invalid public-value padding"
@@ -55,6 +87,7 @@ impl ExecutionOutcome {
             trap: (status != 0).then(|| (status - 1) as u8),
             fuel_consumed: u64::from_le_bytes(bytes[8..16].try_into().unwrap()),
             fuel_remaining: u64::from_le_bytes(bytes[16..24].try_into().unwrap()),
+            during_initialization,
         })
     }
 }
@@ -70,6 +103,8 @@ pub struct LoweringStats {
 pub(crate) struct LoweredProgram {
     pub exe: VmExe<F>,
     pub stats: LoweringStats,
+    /// Lowered by the general path, which counts executed canonical instructions.
+    pub general: bool,
 }
 
 /// Stack locations are resolved statically to physical RV32 registers, preserving live aliases.
@@ -87,7 +122,8 @@ struct Lowerer {
 struct TrapExit {
     branches: Vec<usize>,
     trap: TrapCode,
-    remaining: u64,
+    /// Fuel consumed before the trap on the straight-line path, where it is a static prefix.
+    consumed: u64,
 }
 
 impl Lowerer {
@@ -153,6 +189,71 @@ impl Lowerer {
         self.check_capacity()
     }
 
+    /// `dest = lhs op value`. The ALU, comparison and shift adapters take a sign-extended
+    /// immediate as their second operand; other constants go through a scratch register.
+    /// Subtraction of a constant is an addition of its negation.
+    pub(super) fn compute_imm(
+        &mut self,
+        opcode: impl LocalOpcode,
+        dest: u32,
+        lhs: u32,
+        value: u32,
+    ) -> Result<()> {
+        assert_ne!(
+            dest, 0,
+            "native arithmetic cannot overwrite the immutable zero register"
+        );
+        let mut opcode = opcode.global_opcode();
+        let mut value = value;
+        if opcode == BaseAluOpcode::SUB.global_opcode() {
+            opcode = BaseAluOpcode::ADD.global_opcode();
+            value = value.wrapping_neg();
+        }
+        let shift = [
+            ShiftOpcode::SLL.global_opcode(),
+            ShiftOpcode::SRL.global_opcode(),
+            ShiftOpcode::SRA.global_opcode(),
+        ]
+        .contains(&opcode);
+        if shift {
+            // RV32 shifts use the low five bits of their count.
+            value &= 31;
+        }
+        let immediate = shift
+            || [
+                BaseAluOpcode::ADD.global_opcode(),
+                BaseAluOpcode::XOR.global_opcode(),
+                BaseAluOpcode::OR.global_opcode(),
+                BaseAluOpcode::AND.global_opcode(),
+                LessThanOpcode::SLT.global_opcode(),
+                LessThanOpcode::SLTU.global_opcode(),
+            ]
+            .contains(&opcode);
+        if immediate && (value <= 0xffff || value >= 0xffff_0000) {
+            self.emit(Instruction::from_usize(
+                opcode,
+                [
+                    dest as usize,
+                    lhs as usize,
+                    (value & 0xff_ffff) as usize,
+                    1,
+                    0,
+                ],
+            ));
+            return Ok(());
+        }
+        // Keep the source alive while the constant is materialized.
+        let mark = self.scratch.len();
+        self.scratch.push(lhs);
+        let rhs = self.temporary(Some(value))?;
+        self.emit(Instruction::from_usize(
+            opcode,
+            [dest as usize, lhs as usize, rhs as usize, 1, 1],
+        ));
+        self.scratch.truncate(mark);
+        Ok(())
+    }
+
     fn temporary(&mut self, initial: Option<u32>) -> Result<u32> {
         let address = self.register(initial)?;
         self.scratch.push(address);
@@ -187,6 +288,44 @@ impl Lowerer {
         self.exe.program.push_instruction(instruction);
     }
 
+    fn init_word(&mut self, address: u32, value: u32) {
+        for (i, byte) in value.to_le_bytes().into_iter().enumerate() {
+            self.exe.init_memory.insert((2, address + i as u32), byte);
+        }
+    }
+
+    /// Commits the code identity and the complete invocation, including unused inputs, to
+    /// initial memory. The verifier reconstructs this memory; the instructions only read it.
+    fn invocation(
+        &mut self,
+        domain: &[u8],
+        program: &RwasmProgram,
+        inputs: &[u32],
+        fuel_limit: u64,
+    ) -> Result<()> {
+        let mut metadata = domain.to_vec();
+        metadata.extend_from_slice(&program.code_hash);
+        metadata.extend_from_slice(&program.limits.statement_bytes());
+        ensure!(metadata.len() <= 1024, "statement metadata overflow");
+        ensure!(
+            inputs.len() <= crate::program::MAX_INPUTS,
+            "too many input parameters"
+        );
+        for (i, byte) in metadata.into_iter().enumerate() {
+            self.exe
+                .init_memory
+                .insert((2, METADATA_ADDRESS + i as u32), byte);
+        }
+        self.init_word(FUEL_LIMIT_LO, fuel_limit as u32);
+        self.init_word(FUEL_LIMIT_HI, (fuel_limit >> 32) as u32);
+        self.init_word(FUEL_UNLIMITED, u32::from(fuel_limit == u64::MAX));
+        self.init_word(INPUT_COUNT, inputs.len() as u32);
+        for (i, &input) in inputs.iter().enumerate() {
+            self.init_word(INPUTS + 4 * i as u32, input);
+        }
+        Ok(())
+    }
+
     fn reveal(&mut self, source: u32, offset: usize) {
         // STOREW into OpenVM's authenticated public-value address space. Register zero
         // is initialized to zero and is never written by this lowering.
@@ -196,31 +335,55 @@ impl Lowerer {
         ));
     }
 
-    fn finish(
-        &mut self,
-        result: u32,
-        trap: Option<TrapCode>,
-        remaining: u64,
-        fuel_limit: u64,
-    ) -> Result<()> {
+    /// Traps with `OutOfFuel` unless the public fuel limit covers the static prefix `required`.
+    /// The canonical store fails a charge exactly when total consumption would exceed the limit.
+    fn fuel_check(&mut self, required: u64, consumed: u64) -> Result<()> {
+        let exit = self.trap_exit(TrapCode::OutOfFuel, consumed);
+        let limit = self.temporary(None)?;
+        let bound = self.temporary(None)?;
+        self.memory_instruction(Rv32LoadStoreOpcode::LOADW, limit, 0, FUEL_LIMIT_HI);
+        let covered = if required >> 32 == 0 {
+            self.branch(BranchEqualOpcode::BNE, limit, 0)
+        } else {
+            self.constant(bound, (required >> 32) as u32)?;
+            self.trap_branch(BranchLessThanOpcode::BLTU, limit, bound, exit);
+            self.branch(BranchLessThanOpcode::BLTU, bound, limit)
+        };
+        self.memory_instruction(Rv32LoadStoreOpcode::LOADW, limit, 0, FUEL_LIMIT_LO);
+        self.constant(bound, required as u32)?;
+        self.trap_branch(BranchLessThanOpcode::BLTU, limit, bound, exit);
+        self.patch_branch(covered, self.exe.program.len())
+    }
+
+    /// Publishes the outcome of the straight-line path. `consumed` is the static fuel prefix; the
+    /// remaining fuel is derived from the committed limit inside the proof. Every fuel check
+    /// leading here has passed, so the subtraction cannot borrow out.
+    fn finish(&mut self, result: u32, trap: Option<TrapCode>, consumed: u64) -> Result<()> {
         self.reveal(result, 0);
         // No stack values are needed after the result is written. Trap exits use constants
         // only, so their allocation must not depend on the success path's stack aliases.
         self.stack.clear();
         self.scratch.clear();
-        let consumed = fuel_limit - remaining;
-        let values = [
-            trap.map_or(0, |code| code as u32 + 1),
-            consumed as u32,
-            (consumed >> 32) as u32,
-            remaining as u32,
-            (remaining >> 32) as u32,
-            0,
-            0,
-        ];
-        for (i, value) in values.into_iter().enumerate() {
-            let reg = self.register(Some(value))?;
-            self.reveal(reg, 4 * (i + 1));
+        for (offset, value) in [
+            (4, trap.map_or(0, |code| code as u32 + 1)),
+            (8, consumed as u32),
+            (12, (consumed >> 32) as u32),
+        ] {
+            let reg = self.temporary(Some(value))?;
+            self.reveal(reg, offset);
+            self.scratch.clear();
+        }
+        let low = self.temporary(None)?;
+        let high = self.temporary(None)?;
+        let borrow = self.temporary(None)?;
+        self.memory_instruction(Rv32LoadStoreOpcode::LOADW, low, 0, FUEL_LIMIT_LO);
+        self.memory_instruction(Rv32LoadStoreOpcode::LOADW, high, 0, FUEL_LIMIT_HI);
+        self.compute_imm(LessThanOpcode::SLTU, borrow, low, consumed as u32)?;
+        self.compute_imm(BaseAluOpcode::SUB, low, low, consumed as u32)?;
+        self.compute_imm(BaseAluOpcode::SUB, high, high, (consumed >> 32) as u32)?;
+        self.compute(BaseAluOpcode::SUB, high, high, borrow);
+        for (reg, offset) in [(low, 16), (high, 20), (0, 24), (0, 28)] {
+            self.reveal(reg, offset);
         }
         self.emit(Instruction {
             opcode: SystemOpcode::TERMINATE.global_opcode(),
@@ -262,12 +425,18 @@ pub(crate) fn lower(
     if program.general {
         return general::lower(program, inputs, fuel_limit);
     }
+    // The choice of path depends on the module alone, never on the invocation.
     match lower_static(program, inputs, fuel_limit) {
         Ok(lowered) => Ok(lowered),
         Err(error)
-            if ["register pressure", "prototype stack", "prototype locals"]
-                .iter()
-                .any(|message| error.to_string().contains(message)) =>
+            if [
+                "register pressure",
+                "prototype stack",
+                "prototype locals",
+                "static fuel prefix",
+            ]
+            .iter()
+            .any(|message| error.to_string().contains(message)) =>
         {
             general::lower(program, inputs, fuel_limit)
         }
@@ -285,30 +454,24 @@ fn lower_static(program: &RwasmProgram, inputs: &[u32], fuel_limit: u64) -> Resu
         exits: Vec::new(),
         reserved: Vec::new(),
     };
-    for &value in inputs {
-        let reg = lowerer.register(Some(value))?;
-        lowerer.push(reg)?;
-    }
     // Initial-memory commitment binds the canonical code identity and the entire invocation,
     // including unused inputs. The verifier reconstructs this memory and the lowered program.
-    let mut metadata = b"rwasm-openvm/statement/v4\0".to_vec();
-    metadata.extend_from_slice(&program.code_hash);
-    metadata.extend_from_slice(&program.limits.statement_bytes());
-    metadata.extend_from_slice(&fuel_limit.to_le_bytes());
-    metadata.extend_from_slice(&(inputs.len() as u32).to_le_bytes());
-    for input in inputs {
-        metadata.extend_from_slice(&input.to_le_bytes());
-    }
-    for (i, byte) in metadata.into_iter().enumerate() {
-        lowerer
-            .exe
-            .init_memory
-            .insert((2, METADATA_ADDRESS + i as u32), byte);
+    lowerer.invocation(b"rwasm-openvm/statement/v5\0", program, inputs, fuel_limit)?;
+    for index in 0..inputs.len() {
+        let reg = lowerer.register(None)?;
+        lowerer.memory_instruction(
+            Rv32LoadStoreOpcode::LOADW,
+            reg,
+            0,
+            INPUTS + 4 * index as u32,
+        );
+        lowerer.push(reg)?;
     }
     memory::initialize(&mut lowerer, program);
 
     let mut pc = program.module.source_pc as usize;
-    let mut remaining = fuel_limit;
+    // Fuel consumed by the instructions lowered so far: a property of the code, not of the limit.
+    let mut consumed = 0u64;
     let mut trap = None;
     let mut visited = 0;
     loop {
@@ -325,7 +488,7 @@ fn lower_static(program: &RwasmProgram, inputs: &[u32], fuel_limit: u64) -> Resu
         pc += 1;
         match opcode {
             Opcode::ReturnCallInternal(target) => pc = target as usize,
-            Opcode::SignatureCheck(signature) => lowerer.signature_check(signature, remaining)?,
+            Opcode::SignatureCheck(signature) => lowerer.signature_check(signature, consumed)?,
             Opcode::StackCheck(height) => {
                 ensure!(
                     lowerer.stack.len() + height as usize <= MAX_STACK_SLOTS,
@@ -333,11 +496,13 @@ fn lower_static(program: &RwasmProgram, inputs: &[u32], fuel_limit: u64) -> Resu
                 );
             }
             Opcode::ConsumeFuel(charge) => {
-                let Some(next) = remaining.checked_sub(charge as u64) else {
-                    trap = Some(TrapCode::OutOfFuel);
-                    break;
-                };
-                remaining = next;
+                if charge != 0 {
+                    let required = consumed
+                        .checked_add(charge as u64)
+                        .context("static fuel prefix overflow")?;
+                    lowerer.fuel_check(required, consumed)?;
+                    consumed = required;
+                }
             }
             Opcode::I32Const(value) => {
                 let reg = lowerer.register(Some(value.to_bits()))?;
@@ -374,8 +539,8 @@ fn lower_static(program: &RwasmProgram, inputs: &[u32], fuel_limit: u64) -> Resu
                     lowerer.push(0)?;
                 }
             }
-            opcode if integer::supported(opcode) => lowerer.integer(opcode, remaining)?,
-            opcode if memory::supported(opcode) => lowerer.memory(opcode, remaining)?,
+            opcode if integer::supported(opcode) => lowerer.integer(opcode, consumed)?,
+            opcode if memory::supported(opcode) => lowerer.memory(opcode, consumed)?,
             Opcode::Unreachable => {
                 trap = Some(TrapCode::UnreachableCodeReached);
                 break;
@@ -401,14 +566,14 @@ fn lower_static(program: &RwasmProgram, inputs: &[u32], fuel_limit: u64) -> Resu
     } else {
         0
     };
-    lowerer.finish(result, trap, remaining, fuel_limit)?;
+    lowerer.finish(result, trap, consumed)?;
     let exits = std::mem::take(&mut lowerer.exits);
     for exit in exits {
         let target = lowerer.exe.program.len();
         for branch in exit.branches {
             lowerer.patch_branch(branch, target)?;
         }
-        lowerer.finish(0, Some(exit.trap), exit.remaining, fuel_limit)?;
+        lowerer.finish(0, Some(exit.trap), exit.consumed)?;
     }
     lowerer.check_capacity()?;
     let stats = LoweringStats {
@@ -420,5 +585,6 @@ fn lower_static(program: &RwasmProgram, inputs: &[u32], fuel_limit: u64) -> Resu
     Ok(LoweredProgram {
         exe: lowerer.exe,
         stats,
+        general: false,
     })
 }

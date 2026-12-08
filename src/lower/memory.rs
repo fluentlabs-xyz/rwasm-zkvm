@@ -2,7 +2,7 @@
 use anyhow::Result;
 use openvm_instructions::{instruction::Instruction, LocalOpcode};
 use openvm_rv32im_transpiler::{
-    BaseAluOpcode as Alu, BranchEqualOpcode as Branch, LessThanOpcode as Lt,
+    BaseAluOpcode as Alu, BranchEqualOpcode as Branch, BranchLessThanOpcode as BranchLt,
     Rv32LoadStoreOpcode as Mem, ShiftOpcode as Shift,
 };
 use rwasm::{Opcode, TrapCode};
@@ -14,6 +14,8 @@ use crate::RwasmProgram;
 pub(crate) const MEMORY_BYTES: u32 = 49152;
 pub(crate) const SIGNATURE_PRESENT: u32 = MEMORY_BYTES + 4;
 pub(crate) const SIGNATURE_INDEX: u32 = MEMORY_BYTES + 8;
+/// One while the general path runs the canonical initializer, zero during the invocation.
+pub(crate) const INITIALIZING: u32 = MEMORY_BYTES + 12;
 
 pub(crate) fn supported(opcode: Opcode) -> bool {
     matches!(
@@ -58,13 +60,35 @@ pub(super) fn initialize(lowerer: &mut Lowerer, program: &RwasmProgram) {
 
 impl Lowerer {
     pub(super) fn memory_instruction(&mut self, opcode: Mem, value: u32, base: u32, offset: u32) {
+        debug_assert!(offset <= 0xffff, "load/store displacement exceeds 16 bits");
         self.emit(Instruction::from_usize(
             opcode.global_opcode(),
             [value as usize, base as usize, offset as usize, 1, 2, 1, 0],
         ));
     }
 
-    pub(super) fn branch(&mut self, opcode: Branch, lhs: u32, rhs: u32) -> usize {
+    /// Load or store with a signed displacement. The adapter takes a 16-bit immediate plus a
+    /// sign flag that extends it with ones, so the range is `-65536..=65535`.
+    pub(super) fn memory_signed(&mut self, opcode: Mem, value: u32, base: u32, offset: i32) {
+        assert!(
+            (-0x1_0000..=0xffff).contains(&offset),
+            "load/store displacement exceeds the adapter range"
+        );
+        self.emit(Instruction::from_usize(
+            opcode.global_opcode(),
+            [
+                value as usize,
+                base as usize,
+                (offset as u32 & 0xffff) as usize,
+                1,
+                2,
+                1,
+                usize::from(offset < 0),
+            ],
+        ));
+    }
+
+    pub(super) fn branch(&mut self, opcode: impl LocalOpcode, lhs: u32, rhs: u32) -> usize {
         let at = self.exe.program.len();
         self.emit(Instruction::from_usize(
             opcode.global_opcode(),
@@ -73,60 +97,32 @@ impl Lowerer {
         at
     }
 
-    pub(super) fn trap_exit(&mut self, trap: TrapCode, remaining: u64) -> usize {
+    pub(super) fn trap_exit(&mut self, trap: TrapCode, consumed: u64) -> usize {
         let index = self.exits.len();
         self.exits.push(TrapExit {
             branches: Vec::new(),
             trap,
-            remaining,
+            consumed,
         });
         index
     }
 
-    pub(super) fn trap_branch(&mut self, opcode: Branch, lhs: u32, rhs: u32, exit: usize) {
+    pub(super) fn trap_branch(
+        &mut self,
+        opcode: impl LocalOpcode,
+        lhs: u32,
+        rhs: u32,
+        exit: usize,
+    ) {
         let at = self.branch(opcode, lhs, rhs);
         self.exits[exit].branches.push(at);
     }
 
-    /// Returns a checked physical address plus two reusable scratch registers.
-    /// Check subtraction bounds before adding anything: neither the Wasm effective
-    /// address nor the private physical address can wrap on a successful path.
-    fn memory_address(
-        &mut self,
-        address: u32,
-        offset: u32,
-        width: u32,
-        remaining: u64,
-    ) -> Result<(u32, u32, u32)> {
-        let exit = self.trap_exit(TrapCode::MemoryOutOfBounds, remaining);
-        let base = self.temporary(None)?;
-        let work = self.temporary(None)?;
-        let constant = self.temporary(None)?;
-        let required = u64::from(offset) + u64::from(width);
-        if required > self.limits.memory_bytes() as u64 {
-            self.trap_branch(Branch::BEQ, 0, 0, exit);
-        } else {
-            self.memory_instruction(Mem::LOADW, base, 0, MEMORY_BYTES);
-            self.constant(constant, required as u32)?;
-            self.compute(Lt::SLTU, work, base, constant);
-            self.trap_branch(Branch::BNE, work, 0, exit);
-            self.compute(Alu::SUB, base, base, constant);
-            self.compute(Lt::SLTU, work, base, address);
-            self.trap_branch(Branch::BNE, work, 0, exit);
-        }
-        self.constant(constant, offset)?;
-        self.compute(Alu::ADD, base, address, constant);
-        self.constant(constant, GUEST_MEMORY_BASE)?;
-        self.compute(Alu::ADD, base, base, constant);
-        Ok((base, work, constant))
-    }
-
-    pub(super) fn memory(&mut self, opcode: Opcode, remaining: u64) -> Result<()> {
+    pub(super) fn memory(&mut self, opcode: Opcode, consumed: u64) -> Result<()> {
         if opcode == Opcode::MemorySize {
             let result = self.temporary(None)?;
-            let shift = self.temporary(Some(16))?;
             self.memory_instruction(Mem::LOADW, result, 0, MEMORY_BYTES);
-            self.compute(Shift::SRL, result, result, shift);
+            self.compute_imm(Shift::SRL, result, result, 16)?;
             self.push(result)?;
             return Ok(());
         }
@@ -144,38 +140,92 @@ impl Lowerer {
         let value = if store { self.pop()? } else { 0 };
         let address = self.pop()?;
         self.scratch.extend([value, address]);
-        let (base, work, constant) = self.memory_address(address, offset, width, remaining)?;
-        if store {
-            for i in 0..width {
-                let byte = if i == 0 {
-                    value
-                } else {
-                    self.constant(constant, i * 8)?;
-                    self.compute(Shift::SRL, work, value, constant);
-                    work
-                };
-                self.memory_instruction(Mem::STOREB, byte, base, i);
-            }
+        let exit = self.trap_exit(TrapCode::MemoryOutOfBounds, consumed);
+        let ptr = self.temporary(None)?;
+        let work = self.temporary(None)?;
+
+        // Check the whole access before adding anything: neither the Wasm effective address nor
+        // the private physical address can wrap on a successful path.
+        //   memory_length >= offset + width   and   address <= memory_length - (offset + width)
+        let required = u64::from(offset) + u64::from(width);
+        let in_range = required <= self.limits.memory_bytes() as u64;
+        if in_range {
+            self.memory_instruction(Mem::LOADW, work, 0, MEMORY_BYTES);
+            self.compute_imm(Alu::SUB, ptr, work, required as u32)?;
+            // `required` is positive, so the difference exceeds the length exactly when it wrapped.
+            self.trap_branch(BranchLt::BLTU, work, ptr, exit);
+            self.trap_branch(BranchLt::BLTU, ptr, address, exit);
         } else {
-            let result = self.temporary(None)?;
-            self.memory_instruction(Mem::LOADBU, result, base, 0);
+            self.trap_branch(Branch::BEQ, 0, 0, exit);
+        }
+        // A small constant offset stays in the access instruction's displacement.
+        let displacement = if in_range && required <= 0x1_0000 {
+            offset
+        } else {
+            0
+        };
+        self.constant(work, GUEST_MEMORY_BASE.wrapping_add(offset - displacement))?;
+        self.compute(Alu::ADD, ptr, address, work);
+
+        let result = if store { 0 } else { self.temporary(None)? };
+        // OpenVM's word and halfword adapters require natural alignment, which Wasm does not.
+        // The aligned case is selected inside the proof; other addresses use byte accesses.
+        // The guest base is word aligned, so the physical pointer has the guest's alignment.
+        let aligned = width > 1 && displacement % width == 0;
+        let mut done = None;
+        if aligned {
+            self.compute_imm(Alu::AND, work, ptr, width - 1)?;
+            let unaligned = self.branch(Branch::BNE, work, 0);
+            let direct = match (store, width, signed) {
+                (true, 4, _) => Mem::STOREW,
+                (true, _, _) => Mem::STOREH,
+                (false, 4, _) => Mem::LOADW,
+                (false, _, true) => Mem::LOADH,
+                (false, _, false) => Mem::LOADHU,
+            };
+            self.memory_instruction(
+                direct,
+                if store { value } else { result },
+                ptr,
+                displacement,
+            );
+            done = Some(self.branch(Branch::BEQ, 0, 0));
+            self.patch_branch(unaligned, self.exe.program.len())?;
+        }
+        if store {
+            // The entire range was checked above, so a trapping store never writes a prefix.
+            self.memory_instruction(Mem::STOREB, value, ptr, displacement);
             for i in 1..width {
-                self.memory_instruction(Mem::LOADBU, work, base, i);
-                self.constant(constant, i * 8)?;
-                self.compute(Shift::SLL, work, work, constant);
+                self.compute_imm(Shift::SRL, work, value, i * 8)?;
+                self.memory_instruction(Mem::STOREB, work, ptr, displacement + i);
+            }
+        } else if width == 1 {
+            let direct = if signed { Mem::LOADB } else { Mem::LOADBU };
+            self.memory_instruction(direct, result, ptr, displacement);
+        } else {
+            self.memory_instruction(Mem::LOADBU, result, ptr, displacement);
+            for i in 1..width {
+                // The most significant byte of a signed access carries the sign.
+                let byte = if signed && i == width - 1 {
+                    Mem::LOADB
+                } else {
+                    Mem::LOADBU
+                };
+                self.memory_instruction(byte, work, ptr, displacement + i);
+                self.compute_imm(Shift::SLL, work, work, i * 8)?;
                 self.compute(Alu::OR, result, result, work);
             }
-            if signed {
-                self.constant(constant, 32 - width * 8)?;
-                self.compute(Shift::SLL, result, result, constant);
-                self.compute(Shift::SRA, result, result, constant);
-            }
+        }
+        if let Some(done) = done {
+            self.patch_branch(done, self.exe.program.len())?;
+        }
+        if !store {
             self.push(result)?;
         }
         Ok(())
     }
 
-    pub(super) fn signature_check(&mut self, signature: u32, remaining: u64) -> Result<()> {
+    pub(super) fn signature_check(&mut self, signature: u32, consumed: u64) -> Result<()> {
         let present = self.temporary(None)?;
         self.memory_instruction(Mem::LOADW, present, 0, SIGNATURE_PRESENT);
         let absent = self.branch(Branch::BEQ, present, 0);
@@ -184,7 +234,7 @@ impl Lowerer {
         // The canonical store uses Option::take(), including on a bad signature.
         self.memory_instruction(Mem::STOREW, 0, 0, SIGNATURE_PRESENT);
         let expected = self.temporary(Some(signature))?;
-        let exit = self.trap_exit(TrapCode::BadSignature, remaining);
+        let exit = self.trap_exit(TrapCode::BadSignature, consumed);
         self.trap_branch(Branch::BNE, pending, expected, exit);
         self.patch_branch(absent, self.exe.program.len())?;
         Ok(())

@@ -20,24 +20,15 @@ impl General {
         let unequal = self.l.branch(Branch::BNE, high_diff, 0);
         self.op(Alu::OR, high_less, high_less, low_less);
         self.l.patch_branch(unequal, self.l.exe.program.len())?;
-        if self.fuel_limit == u64::MAX {
-            // Canonical RwasmStore saturates consumed fuel. With the maximum
-            // limit, overflow therefore succeeds and leaves zero remaining fuel.
-            let enough = self.l.branch(Branch::BEQ, high_less, 0);
-            self.op(Alu::ADD, FUEL_LO, 0, 0);
-            self.op(Alu::ADD, FUEL_HI, 0, 0);
-            let done = self.l.branch(Branch::BEQ, 0, 0);
-            self.l.patch_branch(enough, self.l.exe.program.len())?;
-            self.op(Alu::SUB, FUEL_LO, FUEL_LO, lo);
-            self.op(Alu::SUB, FUEL_HI, FUEL_HI, hi);
-            self.op(Alu::SUB, FUEL_HI, FUEL_HI, low_less);
-            self.l.patch_branch(done, self.l.exe.program.len())?;
-        } else {
-            self.trap_if(Branch::BNE, high_less, 0, TrapCode::OutOfFuel);
-            self.op(Alu::SUB, FUEL_LO, FUEL_LO, lo);
-            self.op(Alu::SUB, FUEL_HI, FUEL_HI, hi);
-            self.op(Alu::SUB, FUEL_HI, FUEL_HI, low_less);
-        }
+        // The limit is read inside the proof: with `u64::MAX` the canonical store saturates
+        // consumption, so an oversized charge succeeds and leaves zero remaining fuel.
+        let enough = self.l.branch(Branch::BEQ, high_less, 0);
+        let saturated = self.exhausted()?;
+        self.l.patch_branch(enough, self.l.exe.program.len())?;
+        self.op(Alu::SUB, FUEL_LO, FUEL_LO, lo);
+        self.op(Alu::SUB, FUEL_HI, FUEL_HI, hi);
+        self.op(Alu::SUB, FUEL_HI, FUEL_HI, low_less);
+        self.l.patch_branch(saturated, self.l.exe.program.len())?;
         Ok(())
     }
 
@@ -74,7 +65,7 @@ impl General {
     fn append_fluent(&mut self, src: u32, len: u32) -> Result<()> {
         let f = self.layout.fluent.clone().unwrap();
         let old_len = self.absolute_load(f.control.base)?;
-        let cap = self.tmp(Some(f.output.bytes))?;
+        let cap = self.absolute_load(crate::lower::FLUENT_OUTPUT_CAPACITY)?;
         let remaining = self.tmp(None)?;
         self.op(Alu::SUB, remaining, cap, old_len);
         let invalid = self.tmp(None)?;
@@ -85,14 +76,14 @@ impl General {
         self.op(Alu::ADD, new_len, old_len, len);
         let dst = self.physical(old_len, f.output.base, false)?;
         self.absolute_store(f.control.base, new_len)?;
-        self.transfer(dst, Some(src), 0, len, false)
+        self.bulk(dst, Some(src), 0, len)
     }
 
     pub(super) fn fluent_call(&mut self, program: &RwasmProgram, index: u32) -> Result<()> {
-        let context = program
-            .fluent
-            .as_ref()
-            .context("host calls require Fluentbase ABI")?;
+        ensure!(
+            program.fluent.is_some(),
+            "host calls require Fluentbase ABI"
+        );
         let f = self.layout.fluent.clone().unwrap();
         let index = SysFuncIdx::from_repr(index).context("unknown syscall ID")?;
         match index {
@@ -138,12 +129,12 @@ impl General {
                 self.trap_if(Branch::BEQ, 0, 0, TrapCode::ExecutionHalted);
             }
             STATE | INPUT_SIZE | OUTPUT_SIZE => {
-                let value = match index {
-                    STATE => context.state,
-                    INPUT_SIZE => context.input.len() as u32,
-                    _ => context.return_data.len() as u32,
-                };
-                let value = self.tmp(Some(value))?;
+                // Frame values are committed invocation cells, not constants of the program.
+                let value = self.absolute_load(match index {
+                    STATE => crate::lower::FLUENT_STATE,
+                    INPUT_SIZE => crate::lower::FLUENT_INPUT_BYTES,
+                    _ => crate::lower::FLUENT_RETURN_BYTES,
+                })?;
                 self.push(value)?;
             }
             FUEL => {
@@ -160,23 +151,23 @@ impl General {
                 let len = self.pop()?;
                 let offset = self.pop()?;
                 let ptr = self.pop()?;
-                let region = if index == READ_INPUT {
-                    f.input
+                let (region, bytes) = if index == READ_INPUT {
+                    (f.input, crate::lower::FLUENT_INPUT_BYTES)
                 } else {
-                    f.return_data
+                    (f.return_data, crate::lower::FLUENT_RETURN_BYTES)
                 };
-                let size = self.tmp(Some(region.bytes))?;
+                let size = self.absolute_load(bytes)?;
                 self.fluent_range(offset, len, size)?;
                 self.guest_range(ptr, len)?;
                 let src = self.physical(offset, region.base, false)?;
                 let dst = self.physical(ptr, memory::GUEST_MEMORY_BASE, false)?;
-                self.transfer(dst, Some(src), 0, len, false)?;
+                self.bulk(dst, Some(src), 0, len)?;
             }
             WRITE_OUTPUT | FORWARD_OUTPUT | DEBUG_LOG => {
                 let len = self.pop()?;
                 let ptr = self.pop()?;
                 let base = if index == FORWARD_OUTPUT {
-                    let size = self.tmp(Some(f.return_data.bytes))?;
+                    let size = self.absolute_load(crate::lower::FLUENT_RETURN_BYTES)?;
                     self.fluent_range(ptr, len, size)?;
                     f.return_data.base
                 } else {

@@ -66,6 +66,8 @@ async fn main() -> Result<()> {
         trap: journal.read(),
         fuel_consumed: journal.read(),
         fuel_remaining: journal.read(),
+        // The interpreter guest proves the invocation of an instantiated module.
+        during_initialization: false,
     };
     ensure!(
         outcome == expected,

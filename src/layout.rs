@@ -58,12 +58,15 @@ impl Allocator {
     }
 }
 impl MemoryLayout {
-    pub(crate) fn add_fluent(&mut self, context: &crate::FluentContext) -> Result<()> {
+    /// Reserves the Fluentbase frame regions at their full service capacity. The layout, and
+    /// with it every address in the lowered program, is the same for every invocation; actual
+    /// lengths and the selected output capacity are committed invocation cells.
+    pub(crate) fn add_fluent(&mut self) -> Result<()> {
         let mut a = Allocator { end: self.end };
         self.fluent = Some(FluentLayout {
-            input: a.take(context.input.len())?,
-            return_data: a.take(context.return_data.len())?,
-            output: a.take(context.max_output_bytes as usize)?,
+            input: a.take(crate::syscall::MAX_IO_BYTES)?,
+            return_data: a.take(crate::syscall::MAX_IO_BYTES)?,
+            output: a.take(crate::syscall::MAX_IO_BYTES)?,
             control: a.take(8)?,
             crypto: a.take(16384)?,
         });

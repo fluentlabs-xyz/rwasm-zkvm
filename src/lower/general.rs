@@ -1,6 +1,9 @@
 //! Native control-flow lowering with authenticated operand/call stacks and mutable store.
 //! Every canonical instruction has a fixed native block; guest control flow selects blocks.
-use super::{integer, memory, LoweredProgram, Lowerer, LoweringStats, F, METADATA_ADDRESS};
+use super::{
+    integer, memory, LoweredProgram, Lowerer, LoweringStats, F, FUEL_LIMIT_HI, FUEL_LIMIT_LO,
+    FUEL_UNLIMITED, INITIALIZATION_STATUS, INPUTS, METADATA_ADDRESS,
+};
 use crate::{
     layout::{MemoryLayout, STACK_SLOTS},
     RwasmProgram,
@@ -10,8 +13,9 @@ use openvm_instructions::{
     exe::VmExe, instruction::Instruction, program::Program, LocalOpcode, SystemOpcode,
 };
 use openvm_rv32im_transpiler::{
-    BaseAluOpcode as Alu, BranchEqualOpcode as Branch, LessThanOpcode as Lt, Rv32JalrOpcode,
-    Rv32LoadStoreOpcode as Mem, ShiftOpcode as Shift,
+    BaseAluOpcode as Alu, BranchEqualOpcode as Branch, BranchLessThanOpcode as BranchLt,
+    LessThanOpcode as Lt, Rv32JalLuiOpcode, Rv32JalrOpcode, Rv32LoadStoreOpcode as Mem,
+    ShiftOpcode as Shift,
 };
 use rwasm::{Opcode, TrapCode};
 use std::collections::BTreeMap;
@@ -30,10 +34,15 @@ const SP: u32 = 4;
 const RP: u32 = 8;
 const FUEL_LO: u32 = 12;
 const FUEL_HI: u32 = 16;
-const STEPS: u32 = 20;
-const INITIALIZING: u32 = 24;
-const RESERVED: [u32; 6] = [SP, RP, FUEL_LO, FUEL_HI, STEPS, INITIALIZING];
+/// Remaining execution budget as a signed word; negative once the budget is exceeded.
+pub(crate) const STEPS: u32 = 20;
+/// Constant bounds of the operand stack, kept in registers so each check is one branch.
+const STACK_BASE: u32 = 24;
+const STACK_END: u32 = 28;
+const RESERVED: [u32; 7] = [SP, RP, FUEL_LO, FUEL_HI, STEPS, STACK_BASE, STACK_END];
 const TABLE_LENGTHS: u32 = 49200;
+/// Locals are addressed relative to the stack pointer with the load/store displacement.
+const MAX_LOCAL_BYTES: u32 = 0x1_0000;
 
 pub(crate) fn requires(op: Opcode) -> bool {
     supported(op)
@@ -81,14 +90,33 @@ pub(crate) fn supported(op: Opcode) -> bool {
     )
 }
 
+/// Instructions after which execution may continue somewhere other than the next instruction.
+/// Every cycle in canonical control flow passes through one, so checking the execution budget
+/// there (and before publishing an outcome) bounds every execution.
+fn transfers_control(op: Opcode) -> bool {
+    matches!(
+        op,
+        Opcode::Br(_)
+            | Opcode::BrIfEqz(_)
+            | Opcode::BrIfNez(_)
+            | Opcode::BrTable(_)
+            | Opcode::CallInternal(_)
+            | Opcode::CallIndirect(_)
+            | Opcode::ReturnCallInternal(_)
+            | Opcode::ReturnCallIndirect(_)
+            | Opcode::Return
+    )
+}
+
 struct General {
     l: Lowerer,
     fixups: Vec<(usize, usize)>,
+    /// `LUI`/`OR` pairs to patch with the native address of a canonical instruction.
+    address_fixups: Vec<(usize, usize)>,
     pcs: Vec<usize>,
     successes: Vec<usize>,
     initialized: Vec<usize>,
     budget_exits: Vec<usize>,
-    fuel_limit: u64,
     layout: MemoryLayout,
     result_count: usize,
     fluent_finishes: Vec<usize>,
@@ -101,11 +129,9 @@ impl General {
     fn op(&mut self, op: impl LocalOpcode, dst: u32, a: u32, b: u32) {
         self.l.compute(op, dst, a, b);
     }
+    /// `dst = a op value`, as one instruction whenever the constant fits an immediate operand.
     fn imm(&mut self, op: impl LocalOpcode, dst: u32, a: u32, value: u32) -> Result<()> {
-        let b = self.tmp(Some(value))?;
-        self.op(op, dst, a, b);
-        self.l.scratch.pop();
-        Ok(())
+        self.l.compute_imm(op, dst, a, value)
     }
     fn load(&mut self, dst: u32, ptr: u32) {
         self.l.memory_instruction(Mem::LOADW, dst, ptr, 0);
@@ -113,59 +139,83 @@ impl General {
     fn store(&mut self, value: u32, ptr: u32) {
         self.l.memory_instruction(Mem::STOREW, value, ptr, 0);
     }
+    /// Base register and displacement of an aligned private cell. Exactly one scratch entry,
+    /// the base, is appended: callers in `native.rs` rely on that shape.
+    fn cell(&mut self, address: u32) -> Result<(u32, u32)> {
+        if address <= 0xffff {
+            return Ok((self.tmp(Some(0))?, address));
+        }
+        let base = self.tmp(None)?;
+        self.l.emit(Instruction::from_usize(
+            Rv32JalLuiOpcode::LUI.global_opcode(),
+            [base as usize, 0, (address >> 12) as usize, 1, 0, 1],
+        ));
+        Ok((base, address & 0xfff))
+    }
     fn absolute_load(&mut self, address: u32) -> Result<u32> {
-        let ptr = self.tmp(Some(address))?;
+        let (base, displacement) = self.cell(address)?;
         let value = self.tmp(None)?;
-        self.load(value, ptr);
+        self.l
+            .memory_instruction(Mem::LOADW, value, base, displacement);
         Ok(value)
     }
     fn absolute_store(&mut self, address: u32, value: u32) -> Result<()> {
-        let ptr = self.tmp(Some(address))?;
-        self.store(value, ptr);
+        let (base, displacement) = self.cell(address)?;
+        self.l
+            .memory_instruction(Mem::STOREW, value, base, displacement);
         Ok(())
     }
-    fn trap_if(&mut self, op: Branch, a: u32, b: u32, trap: TrapCode) {
+    fn trap_if(&mut self, op: impl LocalOpcode, a: u32, b: u32, trap: TrapCode) {
         let exit = self.l.trap_exit(trap, 0);
         self.l.trap_branch(op, a, b, exit);
     }
+    /// Traps with the canonical `StackOverflow` unless `n` more slots fit the value stack.
     fn reserve_stack(&mut self, n: u32) -> Result<()> {
-        let limit = self.tmp(Some(
-            self.layout.stack.base + (STACK_SLOTS as u32).saturating_sub(n) * 4,
-        ))?;
-        let invalid = self.tmp(None)?;
-        self.op(Lt::SLTU, invalid, limit, SP);
         if n as usize > STACK_SLOTS {
             self.trap_if(Branch::BEQ, 0, 0, TrapCode::StackOverflow);
+        } else if n != 0 {
+            let limit = self.tmp(Some(self.layout.stack.base + (STACK_SLOTS as u32 - n) * 4))?;
+            self.trap_if(BranchLt::BLTU, limit, SP, TrapCode::StackOverflow);
+            self.l.scratch.pop();
         }
-        self.trap_if(Branch::BNE, invalid, 0, TrapCode::StackOverflow);
-        self.l.scratch.truncate(self.l.scratch.len() - 2);
         Ok(())
     }
     fn push(&mut self, value: u32) -> Result<()> {
-        self.reserve_stack(1)?;
+        self.trap_if(BranchLt::BGEU, SP, STACK_END, TrapCode::StackOverflow);
+        self.push_unchecked(value)
+    }
+    /// Push without the capacity check. Only valid directly after this block popped at least
+    /// as many values as it pushes back, so the stack pointer stays at or below its old value.
+    fn push_unchecked(&mut self, value: u32) -> Result<()> {
         self.store(value, SP);
         self.imm(Alu::ADD, SP, SP, 4)
     }
     fn pop(&mut self) -> Result<u32> {
-        self.imm(Alu::SUB, SP, SP, 4)?;
-        let base = self.tmp(Some(self.layout.stack.base))?;
-        let invalid = self.tmp(None)?;
-        self.op(Lt::SLTU, invalid, SP, base);
-        self.trap_if(Branch::BNE, invalid, 0, TrapCode::StackOverflow);
-        self.l.scratch.truncate(self.l.scratch.len() - 2);
-        let value = self.tmp(None)?;
-        self.load(value, SP);
-        Ok(value)
+        Ok(self.pop_n(1)?[0])
     }
-    fn local_ptr(&mut self, depth: u32) -> Result<u32> {
-        let ptr = self.tmp(None)?;
-        self.imm(
-            Alu::SUB,
-            ptr,
-            SP,
-            depth.checked_mul(4).context("local depth overflow")?,
-        )?;
-        Ok(ptr)
+    /// Pops `n` values with one bounds check and returns them deepest first.
+    fn pop_n(&mut self, n: u32) -> Result<Vec<u32>> {
+        if n == 0 {
+            return Ok(Vec::new());
+        }
+        self.imm(Alu::SUB, SP, SP, 4 * n)?;
+        self.trap_if(BranchLt::BLTU, SP, STACK_BASE, TrapCode::StackOverflow);
+        (0..n)
+            .map(|i| {
+                let value = self.tmp(None)?;
+                self.l.memory_signed(Mem::LOADW, value, SP, 4 * i as i32);
+                Ok(value)
+            })
+            .collect()
+    }
+    /// Displacement of the canonical local `depth` slots below the stack pointer.
+    fn local(depth: u32) -> Result<i32> {
+        let bytes = depth.checked_mul(4).context("local depth overflow")?;
+        ensure!(
+            depth != 0 && bytes <= MAX_LOCAL_BYTES,
+            "local depth is outside the canonical value stack"
+        );
+        Ok(-(bytes as i32))
     }
     fn jump(&mut self, pc: usize) {
         let at = self.l.branch(Branch::BEQ, 0, 0);
@@ -181,10 +231,19 @@ impl General {
             [0, address as usize, 0, 1],
         ));
     }
-    fn pc_address(&mut self, canonical: u32) -> Result<u32> {
-        let ptr = self.tmp(Some(self.layout.pcs.base + 4 * canonical))?;
+    /// The native address of a canonical instruction as a constant, patched once every block
+    /// has been placed.
+    fn native_address(&mut self, pc: usize) -> Result<u32> {
         let address = self.tmp(None)?;
-        self.load(address, ptr);
+        self.address_fixups.push((self.l.exe.program.len(), pc));
+        self.l.emit(Instruction::from_usize(
+            Rv32JalLuiOpcode::LUI.global_opcode(),
+            [address as usize, 0, 0, 1, 0, 1],
+        ));
+        self.l.emit(Instruction::from_usize(
+            Alu::OR.global_opcode(),
+            [address as usize, address as usize, 0, 1, 0],
+        ));
         Ok(address)
     }
     fn call(&mut self, return_pc: usize) -> Result<()> {
@@ -192,43 +251,70 @@ impl General {
             self.layout.calls.base + rwasm::N_MAX_RECURSION_DEPTH as u32 * 4,
         ))?;
         self.trap_if(Branch::BEQ, RP, limit, TrapCode::StackOverflow);
-        let address = self.pc_address(return_pc as u32)?;
+        self.l.scratch.pop();
+        let address = self.native_address(return_pc)?;
         self.store(address, RP);
         self.imm(Alu::ADD, RP, RP, 4)
     }
-    fn charge(&mut self, charge: u32) -> Result<()> {
-        if self.layout.fluent.is_some() && self.fuel_limit == u64::MAX {
-            return self.charge64(charge, 0);
+    /// Fails OpenVM execution once more canonical instructions ran than the service budget.
+    fn check_budget(&mut self) {
+        self.budget_exits
+            .push(self.l.branch(BranchLt::BLT, STEPS, 0));
+    }
+    /// Subtracts a charge from the 64-bit remaining fuel. Exactly one of `constant` and
+    /// `register` describes the charge. Nothing changes when the charge traps.
+    fn charge(&mut self, constant: Option<u32>, register: u32) -> Result<()> {
+        if constant == Some(0) {
+            return Ok(());
         }
+        let mark = self.l.scratch.len();
         let borrow = self.tmp(None)?;
-        self.op(Lt::SLTU, borrow, FUEL_LO, charge);
-        let enough_high = self.l.branch(Branch::BNE, FUEL_HI, 0);
-        self.trap_if(Branch::BNE, borrow, 0, TrapCode::OutOfFuel);
-        self.l.patch_branch(enough_high, self.l.exe.program.len())?;
-        self.op(Alu::SUB, FUEL_LO, FUEL_LO, charge);
-        self.op(Alu::SUB, FUEL_HI, FUEL_HI, borrow);
+        match constant {
+            Some(value) => self.imm(Lt::SLTU, borrow, FUEL_LO, value)?,
+            None => self.op(Lt::SLTU, borrow, FUEL_LO, register),
+        }
+        let covered = self.l.branch(Branch::BEQ, borrow, 0);
+        let high = self.l.branch(Branch::BNE, FUEL_HI, 0);
+        // The charge exceeds the remaining fuel, whose high word is zero.
+        let saturated = self.exhausted()?;
+        self.l.patch_branch(high, self.l.exe.program.len())?;
+        self.imm(Alu::SUB, FUEL_HI, FUEL_HI, 1)?;
+        self.l.patch_branch(covered, self.l.exe.program.len())?;
+        match constant {
+            Some(value) => self.imm(Alu::SUB, FUEL_LO, FUEL_LO, value)?,
+            None => self.op(Alu::SUB, FUEL_LO, FUEL_LO, register),
+        }
+        self.l.patch_branch(saturated, self.l.exe.program.len())?;
+        self.l.scratch.truncate(mark);
         Ok(())
+    }
+    /// A charge above the remaining fuel traps with `OutOfFuel`, unless the limit is
+    /// `u64::MAX`: the canonical store saturates consumption there, so the charge succeeds and
+    /// leaves no fuel. Returns the branch taken in that case, to be patched past the charge.
+    fn exhausted(&mut self) -> Result<usize> {
+        let unlimited = self.absolute_load(FUEL_UNLIMITED)?;
+        self.trap_if(Branch::BEQ, unlimited, 0, TrapCode::OutOfFuel);
+        self.op(Alu::ADD, FUEL_LO, 0, 0);
+        self.op(Alu::ADD, FUEL_HI, 0, 0);
+        Ok(self.l.branch(Branch::BEQ, 0, 0))
     }
     /// Check `offset <= len && count <= len-offset` without any wrapping sums.
     fn range(&mut self, offset: u32, count: u32, len: u32, trap: TrapCode) -> Result<()> {
-        let bad = self.tmp(None)?;
-        self.op(Lt::SLTU, bad, len, offset);
-        self.trap_if(Branch::BNE, bad, 0, trap);
+        self.trap_if(BranchLt::BLTU, len, offset, trap);
         let rest = self.tmp(None)?;
         self.op(Alu::SUB, rest, len, offset);
-        self.op(Lt::SLTU, bad, rest, count);
-        self.trap_if(Branch::BNE, bad, 0, trap);
-        self.l.scratch.truncate(self.l.scratch.len() - 2);
+        self.trap_if(BranchLt::BLTU, rest, count, trap);
+        self.l.scratch.pop();
         Ok(())
     }
     fn physical(&mut self, index: u32, base: u32, word: bool) -> Result<u32> {
         let ptr = self.tmp(None)?;
         if word {
             self.imm(Shift::SLL, ptr, index, 2)?;
+            self.imm(Alu::ADD, ptr, ptr, base)?;
         } else {
-            self.op(Alu::ADD, ptr, index, 0);
+            self.imm(Alu::ADD, ptr, index, base)?;
         }
-        self.imm(Alu::ADD, ptr, ptr, base)?;
         Ok(ptr)
     }
     // Bounds are checked by the caller. Directional copy handles overlapping ranges like memmove.
@@ -283,9 +369,135 @@ impl General {
         self.l.patch_branch(done, self.l.exe.program.len())?;
         Ok(())
     }
+    fn here(&self) -> usize {
+        self.l.exe.program.len()
+    }
+    fn goto(&mut self, target: usize) -> Result<()> {
+        let at = self.l.branch(Branch::BEQ, 0, 0);
+        self.l.patch_branch(at, target)
+    }
+    fn advance(&mut self, pointers: &[u32], n: u32, bytes: u32) -> Result<()> {
+        for &pointer in pointers {
+            self.imm(Alu::ADD, pointer, pointer, bytes)?;
+        }
+        self.imm(Alu::SUB, n, n, bytes)
+    }
+    /// Copies (`src` given) or fills (with the low byte of `value`) `count` guest-visible
+    /// bytes. Bounds are checked by the caller, and `dst`/`src` are clobbered. Overlapping
+    /// ranges behave like memmove. When source and destination share their word alignment the
+    /// bulk moves as words, sixteen bytes per iteration; otherwise four bytes per iteration.
+    fn bulk(&mut self, dst: u32, src: Option<u32>, value: u32, count: u32) -> Result<()> {
+        let mark = self.l.scratch.len();
+        let n = self.tmp(None)?;
+        let work = self.tmp(None)?;
+        let data = self.tmp(None)?;
+        let chunk = self.tmp(None)?;
+        self.op(Alu::ADD, n, count, 0);
+        let mut done = vec![self.l.branch(Branch::BEQ, n, 0)];
+        let pointers: Vec<u32> = std::iter::once(dst).chain(src).collect();
+        let mut unaligned_pair = None;
+        if let Some(src) = src {
+            // Copy backwards only when the source lies below an overlapping destination,
+            // that is 0 < dst - src < n as unsigned words. Distinct regions never overlap.
+            self.op(Alu::SUB, work, dst, src);
+            done.push(self.l.branch(Branch::BEQ, work, 0));
+            let forward = self.l.branch(BranchLt::BGEU, work, n);
+            self.op(Alu::ADD, dst, dst, n);
+            self.op(Alu::ADD, src, src, n);
+            let backward = self.here();
+            self.imm(Alu::SUB, dst, dst, 1)?;
+            self.imm(Alu::SUB, src, src, 1)?;
+            self.l.memory_instruction(Mem::LOADBU, data, src, 0);
+            self.l.memory_instruction(Mem::STOREB, data, dst, 0);
+            self.imm(Alu::SUB, n, n, 1)?;
+            let again = self.l.branch(Branch::BNE, n, 0);
+            self.l.patch_branch(again, backward)?;
+            done.push(self.l.branch(Branch::BEQ, 0, 0));
+            self.l.patch_branch(forward, self.here())?;
+            // Word accesses need both pointers aligned at once.
+            self.op(Alu::XOR, work, dst, src);
+            self.imm(Alu::AND, work, work, 3)?;
+            unaligned_pair = Some(self.l.branch(Branch::BNE, work, 0));
+        } else {
+            // Replicate the byte into a word.
+            self.imm(Alu::AND, data, value, 0xff)?;
+            self.imm(Shift::SLL, work, data, 8)?;
+            self.op(Alu::OR, data, data, work);
+            self.imm(Shift::SLL, work, data, 16)?;
+            self.op(Alu::OR, data, data, work);
+        }
+        // One byte, or one word, of the transfer at displacement `at`.
+        let byte = |g: &mut Self, at: u32| {
+            if let Some(src) = src {
+                g.l.memory_instruction(Mem::LOADBU, data, src, at);
+            }
+            g.l.memory_instruction(Mem::STOREB, data, dst, at);
+        };
+        let word = |g: &mut Self, at: u32| {
+            if let Some(src) = src {
+                g.l.memory_instruction(Mem::LOADW, data, src, at);
+            }
+            g.l.memory_instruction(Mem::STOREW, data, dst, at);
+        };
+        // Leading bytes until the destination is word aligned.
+        let head = self.here();
+        self.imm(Alu::AND, work, dst, 3)?;
+        let aligned = self.l.branch(Branch::BEQ, work, 0);
+        byte(self, 0);
+        self.advance(&pointers, n, 1)?;
+        let more = self.l.branch(Branch::BNE, n, 0);
+        self.l.patch_branch(more, head)?;
+        done.push(self.l.branch(Branch::BEQ, 0, 0));
+        self.l.patch_branch(aligned, self.here())?;
+        // Sixteen bytes per iteration, then single words.
+        self.l.constant(chunk, 16)?;
+        let words16 = self.here();
+        let below16 = self.l.branch(BranchLt::BLTU, n, chunk);
+        for i in 0..4 {
+            word(self, 4 * i);
+        }
+        self.advance(&pointers, n, 16)?;
+        self.goto(words16)?;
+        self.l.patch_branch(below16, self.here())?;
+        self.l.constant(chunk, 4)?;
+        let words4 = self.here();
+        let mut tails = vec![self.l.branch(BranchLt::BLTU, n, chunk)];
+        word(self, 0);
+        self.advance(&pointers, n, 4)?;
+        self.goto(words4)?;
+        if let Some(unaligned_pair) = unaligned_pair {
+            // Differently aligned pointers: four bytes per iteration.
+            self.l.patch_branch(unaligned_pair, self.here())?;
+            self.l.constant(chunk, 4)?;
+            let bytes4 = self.here();
+            tails.push(self.l.branch(BranchLt::BLTU, n, chunk));
+            for i in 0..4 {
+                byte(self, i);
+            }
+            self.advance(&pointers, n, 4)?;
+            self.goto(bytes4)?;
+        }
+        // At most three trailing bytes.
+        for at in tails {
+            self.l.patch_branch(at, self.here())?;
+        }
+        done.push(self.l.branch(Branch::BEQ, n, 0));
+        let tail = self.here();
+        byte(self, 0);
+        self.advance(&pointers, n, 1)?;
+        let more = self.l.branch(Branch::BNE, n, 0);
+        self.l.patch_branch(more, tail)?;
+        for at in done {
+            self.l.patch_branch(at, self.here())?;
+        }
+        self.l.scratch.truncate(mark);
+        Ok(())
+    }
     fn finish(&mut self, trap: Option<TrapCode>) -> Result<()> {
         self.l.stack.clear();
         self.l.scratch.clear();
+        // An outcome is published only for executions within the budget.
+        self.check_budget();
         let result = if trap.is_none() {
             let expected = self.tmp(Some(self.layout.stack.base + self.result_count as u32 * 4))?;
             self.trap_if(Branch::BNE, SP, expected, TrapCode::IllegalOpcode);
@@ -298,15 +510,30 @@ impl General {
             0
         };
         self.l.reveal(result, 0);
-        let status = self.tmp(Some(trap.map_or(0, |t| t as u32 + 1)))?;
-        self.l.reveal(status, 4);
         // These destinations are mutable even when their initial word is zero.
         // temporary(Some(0)) aliases the immutable zero register and cannot be used here.
+        let status = self.tmp(None)?;
+        self.l.constant(status, trap.map_or(0, |t| t as u32 + 1))?;
+        if trap.is_some() {
+            // A trap of the canonical initializer is reported as such, not as an invocation trap.
+            let phase = self.absolute_load(memory::INITIALIZING)?;
+            self.imm(
+                Shift::SLL,
+                phase,
+                phase,
+                INITIALIZATION_STATUS.trailing_zeros(),
+            )?;
+            self.op(Alu::OR, status, status, phase);
+        }
+        self.l.reveal(status, 4);
+        self.l.scratch.clear();
+        // Consumed fuel is the committed public limit minus the remaining fuel.
         let consumed_lo = self.tmp(None)?;
         let consumed_hi = self.tmp(None)?;
-        self.l.constant(consumed_lo, self.fuel_limit as u32)?;
         self.l
-            .constant(consumed_hi, (self.fuel_limit >> 32) as u32)?;
+            .memory_instruction(Mem::LOADW, consumed_lo, 0, FUEL_LIMIT_LO);
+        self.l
+            .memory_instruction(Mem::LOADW, consumed_hi, 0, FUEL_LIMIT_HI);
         let borrow = self.tmp(None)?;
         self.op(Lt::SLTU, borrow, consumed_lo, FUEL_LO);
         self.op(Alu::SUB, consumed_lo, consumed_lo, FUEL_LO);
@@ -350,34 +577,34 @@ pub(super) fn lower(
             reserved: RESERVED.to_vec(),
         },
         fixups: Vec::new(),
+        address_fixups: Vec::new(),
         pcs: vec![0; program.module.code_section.len()],
         successes: Vec::new(),
         initialized: Vec::new(),
         budget_exits: Vec::new(),
-        fuel_limit,
         layout: program.layout.clone(),
         result_count: program.result_count,
         fluent_finishes: Vec::new(),
         routines: BTreeMap::new(),
     };
-    let mut metadata = b"rwasm-openvm/statement/general/v2\0".to_vec();
-    metadata.extend_from_slice(&program.code_hash);
-    metadata.extend_from_slice(&program.limits.statement_bytes());
-    metadata.extend_from_slice(&fuel_limit.to_le_bytes());
-    metadata.extend_from_slice(&(inputs.len() as u32).to_le_bytes());
-    for value in inputs {
-        metadata.extend_from_slice(&value.to_le_bytes());
-    }
-    for (i, byte) in metadata.into_iter().enumerate() {
-        g.l.exe
-            .init_memory
-            .insert((2, METADATA_ADDRESS + i as u32), byte);
-    }
+    // Everything that depends on the invocation is committed initial memory. The instructions
+    // emitted below depend on the module, its entrypoint and the resource policy alone.
+    g.l.invocation(
+        b"rwasm-openvm/statement/general/v3\0",
+        program,
+        inputs,
+        fuel_limit,
+    )?;
+    g.l.init_word(memory::INITIALIZING, 1);
     if let (Some(context), Some(layout)) = (&program.fluent, &g.layout.fluent) {
         for (region, bytes) in [
             (layout.input, &context.input),
             (layout.return_data, &context.return_data),
         ] {
+            ensure!(
+                bytes.len() <= region.bytes as usize,
+                "Fluentbase buffer exceeds its reserved region"
+            );
             for (i, &byte) in bytes.iter().enumerate() {
                 if byte != 0 {
                     g.l.exe
@@ -386,6 +613,14 @@ pub(super) fn lower(
                 }
             }
         }
+        ensure!(
+            context.max_output_bytes <= layout.output.bytes,
+            "Fluentbase output capacity exceeds its reserved region"
+        );
+        g.l.init_word(super::FLUENT_STATE, context.state);
+        g.l.init_word(super::FLUENT_INPUT_BYTES, context.input.len() as u32);
+        g.l.init_word(super::FLUENT_RETURN_BYTES, context.return_data.len() as u32);
+        g.l.init_word(super::FLUENT_OUTPUT_CAPACITY, context.max_output_bytes);
         // Fixed-size digest of the complete context also binds semantically unused fields.
         let context_hash = crate::syscall::keccak256(&serde_json::to_vec(context)?);
         for (i, byte) in context_hash.into_iter().enumerate() {
@@ -412,23 +647,26 @@ pub(super) fn lower(
     }
     for (reg, value) in [
         (SP, g.layout.stack.base),
+        (STACK_BASE, g.layout.stack.base),
+        (STACK_END, g.layout.stack.base + STACK_SLOTS as u32 * 4),
         (RP, g.layout.calls.base),
-        (FUEL_LO, fuel_limit as u32),
-        (FUEL_HI, (fuel_limit >> 32) as u32),
         (STEPS, program.limits.max_execution_steps),
-        (INITIALIZING, 1),
     ] {
         g.l.constant(reg, value)?;
     }
+    g.l.memory_instruction(Mem::LOADW, FUEL_LO, 0, FUEL_LIMIT_LO);
+    g.l.memory_instruction(Mem::LOADW, FUEL_HI, 0, FUEL_LIMIT_HI);
     for (pc, &opcode) in program.module.code_section.iter().enumerate() {
         g.l.stack.clear();
         g.l.scratch.clear();
         g.pcs[pc] = g.l.exe.program.len();
         g.l.check_capacity()?;
-        g.budget_exits.push(g.l.branch(Branch::BEQ, STEPS, 0));
+        // One step per canonical instruction. The counter may run below zero until the next
+        // control transfer or outcome, which is at most one pass over the code away.
         g.imm(Alu::SUB, STEPS, STEPS, 1)?;
-        // Budget bookkeeping scratch is dead before the canonical block begins.
-        g.l.scratch.clear();
+        if transfers_control(opcode) {
+            g.check_budget();
+        }
         let target = |offset: rwasm::BranchOffset| -> Result<usize> {
             let target = pc as i64 + i64::from(offset.to_i32());
             ensure!(
@@ -476,18 +714,16 @@ pub(super) fn lower(
                 g.load(address, RP);
                 g.jalr(address);
                 g.l.patch_branch(outer, g.l.exe.program.len())?;
-                g.initialized.push(g.l.branch(Branch::BNE, INITIALIZING, 0));
+                let initializing = g.absolute_load(memory::INITIALIZING)?;
+                g.initialized.push(g.l.branch(Branch::BNE, initializing, 0));
                 g.successes.push(g.l.branch(Branch::BEQ, 0, 0));
             }
             Opcode::SignatureCheck(signature) => g.l.signature_check(signature, 0)?,
             Opcode::StackCheck(n) => g.reserve_stack(n)?,
-            Opcode::ConsumeFuel(charge) => {
-                let charge = g.tmp(Some(charge))?;
-                g.charge(charge)?;
-            }
+            Opcode::ConsumeFuel(charge) => g.charge(Some(charge), 0)?,
             Opcode::ConsumeFuelStack => {
                 let charge = g.pop()?;
-                g.charge(charge)?;
+                g.charge(None, charge)?;
             }
             Opcode::I32Const(value) => {
                 let reg = g.tmp(Some(value.to_bits()))?;
@@ -498,22 +734,18 @@ pub(super) fn lower(
                 g.push(reg)?;
             }
             Opcode::LocalGet(depth) => {
-                let ptr = g.local_ptr(depth)?;
                 let reg = g.tmp(None)?;
-                g.load(reg, ptr);
+                g.l.memory_signed(Mem::LOADW, reg, SP, General::local(depth)?);
                 g.push(reg)?;
             }
             Opcode::LocalSet(depth) => {
                 let reg = g.pop()?;
-                let ptr = g.local_ptr(depth)?;
-                g.store(reg, ptr);
+                g.l.memory_signed(Mem::STOREW, reg, SP, General::local(depth)?);
             }
             Opcode::LocalTee(depth) => {
-                let top = g.local_ptr(1)?;
                 let reg = g.tmp(None)?;
-                g.load(reg, top);
-                let ptr = g.local_ptr(depth)?;
-                g.store(reg, ptr);
+                g.l.memory_signed(Mem::LOADW, reg, SP, -4);
+                g.l.memory_signed(Mem::STOREW, reg, SP, General::local(depth)?);
             }
             Opcode::Drop => {
                 g.imm(Alu::SUB, SP, SP, 4)?;
@@ -528,11 +760,22 @@ pub(super) fn lower(
             }
             Opcode::BulkConst(n) => {
                 g.reserve_stack(n)?;
-                let count = g.tmp(Some(n))?;
-                let ptr = g.tmp(None)?;
-                g.op(Alu::ADD, ptr, SP, 0);
-                g.transfer(ptr, None, 0, count, true)?;
-                g.imm(Alu::ADD, SP, SP, n * 4)?;
+                if n <= 8 {
+                    for i in 0..n {
+                        g.l.memory_signed(Mem::STOREW, 0, SP, 4 * i as i32);
+                    }
+                } else {
+                    let count = g.tmp(Some(n))?;
+                    let ptr = g.tmp(None)?;
+                    g.op(Alu::ADD, ptr, SP, 0);
+                    g.transfer(ptr, None, 0, count, true)?;
+                }
+                g.imm(
+                    Alu::ADD,
+                    SP,
+                    SP,
+                    n.checked_mul(4).context("bulk const overflow")?,
+                )?;
             }
             Opcode::GlobalGet(index) => {
                 let reg = g.absolute_load(g.layout.globals.base + index * 4)?;
@@ -567,20 +810,22 @@ pub(super) fn lower(
                 } else {
                     2
                 };
-                let mut operands = Vec::new();
-                for _ in 0..arity {
-                    operands.push(g.pop()?);
-                }
-                g.l.stack = operands.into_iter().rev().collect();
+                // The shared i32/memory lowerings work on register aliases.
+                g.l.stack = g.pop_n(arity)?;
                 if integer::supported(op) {
                     g.l.integer(op, 0)?;
                 } else {
                     g.l.memory(op, 0)?;
                 }
                 let results = std::mem::take(&mut g.l.stack);
+                let fits = results.len() as u32 <= arity;
                 for reg in results {
                     g.l.scratch.push(reg);
-                    g.push(reg)?;
+                    if fits {
+                        g.push_unchecked(reg)?;
+                    } else {
+                        g.push(reg)?;
+                    }
                 }
             }
             _ => g.extended(program, pc, opcode)?,
@@ -591,11 +836,14 @@ pub(super) fn lower(
         g.l.patch_branch(at, initialized)?;
     }
     g.l.scratch.clear();
-    g.l.constant(INITIALIZING, 0)?;
-    g.l.constant(SP, g.layout.stack.base)?;
-    for &input in inputs {
+    // Initialization returned: the operand stack restarts empty and the public parameters are
+    // installed from the committed invocation.
+    g.l.memory_instruction(Mem::STOREW, 0, 0, memory::INITIALIZING);
+    g.op(Alu::ADD, SP, STACK_BASE, 0);
+    for index in 0..inputs.len() {
         g.l.scratch.clear();
-        let reg = g.tmp(Some(input))?;
+        let reg = g.tmp(None)?;
+        g.l.memory_instruction(Mem::LOADW, reg, 0, INPUTS + 4 * index as u32);
         g.push(reg)?;
     }
     g.jump(program.module.source_pc as usize);
@@ -641,6 +889,12 @@ pub(super) fn lower(
         let target = *g.pcs.get(target).context("invalid canonical target")?;
         g.l.patch_branch(at, target)?;
     }
+    for (at, target) in g.address_fixups {
+        let address = *g.pcs.get(target).context("invalid canonical target")? as u32 * 4;
+        let instructions = &mut g.l.exe.program.instructions_and_debug_infos;
+        instructions[at].as_mut().unwrap().0.c = F::new(address >> 12);
+        instructions[at + 1].as_mut().unwrap().0.c = F::new(address & 0xfff);
+    }
     for (pc, at) in g.pcs.into_iter().enumerate() {
         for (i, byte) in (at as u32 * 4).to_le_bytes().into_iter().enumerate() {
             g.l.exe
@@ -658,6 +912,7 @@ pub(super) fn lower(
     Ok(LoweredProgram {
         exe: g.l.exe,
         stats,
+        general: true,
     })
 }
 
@@ -739,7 +994,7 @@ impl General {
                     _ => None,
                 };
                 let destination = self.physical(dst, memory::GUEST_MEMORY_BASE, false)?;
-                self.transfer(destination, source, src, count, false)?;
+                self.bulk(destination, source, src, count)?;
             }
             Opcode::DataDrop(id) | Opcode::ElemDrop(id) => {
                 let elements = matches!(opcode, Opcode::ElemDrop(_));
@@ -1098,6 +1353,7 @@ mod tests {
                     trap: trap.map(|t| t as u8),
                     fuel_consumed: fuel - remaining,
                     fuel_remaining: remaining,
+                    during_initialization: false,
                 };
                 assert_eq!(prover.execute_lowered(&program, &[charge], fuel)?, expected);
                 if charge == 3 || (charge == u32::MAX && fuel == (1u64 << 32)) {

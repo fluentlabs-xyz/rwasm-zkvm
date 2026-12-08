@@ -31,7 +31,7 @@ fn main() -> Result<()> {
             let program = RwasmProgram::compile_fluent_with_limits(&wasm, &args[2], context, limits)?;
             let fuel: u64 = args[3].parse().context("fuel must be a u64")?;
             let inputs: Vec<u32> = args[6..].iter().map(|x| x.parse()).collect::<std::result::Result<_, _>>().context("inputs must be u32 values")?;
-            let mut prover = FluentProver::new()?;
+            let mut prover = FluentProver::with_limits(limits)?;
             if command == "prove-fluent" {
                 let (receipt, metrics) = prover.prove(&program, &inputs, fuel)?;
                 let outcome = prover.verify(&program, &inputs, fuel, &receipt)?;
@@ -53,7 +53,7 @@ fn main() -> Result<()> {
             let fuel: u64 = args[3].parse().context("fuel must be a u64")?;
             let inputs: Vec<u32> = args[5..].iter().map(|x| x.parse())
                 .collect::<std::result::Result<_, _>>().context("inputs must be u32 values")?;
-            let mut prover = CpuProver::new()?;
+            let mut prover = CpuProver::with_limits(limits)?;
             if command == "prove" {
                 let (receipt, metrics) = prover.prove(&program, &inputs, fuel)?;
                 let outcome = prover.verify(&program, &inputs, fuel, &receipt)?;
