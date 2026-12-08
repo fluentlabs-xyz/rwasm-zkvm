@@ -3,8 +3,8 @@
 This is a real Rust/no-std Fluentbase SDK application, compiled to binary Wasm and
 proved by the native rWasm/OpenVM backend. It uses `StatelessAPI` and
 `stateless_entrypoint!` from [Fluentbase PR #583](https://github.com/fluentlabs-xyz/fluentbase/pull/583),
-pinned to SDK commit `ed76f418dfe3dafc77403e3e7a7132627aac2ae7`. The SDK is not merged
-into Fluentbase devel yet; the exact revision and guest lockfile make this reproducible.
+pinned to SDK commit `ed76f418dfe3dafc77403e3e7a7132627aac2ae7`. The SDK PR is merged;
+the exact original SDK revision and guest lockfile keep this example reproducible.
 The SDK addition preserves the syscall ABI; the zkVM retains its recorded host ABI pin.
 
 ```rust

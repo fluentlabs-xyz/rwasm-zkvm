@@ -57,6 +57,23 @@ an exact SDK commit. The command builds real Wasm, proves it and verifies the re
 in a separate process, writing artifacts to `artifacts/fluentbase-hello-world/`.
 It needs raw input/output and no blockchain context, storage or nested calls.
 
+## Real Fluentbase applications
+
+`make fluentbase-apps` builds and runs the unchanged upstream chess/checkmate,
+SHA-256 and Keccak examples from the pinned Fluentbase checkout. The chess app
+uses Shakmaty to parse a FEN position and SAN move, applies the move, and checks
+checkmate. The suite tests successful mates, rejected moves, malformed ABI,
+header bounds, fuel exhaustion and hash boundaries.
+
+The standard suite compares outcomes and complete guest memory for 14 scenarios
+and generates five real STARK receipts, each verified in a fresh CLI process.
+It also rejects modified input, output, exit codes and chess code. Run
+`make fluentbase-apps-full` to prove all 14 scenarios. This coverage is included in
+`make test`, with the full matrix explicitly ignored by default.
+
+See [the application suite](e2e/fluentbase-apps.md) for source/lockfile provenance,
+input framing, exact proof coverage, resource use and generated artifacts.
+
 ## Supported execution
 
 The native backend implements all **92 non-host opcodes in the pinned default rWasm ISA**. The separate [Fluentbase frame profile](docs/fluentbase-imports.md) also lowers `Call`/`ReturnCall` for all 13 basic and 33 crypto imports. `exec`/`resume` remain rejected. The pure profile continues to reject host calls. See [the opcode inventory](docs/opcode-coverage.md) for the exact scope and tests. This is implementation coverage, not a claim of full Wasm conformance or exhaustive test coverage.

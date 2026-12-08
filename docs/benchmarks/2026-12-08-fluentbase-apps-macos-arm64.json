@@ -1,0 +1,618 @@
+{
+  "schema": "rwasm-openvm/fluentbase-apps-validation/v1",
+  "measured_on": "2026-12-08",
+  "platform": "darwin-x86_64",
+  "backend_base_commit": "ece19a2a54aae21ec38be2afdd924b58ec472bdc",
+  "source_fingerprint_sha256": "bfcc4da894c11ff9d1796a873a8b4e45aac52017a58bab1e87df9d39fcf6ff2b",
+  "rayon_num_threads": 8,
+  "validation_concurrent_with_regression_suite": true,
+  "timings_are_isolated_benchmarks": false,
+  "rss_measured": false,
+  "raw_report": "artifacts/fluentbase-apps/full/report.json",
+  "source": {
+    "apps": {
+      "checkmate": {
+        "manifest_sha256": "a2a80eedfacdb4aecfa15466ab6e0fc2659df35fe65649fbb0b6b4af26406889",
+        "source_sha256": "3e1a2e0e05517b8dc0d0af9775c07729f1f74fb6f73fa9b0b6911e2071e5b3e2",
+        "wasm_bytes": 785210,
+        "wasm_sha256": "929259930ea44ea684b5418557564e3884c5caf599466868d4e89c11051c2294"
+      },
+      "keccak": {
+        "manifest_sha256": "23d5a7a02e235e3bb4f489ff3d89aedbc645cf3fbf89418dc310b10edc291e14",
+        "source_sha256": "e9f5ec331bf544d942f99ff712834bf3bcf8f149a2de622cb69b634dc9ee89ff",
+        "wasm_bytes": 12016,
+        "wasm_sha256": "955461ac0517778a390dac1cf4c7d606d746b9cbddd74d50f778ef8533ad6e1a"
+      },
+      "sha256": {
+        "manifest_sha256": "c0ba9e1a2e91cdc2b1990a773ca24ed2ee2f86f379eec80a1b3555dc048518ed",
+        "source_sha256": "49926a89448ee7bc0943703a0af51945eb9227b662cd883a11d48f26d2d9f398",
+        "wasm_bytes": 13984,
+        "wasm_sha256": "299a4010c3a5bd5bc6fadc161e95c97da0ed657e163c893f078b3662fdc80519"
+      }
+    },
+    "build_ms": 463.739042,
+    "rustc": "rustc 1.93.1 (01f6ddf75 2026-02-11)",
+    "shared_context_header_bytes": 1024,
+    "source_revision": "ed76f418dfe3dafc77403e3e7a7132627aac2ae7",
+    "target": "wasm32-unknown-unknown",
+    "upstream_lock_sha256": "490190910e1d10bac348a5776c93436932d9065283e55df2ae47cb33171ee542",
+    "upstream_sources_unchanged": true
+  },
+  "complete": true,
+  "scenarios": 14,
+  "real_proofs": 14,
+  "keygen_ms": 10.116541999999999,
+  "cases": [
+    {
+      "name": "chess-upstream-checkmate",
+      "app": "checkmate",
+      "imports": [
+        "_input_size",
+        "_read",
+        "_exit",
+        "_write"
+      ],
+      "full_memory_matched": true,
+      "canonical_memory_bytes": 1835008,
+      "execution": {
+        "fuel_consumed": 43986,
+        "fuel_remaining": 99956014,
+        "result": 0,
+        "trap": null
+      },
+      "exit_code": 0,
+      "output_bytes": 0,
+      "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "verified_in_separate_process": true,
+      "changed_input_rejected": true,
+      "changed_output_rejected": true,
+      "changed_exit_rejected": true,
+      "changed_code_rejected": true,
+      "metrics": {
+        "lowering": {
+          "canonical_opcodes": 22225,
+          "openvm_instructions": 403671,
+          "peak_stack_slots": 8205,
+          "visited_opcodes": 22225
+        },
+        "padded_trace_cells": 325116162,
+        "preparation_ms": 493.736,
+        "proving_ms": 53589.452959,
+        "receipt_bytes": 6349203,
+        "segments": 4
+      },
+      "verification_ms": 3330.7926669999997
+    },
+    {
+      "name": "chess-fools-mate",
+      "app": "checkmate",
+      "imports": [
+        "_input_size",
+        "_read",
+        "_exit",
+        "_write"
+      ],
+      "full_memory_matched": true,
+      "canonical_memory_bytes": 1835008,
+      "execution": {
+        "fuel_consumed": 43342,
+        "fuel_remaining": 99956658,
+        "result": 0,
+        "trap": null
+      },
+      "exit_code": 0,
+      "output_bytes": 0,
+      "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "verified_in_separate_process": true,
+      "changed_input_rejected": true,
+      "changed_output_rejected": true,
+      "changed_exit_rejected": true,
+      "changed_code_rejected": true,
+      "metrics": {
+        "lowering": {
+          "canonical_opcodes": 22225,
+          "openvm_instructions": 403671,
+          "peak_stack_slots": 8205,
+          "visited_opcodes": 22225
+        },
+        "padded_trace_cells": 325045970,
+        "preparation_ms": 314.506709,
+        "proving_ms": 54301.836625,
+        "receipt_bytes": 6345882,
+        "segments": 4
+      },
+      "verification_ms": 3328.181833
+    },
+    {
+      "name": "chess-legal-non-mating-move",
+      "app": "checkmate",
+      "imports": [
+        "_input_size",
+        "_read",
+        "_exit",
+        "_write"
+      ],
+      "full_memory_matched": true,
+      "canonical_memory_bytes": 1835008,
+      "execution": {
+        "fuel_consumed": 46379,
+        "fuel_remaining": 99953621,
+        "result": 0,
+        "trap": 255
+      },
+      "exit_code": -1,
+      "output_bytes": 100,
+      "output_sha256": "77f8ea394d1417089f41b08667ced4a4f407d60beee09ae7438420e2a165bffc",
+      "verified_in_separate_process": true,
+      "changed_input_rejected": true,
+      "changed_output_rejected": true,
+      "changed_exit_rejected": true,
+      "changed_code_rejected": true,
+      "metrics": {
+        "lowering": {
+          "canonical_opcodes": 22225,
+          "openvm_instructions": 403671,
+          "peak_stack_slots": 8205,
+          "visited_opcodes": 22225
+        },
+        "padded_trace_cells": 323710284,
+        "preparation_ms": 287.336459,
+        "proving_ms": 53784.500292,
+        "receipt_bytes": 6331629,
+        "segments": 4
+      },
+      "verification_ms": 4043.786708
+    },
+    {
+      "name": "chess-illegal-move",
+      "app": "checkmate",
+      "imports": [
+        "_input_size",
+        "_read",
+        "_exit",
+        "_write"
+      ],
+      "full_memory_matched": true,
+      "canonical_memory_bytes": 1835008,
+      "execution": {
+        "fuel_consumed": 44772,
+        "fuel_remaining": 99955228,
+        "result": 0,
+        "trap": 255
+      },
+      "exit_code": -1,
+      "output_bytes": 100,
+      "output_sha256": "77f8ea394d1417089f41b08667ced4a4f407d60beee09ae7438420e2a165bffc",
+      "verified_in_separate_process": true,
+      "changed_input_rejected": true,
+      "changed_output_rejected": true,
+      "changed_exit_rejected": true,
+      "changed_code_rejected": true,
+      "metrics": {
+        "lowering": {
+          "canonical_opcodes": 22225,
+          "openvm_instructions": 403671,
+          "peak_stack_slots": 8205,
+          "visited_opcodes": 22225
+        },
+        "padded_trace_cells": 320456952,
+        "preparation_ms": 326.852916,
+        "proving_ms": 54686.804208,
+        "receipt_bytes": 6281386,
+        "segments": 4
+      },
+      "verification_ms": 3122.115458
+    },
+    {
+      "name": "chess-invalid-fen",
+      "app": "checkmate",
+      "imports": [
+        "_input_size",
+        "_read",
+        "_exit",
+        "_write"
+      ],
+      "full_memory_matched": true,
+      "canonical_memory_bytes": 1835008,
+      "execution": {
+        "fuel_consumed": 36254,
+        "fuel_remaining": 99963746,
+        "result": 0,
+        "trap": 255
+      },
+      "exit_code": -1,
+      "output_bytes": 100,
+      "output_sha256": "77f8ea394d1417089f41b08667ced4a4f407d60beee09ae7438420e2a165bffc",
+      "verified_in_separate_process": true,
+      "changed_input_rejected": true,
+      "changed_output_rejected": true,
+      "changed_exit_rejected": true,
+      "changed_code_rejected": true,
+      "metrics": {
+        "lowering": {
+          "canonical_opcodes": 22225,
+          "openvm_instructions": 403671,
+          "peak_stack_slots": 8205,
+          "visited_opcodes": 22225
+        },
+        "padded_trace_cells": 300976403,
+        "preparation_ms": 284.687625,
+        "proving_ms": 49806.016334,
+        "receipt_bytes": 5544300,
+        "segments": 3
+      },
+      "verification_ms": 3097.679416
+    },
+    {
+      "name": "chess-malformed-abi",
+      "app": "checkmate",
+      "imports": [
+        "_input_size",
+        "_read",
+        "_exit",
+        "_write"
+      ],
+      "full_memory_matched": true,
+      "canonical_memory_bytes": 1835008,
+      "execution": {
+        "fuel_consumed": 34555,
+        "fuel_remaining": 99965445,
+        "result": 0,
+        "trap": 255
+      },
+      "exit_code": -1,
+      "output_bytes": 100,
+      "output_sha256": "1d0f5d412a519405bbc84175774e2191c3d667f4a3e0ec947b54a442559dacec",
+      "verified_in_separate_process": true,
+      "changed_input_rejected": true,
+      "changed_output_rejected": true,
+      "changed_exit_rejected": true,
+      "changed_code_rejected": true,
+      "metrics": {
+        "lowering": {
+          "canonical_opcodes": 22225,
+          "openvm_instructions": 403671,
+          "peak_stack_slots": 8205,
+          "visited_opcodes": 22225
+        },
+        "padded_trace_cells": 300749075,
+        "preparation_ms": 285.447875,
+        "proving_ms": 45589.912249999994,
+        "receipt_bytes": 5528507,
+        "segments": 3
+      },
+      "verification_ms": 2995.695125
+    },
+    {
+      "name": "chess-overflowing-abi-offset",
+      "app": "checkmate",
+      "imports": [
+        "_input_size",
+        "_read",
+        "_exit",
+        "_write"
+      ],
+      "full_memory_matched": true,
+      "canonical_memory_bytes": 1835008,
+      "execution": {
+        "fuel_consumed": 34727,
+        "fuel_remaining": 99965273,
+        "result": 0,
+        "trap": 255
+      },
+      "exit_code": -1,
+      "output_bytes": 100,
+      "output_sha256": "1d0f5d412a519405bbc84175774e2191c3d667f4a3e0ec947b54a442559dacec",
+      "verified_in_separate_process": true,
+      "changed_input_rejected": true,
+      "changed_output_rejected": true,
+      "changed_exit_rejected": true,
+      "changed_code_rejected": true,
+      "metrics": {
+        "lowering": {
+          "canonical_opcodes": 22225,
+          "openvm_instructions": 403671,
+          "peak_stack_slots": 8205,
+          "visited_opcodes": 22225
+        },
+        "padded_trace_cells": 300749075,
+        "preparation_ms": 264.065291,
+        "proving_ms": 44161.375125,
+        "receipt_bytes": 5530046,
+        "segments": 3
+      },
+      "verification_ms": 3492.98275
+    },
+    {
+      "name": "chess-truncated-abi",
+      "app": "checkmate",
+      "imports": [
+        "_input_size",
+        "_read",
+        "_exit",
+        "_write"
+      ],
+      "full_memory_matched": true,
+      "canonical_memory_bytes": 1835008,
+      "execution": {
+        "fuel_consumed": 35477,
+        "fuel_remaining": 99964523,
+        "result": 0,
+        "trap": 255
+      },
+      "exit_code": -1,
+      "output_bytes": 100,
+      "output_sha256": "1d0f5d412a519405bbc84175774e2191c3d667f4a3e0ec947b54a442559dacec",
+      "verified_in_separate_process": true,
+      "changed_input_rejected": true,
+      "changed_output_rejected": true,
+      "changed_exit_rejected": true,
+      "changed_code_rejected": true,
+      "metrics": {
+        "lowering": {
+          "canonical_opcodes": 22225,
+          "openvm_instructions": 403671,
+          "peak_stack_slots": 8205,
+          "visited_opcodes": 22225
+        },
+        "padded_trace_cells": 300824851,
+        "preparation_ms": 278.569834,
+        "proving_ms": 47755.227833,
+        "receipt_bytes": 5528125,
+        "segments": 3
+      },
+      "verification_ms": 3011.213792
+    },
+    {
+      "name": "chess-short-context-header",
+      "app": "checkmate",
+      "imports": [
+        "_input_size",
+        "_read",
+        "_exit",
+        "_write"
+      ],
+      "full_memory_matched": true,
+      "canonical_memory_bytes": 1835008,
+      "execution": {
+        "fuel_consumed": 29150,
+        "fuel_remaining": 99970850,
+        "result": 0,
+        "trap": 255
+      },
+      "exit_code": -1007,
+      "output_bytes": 0,
+      "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "verified_in_separate_process": true,
+      "changed_input_rejected": true,
+      "changed_output_rejected": true,
+      "changed_exit_rejected": true,
+      "changed_code_rejected": true,
+      "metrics": {
+        "lowering": {
+          "canonical_opcodes": 22225,
+          "openvm_instructions": 403671,
+          "peak_stack_slots": 8205,
+          "visited_opcodes": 22225
+        },
+        "padded_trace_cells": 300674439,
+        "preparation_ms": 291.43058399999995,
+        "proving_ms": 49057.822709,
+        "receipt_bytes": 5524663,
+        "segments": 3
+      },
+      "verification_ms": 2877.960791
+    },
+    {
+      "name": "chess-out-of-fuel",
+      "app": "checkmate",
+      "imports": [
+        "_input_size",
+        "_read",
+        "_exit",
+        "_write"
+      ],
+      "full_memory_matched": true,
+      "canonical_memory_bytes": 0,
+      "execution": {
+        "fuel_consumed": 0,
+        "fuel_remaining": 1,
+        "result": 0,
+        "trap": 9
+      },
+      "exit_code": 0,
+      "output_bytes": 0,
+      "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "verified_in_separate_process": true,
+      "changed_input_rejected": true,
+      "changed_output_rejected": true,
+      "changed_exit_rejected": true,
+      "changed_code_rejected": true,
+      "metrics": {
+        "lowering": {
+          "canonical_opcodes": 22225,
+          "openvm_instructions": 403658,
+          "peak_stack_slots": 8205,
+          "visited_opcodes": 22225
+        },
+        "padded_trace_cells": 12639691,
+        "preparation_ms": 282.713041,
+        "proving_ms": 4594.324875,
+        "receipt_bytes": 652280,
+        "segments": 1
+      },
+      "verification_ms": 3194.925167
+    },
+    {
+      "name": "sha256-empty",
+      "app": "sha256",
+      "imports": [
+        "_input_size",
+        "_read",
+        "_sha256_extend",
+        "_sha256_compress",
+        "_write",
+        "_exit"
+      ],
+      "full_memory_matched": true,
+      "canonical_memory_bytes": 1114112,
+      "execution": {
+        "fuel_consumed": 22452,
+        "fuel_remaining": 99977548,
+        "result": 0,
+        "trap": null
+      },
+      "exit_code": 0,
+      "output_bytes": 32,
+      "output_sha256": "5df6e0e2761359d30a8275058e299fcc0381534545f55cf43e41983f5d4c9456",
+      "verified_in_separate_process": true,
+      "changed_input_rejected": true,
+      "changed_output_rejected": true,
+      "changed_exit_rejected": true,
+      "changed_code_rejected": null,
+      "metrics": {
+        "lowering": {
+          "canonical_opcodes": 6504,
+          "openvm_instructions": 161671,
+          "peak_stack_slots": 8205,
+          "visited_opcodes": 6504
+        },
+        "padded_trace_cells": 12469374,
+        "preparation_ms": 172.700584,
+        "proving_ms": 5484.657166,
+        "receipt_bytes": 653199,
+        "segments": 1
+      },
+      "verification_ms": 2871.893083
+    },
+    {
+      "name": "sha256-multiblock",
+      "app": "sha256",
+      "imports": [
+        "_input_size",
+        "_read",
+        "_sha256_extend",
+        "_sha256_compress",
+        "_write",
+        "_exit"
+      ],
+      "full_memory_matched": true,
+      "canonical_memory_bytes": 1114112,
+      "execution": {
+        "fuel_consumed": 34812,
+        "fuel_remaining": 99965188,
+        "result": 0,
+        "trap": null
+      },
+      "exit_code": 0,
+      "output_bytes": 32,
+      "output_sha256": "0059e7ad6c7d2ce9afed5fa9aa356c71e2955b5e09b3c317b29e6beb2ffe3ca4",
+      "verified_in_separate_process": true,
+      "changed_input_rejected": true,
+      "changed_output_rejected": true,
+      "changed_exit_rejected": true,
+      "changed_code_rejected": null,
+      "metrics": {
+        "lowering": {
+          "canonical_opcodes": 6504,
+          "openvm_instructions": 161791,
+          "peak_stack_slots": 8205,
+          "visited_opcodes": 6504
+        },
+        "padded_trace_cells": 17692670,
+        "preparation_ms": 175.842375,
+        "proving_ms": 4987.342124999999,
+        "receipt_bytes": 730558,
+        "segments": 1
+      },
+      "verification_ms": 2842.787916
+    },
+    {
+      "name": "keccak-empty",
+      "app": "keccak",
+      "imports": [
+        "_input_size",
+        "_read",
+        "_keccak256_permute",
+        "_exit",
+        "_write"
+      ],
+      "full_memory_matched": true,
+      "canonical_memory_bytes": 1114112,
+      "execution": {
+        "fuel_consumed": 20091,
+        "fuel_remaining": 99979909,
+        "result": 0,
+        "trap": null
+      },
+      "exit_code": 0,
+      "output_bytes": 32,
+      "output_sha256": "1f22e1c3d29dce0921a51fc348c4d57761f490ad4891a67ab97c0455dfe2c184",
+      "verified_in_separate_process": true,
+      "changed_input_rejected": true,
+      "changed_output_rejected": true,
+      "changed_exit_rejected": true,
+      "changed_code_rejected": null,
+      "metrics": {
+        "lowering": {
+          "canonical_opcodes": 5332,
+          "openvm_instructions": 181950,
+          "peak_stack_slots": 8205,
+          "visited_opcodes": 5332
+        },
+        "padded_trace_cells": 12543454,
+        "preparation_ms": 177.05433299999999,
+        "proving_ms": 4595.191374999999,
+        "receipt_bytes": 653308,
+        "segments": 1
+      },
+      "verification_ms": 2823.612042
+    },
+    {
+      "name": "keccak-multiblock",
+      "app": "keccak",
+      "imports": [
+        "_input_size",
+        "_read",
+        "_keccak256_permute",
+        "_exit",
+        "_write"
+      ],
+      "full_memory_matched": true,
+      "canonical_memory_bytes": 1114112,
+      "execution": {
+        "fuel_consumed": 25827,
+        "fuel_remaining": 99974173,
+        "result": 0,
+        "trap": null
+      },
+      "exit_code": 0,
+      "output_bytes": 32,
+      "output_sha256": "5badeb2bdccdb18e9804febdc92451763fe92521cf29192a7443d0a3486e0110",
+      "verified_in_separate_process": true,
+      "changed_input_rejected": true,
+      "changed_output_rejected": true,
+      "changed_exit_rejected": true,
+      "changed_code_rejected": null,
+      "metrics": {
+        "lowering": {
+          "canonical_opcodes": 5332,
+          "openvm_instructions": 181807,
+          "peak_stack_slots": 8205,
+          "visited_opcodes": 5332
+        },
+        "padded_trace_cells": 18584030,
+        "preparation_ms": 174.503875,
+        "proving_ms": 5124.699209,
+        "receipt_bytes": 730191,
+        "segments": 1
+      },
+      "verification_ms": 2763.8720829999997
+    }
+  ],
+  "chess_dependency": {
+    "name": "shakmaty",
+    "version": "0.30.0",
+    "source": "git+https://github.com/niklasf/shakmaty#8ca641170c18cd5f9cada9471448110ec20e4911"
+  }
+}
