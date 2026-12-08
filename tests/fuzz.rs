@@ -84,11 +84,7 @@ fn config(rng: &mut Rng) -> wasm_smith::Config {
     c.bulk_memory_enabled = true;
     c.sign_extension_ops_enabled = true;
     c.disallow_traps = rng.below(2) == 0;
-    // The pinned canonical compiler reserves one value-stack slot too few for
-    // `return_call_indirect`, so its interpreter reports `StackOverflow` on recursions that
-    // Wasmtime and this backend complete (see docs/soundness.md). Enable tail calls here once
-    // the rWasm pin includes the fix.
-    c.tail_call_enabled = std::env::var_os("RWASM_FUZZ_TAIL_CALLS").is_some();
+    c.tail_call_enabled = rng.below(2) == 0;
     c
 }
 

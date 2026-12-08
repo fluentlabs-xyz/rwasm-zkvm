@@ -109,3 +109,34 @@ fn recursion_limits_and_execution_budget_fail_without_forged_results() -> Result
     assert!(prover.prove(&p, &[], u64::MAX).is_err());
     Ok(())
 }
+
+#[test]
+fn recursion_through_an_indirect_tail_call_returns_at_every_depth() -> Result<()> {
+    // `$a` calls `$b`, which tail-calls `$a` through the table. The canonical compiler used to
+    // reserve one value-stack slot too few for that shuffle, and its interpreter trapped with
+    // StackOverflow from a depth of 27 on. Both sides must return the Wasm result.
+    let p = compile(
+        r#"(module
+          (type $t (func (param i32) (result i32)))
+          (table 1 funcref) (elem (i32.const 0) $a)
+          (func $a (type $t) local.get 0 i32.eqz
+            if (result i32) i32.const 7
+            else local.get 0 i32.const 1 i32.sub call $b end)
+          (func $b (type $t) local.get 0 i32.const 0 return_call_indirect (type $t))
+          (func (export "main") (param i32) (result i32) local.get 0 call $a))"#,
+    )?;
+    let mut prover = CpuProver::new()?;
+    for depth in [0, 1, 26, 27, 28, 100, 500] {
+        let expected = p.execute_reference(&[depth], 10_000_000)?;
+        assert_eq!(expected.result, 7, "depth {depth}: {expected:?}");
+        assert!(expected.trap.is_none(), "depth {depth}: {expected:?}");
+        assert_eq!(prover.execute_lowered(&p, &[depth], 10_000_000)?, expected);
+    }
+    // One call frame per round: the canonical recursion limit still applies.
+    let expected = p.execute_reference(&[2000], 10_000_000)?;
+    assert_eq!(expected.trap, Some(rwasm::TrapCode::StackOverflow as u8));
+    assert_eq!(prover.execute_lowered(&p, &[2000], 10_000_000)?, expected);
+    let (receipt, _) = prover.prove(&p, &[27], 10_000_000)?;
+    assert_eq!(prover.verify(&p, &[27], 10_000_000, &receipt)?.result, 7);
+    Ok(())
+}
