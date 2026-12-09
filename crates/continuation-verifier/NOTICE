@@ -1,3 +1,3 @@
 Derived from OpenVM verify-stark/circuit, revision 05f3b73e7294fbb6d38155abafc98f1fe2bcfb73, Apache-2.0.
 Upstream: https://github.com/openvm-org/openvm/tree/05f3b73e7294fbb6d38155abafc98f1fe2bcfb73/guest-libs/verify-stark/circuit
-Local adapter: accepts suspended fragments and authenticates their complete VmPvs in deferred output. CPU-only.
+Local adapter: directly verifies native application STARKs against a fixed native VK, accepts suspension or successful termination, and authenticates native connector/program/memory boundaries and the public journal in deferred output. CPU-only.

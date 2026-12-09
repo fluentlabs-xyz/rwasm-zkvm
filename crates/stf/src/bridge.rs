@@ -48,7 +48,12 @@ pub(crate) fn bytes(d: Digest) -> Hash {
 }
 
 pub(crate) struct Bridge {
-    pub applications: AggProver,
+    pub applications: Option<AggProver>,
+    native_key: Option<
+        openvm_stark_backend::keygen::types::MultiStarkVerifyingKey<
+            openvm_stark_sdk::config::baby_bear_poseidon2::BabyBearPoseidon2Config,
+        >,
+    >,
     pub app_vm_commit: Hash,
     sdk: Sdk,
     exe: Arc<VmExe<F>>,
@@ -59,7 +64,7 @@ impl Bridge {
     pub fn new(frames: &FrameProver, approved_kernel_elf: &[u8]) -> Result<Self> {
         Self::new_profile(
             frames.verifying_key(),
-            frames.config(),
+            frames.config().rv32i.system.memory_config,
             approved_kernel_elf,
             false,
         )
@@ -70,7 +75,7 @@ impl Bridge {
     ) -> Result<Self> {
         Self::new_profile(
             frames.verifying_key(),
-            frames.config(),
+            frames.config().system.memory_config,
             approved_kernel_elf,
             true,
         )
@@ -79,22 +84,38 @@ impl Bridge {
         key: openvm_stark_backend::keygen::types::MultiStarkVerifyingKey<
             openvm_stark_sdk::config::baby_bear_poseidon2::BabyBearPoseidon2Config,
         >,
-        config: openvm_rv32im_circuit::Rv32ImConfig,
+        memory_config: openvm_circuit::arch::MemoryConfig,
         approved_kernel_elf: &[u8],
         continuation: bool,
     ) -> Result<Self> {
         let agg = AggregationConfig::default();
-        let applications = AggProver::new(
-            Arc::new(key),
-            agg.clone(),
-            AggregationTreeConfig::default(),
-            None,
-        );
-        let app_vm_commit = bytes(applications.vm_or_hook_commit());
-        let child_vk = applications.internal_recursive_prover.get_vk();
+        let native_key = continuation.then(|| key.clone());
+        let applications = (!continuation).then(|| {
+            AggProver::new(
+                Arc::new(key.clone()),
+                agg.clone(),
+                AggregationTreeConfig::default(),
+                None,
+            )
+        });
+        let child_vk = if let Some(applications) = &applications {
+            applications.internal_recursive_prover.get_vk()
+        } else {
+            Arc::new(key)
+        };
         let engine: BabyBearPoseidon2CpuEngine =
             BabyBearPoseidon2CpuEngine::new(child_vk.inner.params.clone());
         let cached = commit_child_vk(&engine, &child_vk, true).commitment.into();
+        let app_vm_commit = if let Some(applications) = &applications {
+            bytes(applications.vm_or_hook_commit())
+        } else {
+            bytes(rwasm_continuation_verifier::native_vm_commit(
+                openvm_continuations::VkCommitBytes {
+                    cached_commit: cached,
+                    vk_pre_hash: child_vk.pre_hash.into(),
+                },
+            ))
+        };
         let multi = if continuation {
             let verifier = rwasm_continuation_verifier::prover::DeferredVerifyCpuProver::new::<
                 BabyBearPoseidon2CpuEngine,
@@ -102,8 +123,8 @@ impl Bridge {
                 child_vk,
                 cached,
                 default_verify_stark_circuit_params(),
-                config.rv32i.system.memory_config.memory_dimensions(),
-                256,
+                memory_config.memory_dimensions(),
+                rwasm_openvm::CONTINUATION_PUBLIC_VALUES,
                 None,
                 0,
             );
@@ -117,7 +138,7 @@ impl Bridge {
                 child_vk,
                 cached,
                 default_verify_stark_circuit_params(),
-                config.rv32i.system.memory_config.memory_dimensions(),
+                memory_config.memory_dimensions(),
                 64,
                 None,
                 0,
@@ -156,6 +177,7 @@ impl Bridge {
         ensure!(commits.len() == 1, "unexpected deferred verifier profile");
         Ok(Self {
             applications,
+            native_key,
             app_vm_commit,
             sdk,
             exe,
@@ -180,90 +202,93 @@ impl Bridge {
             initial_pc: F::from_u32(exe.pc_start),
             memory_dimensions: config.rv32i.system.memory_config.memory_dimensions(),
             num_user_pvs: 64,
-            app_vk_commit: self.applications.leaf_prover.get_vk_commit(false),
+            app_vk_commit: self
+                .applications
+                .as_ref()
+                .unwrap()
+                .leaf_prover
+                .get_vk_commit(false),
             leaf_vk_commit: self
                 .applications
+                .as_ref()
+                .unwrap()
                 .internal_for_leaf_prover
                 .get_vk_commit(false),
             internal_for_leaf_vk_commit: self
                 .applications
+                .as_ref()
+                .unwrap()
                 .internal_recursive_prover
                 .get_vk_commit(false),
             internal_recursive_vk_commit: self
                 .applications
+                .as_ref()
+                .unwrap()
                 .internal_recursive_prover
                 .get_vk_commit(true),
             expected_def_hook_commit: None,
         })
     }
-    pub fn continuation_baseline(
+    pub fn continuation_executable_commit(
         &self,
         prover: &ContinuationProver,
         program: &ContinuationProgram,
-    ) -> Result<VerificationBaseline> {
-        let boundary = prover.initial_boundary(program)?;
-        let config = prover.config();
-        Ok(VerificationBaseline {
-            program_commit: boundary.program.map(F::from_u32),
-            initial_state: boundary.memory_root.map(F::from_u32),
-            initial_pc: F::from_u32(boundary.pc),
-            memory_dimensions: config.rv32i.system.memory_config.memory_dimensions(),
-            num_user_pvs: 256,
-            app_vk_commit: self.applications.leaf_prover.get_vk_commit(false),
-            leaf_vk_commit: self
-                .applications
-                .internal_for_leaf_prover
-                .get_vk_commit(false),
-            internal_for_leaf_vk_commit: self
-                .applications
-                .internal_recursive_prover
-                .get_vk_commit(false),
-            internal_recursive_vk_commit: self
-                .applications
-                .internal_recursive_prover
-                .get_vk_commit(true),
-            expected_def_hook_commit: None,
-        })
+    ) -> Result<Hash> {
+        let b = prover.initial_boundary(program)?;
+        Ok(bytes(
+            openvm_circuit::system::program::trace::compute_exe_commit(
+                &vm_poseidon2_hasher(),
+                &b.program.map(F::from_u32),
+                &b.memory_root.map(F::from_u32),
+                F::from_u32(b.pc),
+            ),
+        ))
     }
     pub fn attach_fragment(
         &self,
-        proof: &VmStarkProof,
-        baseline: VerificationBaseline,
+        receipt: rwasm_openvm::InterruptionReceipt,
     ) -> Result<(
         rwasm_stf_types::continuation::Fragment,
-        openvm_deferral_circuit::RawDeferralResult,
+        Vec<VmStarkProof>,
+        Vec<openvm_deferral_circuit::RawDeferralResult>,
     )> {
-        use openvm_verify_stark_host::pvs::{VmPvs, VM_PVS_AIR_ID};
-        use rwasm_stf_types::continuation::{Boundary, Fragment};
-        use std::borrow::Borrow;
-        let vk = VmStarkVerifyingKey {
-            mvk: self
-                .applications
-                .internal_recursive_prover
-                .get_vk()
-                .as_ref()
-                .clone(),
-            baseline,
-        };
-        let result = cv(
+        use rwasm_stf_types::continuation::{Boundary, Fragment, Segment};
+        let mut openings = receipt.intermediate_public_values;
+        openings.push(receipt.proof.user_public_values);
+        ensure!(
+            openings.len() == receipt.proof.per_segment.len(),
+            "missing segment journals"
+        );
+        let packets: Vec<_> = receipt
+            .proof
+            .per_segment
+            .into_iter()
+            .zip(openings)
+            .map(|(inner, user_pvs_proof)| VmStarkProof {
+                inner,
+                user_pvs_proof,
+                deferral_merkle_proofs: None,
+            })
+            .collect();
+        let raw = cv(
             rwasm_continuation_verifier::extension::get_raw_deferral_results(
-                &vk,
-                std::slice::from_ref(proof),
+                self.native_key.as_ref().unwrap(),
+                self.app_vm_commit_fields(),
+                &packets,
                 self.cached,
             ),
-        )?
-        .pop()
-        .unwrap();
-        let pvs: &VmPvs<F> = proof.inner.public_values[VM_PVS_AIR_ID].as_slice().borrow();
-        let program = pvs.program_commit.map(|f| f.as_canonical_u32());
-        let journal = proof
-            .user_pvs_proof
-            .public_values
-            .iter()
-            .map(|f| u8::try_from(f.as_canonical_u32()))
-            .collect::<core::result::Result<Vec<_>, _>>()?;
-        Ok((
-            Fragment {
+        )?;
+        let mut segments = vec![];
+        for (proof, result) in packets.iter().zip(&raw) {
+            let pvs = rwasm_continuation_verifier::extension::native_pvs(&proof.inner);
+            let program = pvs.program_commit.map(|f| f.as_canonical_u32());
+            let journal = proof
+                .user_pvs_proof
+                .public_values
+                .iter()
+                .map(|f| u8::try_from(f.as_canonical_u32()))
+                .collect::<core::result::Result<Vec<_>, _>>()?;
+            segments.push(Segment {
                 initial: Boundary {
                     program,
                     pc: pvs.initial_pc.as_canonical_u32(),
@@ -276,12 +301,37 @@ impl Bridge {
                 },
                 terminated: pvs.is_terminate == F::ONE,
                 journal,
-                call_id: 0,
                 executable_commit: result.output_raw[..32].try_into().unwrap(),
                 proof_input_commit: result.input.as_slice().try_into().unwrap(),
+            });
+        }
+        let initial = segments
+            .first()
+            .ok_or_else(|| anyhow::anyhow!("empty fragment"))?
+            .initial
+            .clone();
+        let last = segments.pop().unwrap();
+        Ok((
+            Fragment {
+                initial,
+                final_state: last.final_state,
+                terminated: last.terminated,
+                journal: last.journal,
+                call_id: 0,
+                executable_commit: last.executable_commit,
+                proof_input_commit: last.proof_input_commit,
+                intermediate: segments,
             },
-            result,
+            packets,
+            raw,
         ))
+    }
+    fn app_vm_commit_fields(&self) -> Digest {
+        std::array::from_fn(|i| {
+            F::from_u32(u32::from_le_bytes(
+                self.app_vm_commit[i * 4..i * 4 + 4].try_into().unwrap(),
+            ))
+        })
     }
     pub fn attach(
         &self,
@@ -291,6 +341,8 @@ impl Bridge {
         let vk = VmStarkVerifyingKey {
             mvk: self
                 .applications
+                .as_ref()
+                .unwrap()
                 .internal_recursive_prover
                 .get_vk()
                 .as_ref()

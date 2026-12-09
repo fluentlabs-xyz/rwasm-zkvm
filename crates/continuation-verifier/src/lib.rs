@@ -3,12 +3,8 @@ use std::sync::Arc;
 use openvm_circuit::system::memory::dimensions::MemoryDimensions;
 use openvm_continuations::{
     circuit::{
-        root::{
-            bus::{DeferralAccPathBus, DeferralMerkleRootsBus, MemoryMerkleCommitBus},
-            def_paths::DeferralAccMerklePathsAir,
-            memory::UserPvsInMemoryAir,
-        },
-        subair::{HashSliceSubAir, MerkleRootBus, MerkleTreeInternalBus},
+        root::{bus::MemoryMerkleCommitBus, memory::UserPvsInMemoryAir},
+        subair::{MerkleRootBus, MerkleTreeInternalBus},
         Circuit,
     },
     CommitBytes, VkCommitBytes,
@@ -45,7 +41,7 @@ pub fn default_verify_stark_circuit_params() -> SystemParams {
 #[derive(derive_new::new, Clone)]
 pub struct DeferredVerifyCircuit<S: AggregationSubCircuit> {
     pub verifier_circuit: Arc<S>,
-    internal_recursive_vk_commit: VkCommitBytes,
+    native_vk_commit: VkCommitBytes,
     def_hook_commit: Option<CommitBytes>,
     pub(crate) memory_dimensions: MemoryDimensions,
     pub(crate) num_user_pvs: usize,
@@ -56,6 +52,10 @@ impl<SC: StarkProtocolConfig<F = F>, S: AggregationSubCircuit> Circuit<SC>
     for DeferredVerifyCircuit<S>
 {
     fn airs(&self) -> Vec<AirRef<SC>> {
+        assert!(
+            self.def_hook_commit.is_none(),
+            "native application profiles cannot defer"
+        );
         let bus_inventory = self.verifier_circuit.bus_inventory();
         let next_bus_idx = self.verifier_circuit.next_bus_idx();
 
@@ -64,27 +64,19 @@ impl<SC: StarkProtocolConfig<F = F>, S: AggregationSubCircuit> Circuit<SC>
         let memory_merkle_commit_bus = MemoryMerkleCommitBus::new(next_bus_idx + 2);
         let output_val_bus = OutputValBus::new(next_bus_idx + 3);
         let output_commit_bus = OutputCommitBus::new(next_bus_idx + 4);
-        let def_acc_paths_bus = DeferralAccPathBus::new(next_bus_idx + 5);
-        let memory_merkle_roots_bus = DeferralMerkleRootsBus::new(next_bus_idx + 6);
 
         let verifier_pvs_air = DeferredVerifyPvsAir {
             public_values_bus: bus_inventory.public_values_bus,
             cached_commit_bus: bus_inventory.cached_commit_bus,
             pre_hash_bus: bus_inventory.pre_hash_bus,
-            range_bus: bus_inventory.range_checker_bus,
             poseidon2_compress_bus: bus_inventory.poseidon2_compress_bus,
-            hash_slice_subair: HashSliceSubAir {
-                compress_bus: bus_inventory.poseidon2_compress_bus,
-                permute_bus: bus_inventory.poseidon2_permute_bus,
-            },
             memory_merkle_commit_bus,
             output_val_bus,
             output_commit_bus,
             final_state_bus: bus_inventory.final_state_bus,
-            def_acc_paths_bus,
-            def_merkle_roots_bus: memory_merkle_roots_bus,
-            expected_internal_recursive_vk_commit: self.internal_recursive_vk_commit,
-            expected_def_hook_commit: self.def_hook_commit,
+            expected_native_vk_commit: self.native_vk_commit,
+            app_vm_commit: native_vm_commit(self.native_vk_commit)
+                .map(|f| p3_field::PrimeField32::as_canonical_u32(&f)),
             def_idx: self.def_idx,
         };
         let user_pvs_commit_air = UserPvsCommitValuesAir::new(
@@ -109,22 +101,19 @@ impl<SC: StarkProtocolConfig<F = F>, S: AggregationSubCircuit> Circuit<SC>
             def_idx: self.def_idx,
         };
 
-        let acc_paths_air = self.def_hook_commit.map(|_| {
-            Arc::new(DeferralAccMerklePathsAir::new(
-                bus_inventory.poseidon2_compress_bus,
-                def_acc_paths_bus,
-                memory_merkle_roots_bus,
-                self.memory_dimensions,
-            )) as AirRef<SC>
-        });
-
         [Arc::new(verifier_pvs_air) as AirRef<SC>]
             .into_iter()
             .chain([Arc::new(user_pvs_commit_air) as AirRef<SC>])
             .chain([Arc::new(user_pvs_memory_air) as AirRef<SC>])
             .chain(self.verifier_circuit.airs())
             .chain([Arc::new(output_commit_air) as AirRef<SC>])
-            .chain(acc_paths_air)
             .collect()
     }
+}
+
+/// Identity of the fixed native VK used by both the AIR and the external verifier.
+pub fn native_vm_commit(vk: VkCommitBytes) -> [F; 8] {
+    let cached: [F; 8] = vk.cached_commit.into();
+    let pre: [F; 8] = vk.vk_pre_hash.into();
+    openvm_recursion_circuit::utils::poseidon2_hash_slice([cached, pre].as_flattened()).0
 }

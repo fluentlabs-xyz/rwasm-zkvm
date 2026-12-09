@@ -18,6 +18,17 @@ pub struct Fragment {
     pub call_id: u32,
     pub executable_commit: Hash,
     pub proof_input_commit: Hash,
+    pub intermediate: Vec<Segment>,
+}
+/// One physical OpenVM segment. A logical interruption can span automatic trace cuts.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Segment {
+    pub initial: Boundary,
+    pub final_state: Boundary,
+    pub terminated: bool,
+    pub journal: Vec<u8>,
+    pub executable_commit: Hash,
+    pub proof_input_commit: Hash,
 }
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FrameFragments {
@@ -40,10 +51,29 @@ pub struct ContinuationStatement {
 }
 impl ContinuationStatement {
     pub fn digest(&self) -> Hash {
-        hash(b"rwasm/stf/continuation-statement/v1\0", self)
+        hash(b"rwasm/stf/continuation-statement/v2\0", self)
     }
 }
 impl Fragment {
+    pub fn segments(&self) -> impl Iterator<Item = Segment> + '_ {
+        self.intermediate
+            .iter()
+            .cloned()
+            .chain(core::iter::once(Segment {
+                initial: self
+                    .intermediate
+                    .last()
+                    .map_or(&self.initial, |s| &s.final_state)
+                    .clone(),
+                final_state: self.final_state.clone(),
+                terminated: self.terminated,
+                journal: self.journal.clone(),
+                executable_commit: self.executable_commit,
+                proof_input_commit: self.proof_input_commit,
+            }))
+    }
+}
+impl Segment {
     /// Exact byte output of the pinned continuation deferred-verifier circuit.
     /// Field elements have canonical four-byte little-endian encodings.
     pub fn proof_output(&self, vm: Hash) -> Vec<u8> {
@@ -118,18 +148,18 @@ pub fn transition_continuations(
                 "continuation program mismatch",
             )?;
             require(
-                fragment.journal.len() == 256 && fragment.journal[180..].iter().all(|&b| b == 0),
+                fragment.journal.len() == 128 && fragment.journal[116..].iter().all(|&b| b == 0),
                 "invalid continuation journal",
             )?;
             let journal = &fragment.journal;
-            let count = u32::from_le_bytes(journal[176..180].try_into().unwrap());
+            let count = u32::from_le_bytes(journal[80..84].try_into().unwrap());
             let expected_response = if index == 0 {
                 [0; 32]
             } else {
                 response_digest(&frame.calls[index - 1])?
             };
             require(
-                journal[144..176] == expected_response,
+                journal[84..116] == expected_response,
                 "resume response mismatch",
             )?;
             if index < frame.calls.len() {
@@ -144,11 +174,11 @@ pub fn transition_continuations(
                     "reused resume handle",
                 )?;
                 require(
-                    journal[64..96] == request.code_hash
-                        && journal[96..128] == keccak(&request.input)
-                        && journal[128..132] == (request.input.len() as u32).to_le_bytes()
-                        && journal[132..136] == request.state.to_le_bytes()
-                        && journal[136..144] == request.fuel_limit.to_le_bytes(),
+                    journal[0..32] == request.code_hash
+                        && journal[32..64] == keccak(&request.input)
+                        && journal[64..68] == (request.input.len() as u32).to_le_bytes()
+                        && journal[68..72] == request.state.to_le_bytes()
+                        && journal[72..80] == request.fuel_limit.to_le_bytes(),
                     "pending request mismatch",
                 )?;
             } else {
@@ -161,6 +191,21 @@ pub fn transition_continuations(
                     "completed outcome mismatch",
                 )?;
             }
+            let mut segment_previous = &fragment.initial;
+            for segment in &fragment.intermediate {
+                require(
+                    &segment.initial == segment_previous
+                        && segment.initial.program == segment.final_state.program
+                        && !segment.terminated
+                        && segment.journal.len() == 128,
+                    "invalid automatic segment boundary",
+                )?;
+                segment_previous = &segment.final_state;
+            }
+            require(
+                segment_previous.program == fragment.final_state.program,
+                "automatic segment program mismatch",
+            )?;
             verify(fragment, vm)?;
             previous = &fragment.final_state;
         }
@@ -190,7 +235,7 @@ pub fn transition_continuations(
         ContinuationStatement {
             transaction: input.transaction,
             transition: statement,
-            continuations: hash(b"rwasm/stf/continuations/v1\0", &input.frames),
+            continuations: hash(b"rwasm/stf/continuations/v2\0", &input.frames),
         },
         state,
     ))

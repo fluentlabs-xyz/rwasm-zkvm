@@ -208,7 +208,7 @@ impl General {
     }
     fn continuation_request(&mut self) -> Result<()> {
         let c = self.layout.exec.as_ref().unwrap().control.base;
-        self.continuation_digest(Some(c + 12), 0, c + 16, 96)?;
+        self.continuation_digest(Some(c + 12), 0, c + 16, 32)?;
         for i in 0..8 {
             self.l.scratch.clear();
             let guest = self.absolute_load(c + 8)?;
@@ -222,9 +222,9 @@ impl General {
                 self.imm(Shift::SLL, value, value, byte * 8)?;
                 self.op(Alu::OR, word, word, value);
             }
-            self.l.reveal(word, 64 + i as usize * 4);
+            self.l.reveal(word, i as usize * 4);
         }
-        for (cell, offset) in [(c + 16, 128), (c + 24, 132), (c + 32, 136), (c + 36, 140)] {
+        for (cell, offset) in [(c + 16, 64), (c + 24, 68), (c + 32, 72), (c + 36, 76)] {
             self.l.scratch.clear();
             let word = self.absolute_load(cell)?;
             self.l.reveal(word, offset);
@@ -235,7 +235,7 @@ impl General {
         // A wrap cannot silently erase calls.
         self.budget_exits.push(self.l.branch(Branch::BEQ, count, 0));
         self.absolute_store(c + 56, count)?;
-        self.l.reveal(count, 176);
+        self.l.reveal(count, 80);
         Ok(())
     }
     fn continuation_response(&mut self) -> Result<()> {
@@ -281,6 +281,6 @@ impl General {
         self.imm(Alu::ADD, dst, dst, 4)?;
         let again = self.l.branch(Branch::BNE, dst, end);
         self.l.patch_branch(again, here)?;
-        self.continuation_digest(None, e.tape.base, c + 60, 144)
+        self.continuation_digest(None, e.tape.base, c + 60, 84)
     }
 }

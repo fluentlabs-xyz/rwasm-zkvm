@@ -31,7 +31,7 @@ Root-only describes who owns the resume operation, not the resumed frame's depth
 ## Proof boundaries and response binding
 
 The continuation profile has its own code-identity domain, compiler-derived pause
-PCs, 256-byte public journal and locally generated OpenVM verifying key. Each
+PCs, 128-byte public journal and locally generated OpenVM verifying key. Each
 fragment authenticates the program commitment, initial/final PC and native memory
 roots. The roots cover registers, operand/call stacks, linear memory, tables,
 globals, fuel and pending syscall cells. The verifier reconstructs the initial
@@ -53,6 +53,31 @@ The prover may replay the **current fragment** for metering and trace generation
 as OpenVM normally does; it does not replay previously proved prefixes on resume.
 Fuel metering remains enabled for this untrusted application profile.
 
+## Prover preparation and snapshots
+
+The continuation-only circuit includes OpenVM's native Keccak-f extension. Absorption,
+Keccak padding, byte-range checks and the guest-visible hashing ABI stay the same;
+each permutation is constrained by the native Keccak AIR. Request and response
+commitments still use Keccak-256. The whole-frame circuit is unchanged.
+
+The 128-byte journal reuses bytes 0..64: pending code/input hashes at an interrupted
+boundary, or the final outcome at completion. Request length/selector/fuel occupy
+64..80, the call counter 80..84, the preceding response hash 84..116, and zero padding
+116..128. The native suspension flag and approved pause PC distinguish the meanings.
+The code identity and statement domains are version 2; rebuild the approved kernel
+and regenerate continuation receipts when upgrading from version 1.
+
+The prover caches executable commitments, discovery programs, preflight interpreter
+precomputation and initial boundaries in a cache bounded by `max_frames`. Its key
+binds the approved program and complete invocation. Metering snapshots copy only pages
+present in initial memory or touched by prior real traces. All other pages are zero;
+this preserves the complete memory image while avoiding copies of unused address
+space. Saved states remain opaque, and no snapshot hash replaces the native Merkle
+root. A pinned, opt-in [OpenVM witness-generation patch](../../vendor/openvm-circuit/PATCH.md)
+omits zero-valued initial Merkle chunks at their original indices. It preserves
+canonical zero subtree hashes, memory dimensions, AIRs and verifying keys; dense
+construction remains the default for the whole-frame and root profiles. Receipt proof buffers are moved into the scheduler without cloning.
+
 ## Root-owned `_resume`
 
 `RootSession` retains opaque saved states and issues `ResumeHandle { transaction,
@@ -72,10 +97,15 @@ than a Wasm root contract or a drop-in live-node runtime implementation.
 ## Recursive verification
 
 `crates/continuation-verifier` adapts the pinned OpenVM deferred STARK verifier.
-It accepts successful termination or native suspension and exposes the complete
-verified `VmPvs` boundary fields in its authenticated output, alongside executable,
-VM and public-journal commitments. Its verifier provenance, STARK verification,
-canonical field encodings and final-memory public-value opening checks are retained.
+It directly verifies each native application STARK and accepts successful termination
+or native suspension. Its fixed native verifying key authenticates the program-table
+commitment, connector PCs/status and Merkle memory roots. It exposes those boundary
+fields, executable/VM identity and the final-memory public-journal opening in its
+authenticated output. Canonical field encoding and STARK verification remain constrained.
+All obligations use one shared deferral aggregation tree; there is no separate
+leaf/internal application aggregation tree per interruption. Automatic trace splits
+retain their own proofs and journal openings, and the root checks every physical
+segment's continuity before accepting the logical interruption.
 The small adapter has separate circuit keys from the whole-frame verifier; its
 provenance and changes are recorded in its NOTICE.
 
@@ -108,3 +138,17 @@ This is an unaudited continuation/storage composition profile, not full chain bl
 validity, transaction authentication, trie state proofs or high-level CALL/CREATE
 routing. Fragment hashing and recursive verification add proving cost; the reported
 metrics separate application fragments, aggregation and root proof time.
+
+## Matched benchmark
+
+`RUSTC_WRAPPER= make bench-continuations` builds the approved kernels and runs the
+same shared-storage A → B → C fixture through both continuation and whole-frame
+provers. C reverts; B and A finish with storage/output value 4. Both paths perform
+eight storage and two application calls, with identical fuel and outcomes.
+
+The default is three samples per mode and eight Rayon workers. Each prove and verify
+runs in a fresh process, sequentially; order alternates between samples. Reports
+separate setup/keygen, full `prove()` and cold `verify()` API times, keep both matching
+ELFs/proofs, record machine/source hashes, and assert equality of requests, calls,
+outcomes, fuel and final snapshots. Pass `BENCH_ARGS="--samples 1 --threads 8"` for a
+single sample. Results are local CPU measurements, not a cross-machine throughput claim.

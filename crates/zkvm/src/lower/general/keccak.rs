@@ -53,6 +53,14 @@ impl General {
 
     pub(super) fn keccak_permutation(&mut self) -> Result<()> {
         let base = self.layout.fluent.as_ref().unwrap().crypto.base;
+        if self.native_keccak {
+            let pointer = self.tmp(Some(base))?;
+            self.l.emit(Instruction::from_usize(
+                openvm_keccak256_transpiler::KeccakfOpcode::KECCAKF.global_opcode(),
+                [pointer as usize, 0, 0, 1, 2, 0, 0],
+            ));
+            return Ok(());
+        }
         let bbase = base + 200;
         let cbase = base + 400;
         for rc in ROUNDS {

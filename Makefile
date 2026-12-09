@@ -2,7 +2,7 @@
 BENCH_THREADS ?= 8
 POWDR_CHECKOUT ?= artifacts/powdr-app/source
 BENCH_ARGS ?=
-.PHONY: help build clippy fmt check docs install test test-fast test-proofs check-test-groups fuzz demo bench bench-count bench-general bench-compare bench-app build-bench-app build-bench-openvm build-bench-powdr build-bench-opt bench-opt build-bench-fib32 bench-fib32 e2e e2e-full capacity crypto-full hello-world examples examples-full shared-state stf-kernel
+.PHONY: help build clippy fmt check docs install test test-fast test-proofs check-test-groups fuzz demo bench bench-count bench-general bench-compare bench-app build-bench-app build-bench-openvm build-bench-powdr build-bench-opt bench-opt build-bench-fib32 bench-fib32 e2e e2e-full capacity crypto-full hello-world examples examples-full shared-state stf-kernel bench-continuations
 
 help:
 	@echo "rWasm zkVM"
@@ -17,6 +17,7 @@ help:
 	@echo "  make bench-count    General-path instruction counts"
 	@echo "  make bench-general  General-path proof measurements"
 	@echo "  make bench-opt      Chess optimization ablations, with fresh verification"
+	@echo "  make bench-continuations  Matched A -> B -> C with authenticated interruptions"
 	@echo "  make bench-fib32    Pure 32-bit Fibonacci, IR/native/powdr comparison"
 	@echo "  make bench-app      Same chess app: rWasm, native OpenVM, SP1 and powdr-wasm"
 	@echo "  make bench-compare  Matched CPU comparison with the optional SP1 toolchain"
@@ -172,3 +173,8 @@ stf-kernel:
 
 shared-state:
 	$(MAKE) -C examples/shared-state prove
+
+# Each mode runs in a fresh process; only proof execution, not compilation/keygen, is compared.
+bench-continuations: stf-kernel
+	cargo build --release --locked -p continuation-comparison
+	python3 benchmarks/continuations/run.py $(BENCH_ARGS)

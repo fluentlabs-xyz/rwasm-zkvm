@@ -1,7 +1,7 @@
 //! Genuine application fragments composed by the root storage-transition proof.
 use crate::{
-    bridge::{bytes, cv, Bridge},
-    validate_frame_limits, witness, Hash, Outcome, Policy, RootSession, Snapshot, StfRequest,
+    bridge::Bridge, validate_frame_limits, witness, Hash, Outcome, Policy, RootSession, Snapshot,
+    StfRequest,
 };
 use anyhow::{ensure, Result};
 use rwasm_openvm::{
@@ -149,8 +149,9 @@ impl ContinuationStfProver {
             let program = self
                 .frames
                 .compile(&self.catalog, &witness::native_request(&frame.request))?;
-            let baseline = self.bridge.continuation_baseline(&self.frames, &program)?;
-            frame.executable_commit = bytes(baseline.app_exe_commit());
+            frame.executable_commit = self
+                .bridge
+                .continuation_executable_commit(&self.frames, &program)?;
             let mut entry = FrameFragments {
                 initial: boundary(self.frames.initial_boundary(&program)?),
                 pause_pcs: self.frames.pause_pcs(&program),
@@ -158,13 +159,11 @@ impl ContinuationStfProver {
             };
             for (receipt, call_id) in receipts {
                 native_segments += receipt.proof.per_segment.len();
-                let (proof, _) = cv(self.bridge.applications.prove_vm(receipt.proof))?;
-                let (mut fragment, result) =
-                    self.bridge.attach_fragment(&proof, baseline.clone())?;
+                let (mut fragment, packets, results) = self.bridge.attach_fragment(receipt)?;
                 fragment.call_id = call_id;
                 entry.fragments.push(fragment);
-                raw.push(result);
-                proofs.push(proof);
+                raw.extend(results);
+                proofs.extend(packets);
             }
             input.frames.push(entry);
         }
@@ -184,7 +183,7 @@ impl ContinuationStfProver {
         };
         let metrics = ContinuationMetrics {
             frames: receipt.frames.len(),
-            fragments: proofs.len(),
+            fragments: receipt.frames.iter().map(|f| f.fragments.len()).sum(),
             native_segments,
             application_ms,
             aggregation_ms,
@@ -206,11 +205,13 @@ impl ContinuationStfProver {
         let program = self
             .frames
             .compile(&self.catalog, &witness::native_request(request))?;
-        let baseline = self.bridge.continuation_baseline(&self.frames, &program)?;
+        let executable_commit = self
+            .bridge
+            .continuation_executable_commit(&self.frames, &program)?;
         let metadata = DerivedMetadata {
             initial: boundary(self.frames.initial_boundary(&program)?),
             pause_pcs: self.frames.pause_pcs(&program),
-            executable_commit: bytes(baseline.app_exe_commit()),
+            executable_commit,
         };
         let mut cache = self
             .metadata
@@ -268,7 +269,7 @@ impl ContinuationStfProver {
             );
             ensure!(
                 entry.fragments.len() == frame.calls.len() + 1
-                    && entry.fragments.iter().all(|f| f.journal.len() == 256),
+                    && entry.fragments.iter().all(|f| f.journal.len() == 128),
                 "invalid continuation fragment count/profile"
             );
             let metadata = self.derive_metadata(&frame.request)?;
@@ -291,7 +292,7 @@ impl ContinuationStfProver {
                 manifest: receipt.manifest.root(),
                 outcome: receipt.outcome.clone(),
             },
-            continuations: types::hash(b"rwasm/stf/continuations/v1\0", &receipt.frames),
+            continuations: types::hash(b"rwasm/stf/continuations/v2\0", &receipt.frames),
         };
         self.bridge.verify(&receipt.proof, statement.digest())?;
         Ok(statement)
@@ -329,8 +330,9 @@ impl Scheduler<'_, '_> {
         let mut event = self.session.exec(request)?;
         let outcome = loop {
             let call_id = event.handle.map_or(0, |h| h.call_id);
-            fragments.push((event.receipt.clone(), call_id));
-            match event.receipt.event {
+            let result = event.receipt.event.clone();
+            fragments.push((event.receipt, call_id));
+            match result {
                 ContinuationEvent::Complete(outcome) => break witness::outcome(&outcome),
                 ContinuationEvent::Interrupted(pending) => {
                     self.calls = self

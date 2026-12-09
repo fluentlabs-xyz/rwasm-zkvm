@@ -1,7 +1,7 @@
 [workspace]
-members = ["crates/zkvm", "crates/cli", "benchmarks/native", "examples/apps", "examples/nested-exec", "crates/continuation-verifier", "crates/stf-types", "crates/stf", "examples/shared-state"]
+members = ["crates/zkvm", "crates/cli", "benchmarks/native", "benchmarks/continuations", "examples/apps", "examples/nested-exec", "crates/continuation-verifier", "crates/stf-types", "crates/stf", "examples/shared-state"]
 default-members = ["crates/zkvm", "crates/cli"]
-exclude = ["crates/stf/guest", "examples/apps/guests", "examples/hello-world", "benchmarks/sp1/program", "benchmarks/sp1/host", "benchmarks/sp1-app/host", "benchmarks/sp1-app/program", "benchmarks/openvm-app/program", "benchmarks/powdr-app/program", "benchmarks/fib32/openvm"]
+exclude = ["vendor/openvm-circuit", "crates/stf/guest", "examples/apps/guests", "examples/hello-world", "benchmarks/sp1/program", "benchmarks/sp1/host", "benchmarks/sp1-app/host", "benchmarks/sp1-app/program", "benchmarks/openvm-app/program", "benchmarks/powdr-app/program", "benchmarks/fib32/openvm"]
 resolver = "2"
 
 [workspace.package]
@@ -23,6 +23,8 @@ anyhow = "1.0"
 postcard = { version = "1.1", features = ["alloc"] }
 openvm-circuit = { git = "https://github.com/openvm-org/openvm.git", rev = "05f3b73e7294fbb6d38155abafc98f1fe2bcfb73", default-features = false, features = ["parallel"] }
 openvm-instructions = { git = "https://github.com/openvm-org/openvm.git", rev = "05f3b73e7294fbb6d38155abafc98f1fe2bcfb73", default-features = false }
+openvm-keccak256-circuit = { git = "https://github.com/openvm-org/openvm.git", rev = "05f3b73e7294fbb6d38155abafc98f1fe2bcfb73", default-features = false }
+openvm-keccak256-transpiler = { git = "https://github.com/openvm-org/openvm.git", rev = "05f3b73e7294fbb6d38155abafc98f1fe2bcfb73", default-features = false }
 openvm-rv32im-circuit = { git = "https://github.com/openvm-org/openvm.git", rev = "05f3b73e7294fbb6d38155abafc98f1fe2bcfb73", default-features = false, features = ["parallel"] }
 openvm-build = { git = "https://github.com/openvm-org/openvm.git", rev = "05f3b73e7294fbb6d38155abafc98f1fe2bcfb73" }
 openvm-transpiler = { git = "https://github.com/openvm-org/openvm.git", rev = "05f3b73e7294fbb6d38155abafc98f1fe2bcfb73", default-features = false }
@@ -74,3 +76,7 @@ debug = "line-tables-only"
 # Every host crate uses the same canonical ISA and dependency graph.
 [patch.crates-io]
 rwasm = { git = "https://github.com/fluentlabs-xyz/rwasm.git", rev = "70629413bb4c155945d1010194a24e42c78db7c4" }
+
+# CPU witness-generation patch; AIRs, keys and the default dense profile are unchanged.
+[patch."https://github.com/openvm-org/openvm.git"]
+openvm-circuit = { path = "vendor/openvm-circuit" }

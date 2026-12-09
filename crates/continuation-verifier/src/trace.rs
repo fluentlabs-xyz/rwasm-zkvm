@@ -1,13 +1,8 @@
-use std::{borrow::Borrow, iter::once};
-
 use itertools::Itertools;
 use openvm_circuit::system::memory::{
     dimensions::MemoryDimensions, merkle::public_values::UserPublicValuesProof,
 };
-use openvm_continuations::circuit::{
-    deferral::DeferralMerkleProofs,
-    root::{def_paths, memory},
-};
+use openvm_continuations::circuit::{deferral::DeferralMerkleProofs, root::memory};
 use openvm_cpu_backend::CpuBackend;
 use openvm_poseidon2_air::POSEIDON2_WIDTH;
 use openvm_recursion_circuit::prelude::{DIGEST_SIZE, F, SC};
@@ -15,8 +10,6 @@ use openvm_stark_backend::{
     proof::Proof,
     prover::{AirProvingContext, ProverBackend},
 };
-use openvm_verify_stark_host::pvs::{DeferralPvs, DEF_PVS_AIR_ID};
-use p3_field::PrimeField32;
 
 use crate::{
     output::DeferralOutputCtx,
@@ -35,7 +28,7 @@ pub struct PreVerifierData<PB: ProverBackend> {
 
 // Trait used to remain generic in PB
 pub trait DeferredVerifyTraceGen<PB: ProverBackend, DC: Clone + Send + Sync> {
-    fn new(deferral_enabled: bool) -> Self;
+    fn new(deferral_enabled: bool, app_vm_commit: [F; 8]) -> Self;
 
     // Returns the AIR proving contexts, Poseidon2 and range inputs, and the data
     // needed to compute the DeferredVerifyPvsAir trace later
@@ -62,11 +55,15 @@ pub trait DeferredVerifyTraceGen<PB: ProverBackend, DC: Clone + Send + Sync> {
 
 pub struct DeferredVerifyTraceGenImpl {
     pub deferral_enabled: bool,
+    pub app_vm_commit: [F; 8],
 }
 
 impl DeferredVerifyTraceGen<CpuBackend<SC>, ()> for DeferredVerifyTraceGenImpl {
-    fn new(deferral_enabled: bool) -> Self {
-        Self { deferral_enabled }
+    fn new(deferral_enabled: bool, app_vm_commit: [F; 8]) -> Self {
+        Self {
+            deferral_enabled,
+            app_vm_commit,
+        }
     }
 
     fn pre_verifier_subcircuit_tracegen(
@@ -83,7 +80,7 @@ impl DeferredVerifyTraceGen<CpuBackend<SC>, ()> for DeferredVerifyTraceGenImpl {
             verifier_p2_compress_inputs,
             verifier_p2_permute_inputs,
             verifier_range_inputs,
-        ) = generate_record(proof);
+        ) = generate_record(proof, self.app_vm_commit);
         let (commit_ctx, commit_p2_inputs) =
             super::commit::generate_proving_ctx(user_pvs_proof.public_values.clone());
         let (memory_ctx, memory_p2_inputs) = memory::generate_proving_input(
@@ -100,41 +97,23 @@ impl DeferredVerifyTraceGen<CpuBackend<SC>, ()> for DeferredVerifyTraceGenImpl {
         } = super::output::generate_proving_ctx(
             verifier_pvs_record.app_exe_commit,
             verifier_pvs_record.app_vm_commit,
-            proof.public_values[openvm_verify_stark_host::pvs::VM_PVS_AIR_ID].as_slice(),
+            crate::extension::native_pvs(proof).as_slice(),
             user_pvs_proof.public_values.clone(),
             def_idx,
         );
 
-        let (paths_ctx, paths_p2_inputs) = if let Some(deferral_merkle_proofs) =
-            deferral_merkle_proofs
-        {
-            assert!(self.deferral_enabled);
-            let def_pvs: &DeferralPvs<_> = proof.public_values[DEF_PVS_AIR_ID].as_slice().borrow();
-            let depth = def_pvs.depth.as_canonical_u32() as usize;
-            let (acc_merkle_paths_ctx, acc_merkle_paths_p2_inputs) =
-                def_paths::generate_proving_input(
-                    def_pvs.initial_acc_hash,
-                    def_pvs.final_acc_hash,
-                    &deferral_merkle_proofs.initial_merkle_proof,
-                    &deferral_merkle_proofs.final_merkle_proof,
-                    memory_dimensions,
-                    depth,
-                    depth == 0,
-                );
-            (Some(acc_merkle_paths_ctx), acc_merkle_paths_p2_inputs)
-        } else {
-            assert!(!self.deferral_enabled);
-            (None, vec![])
-        };
+        assert!(
+            deferral_merkle_proofs.is_none() && !self.deferral_enabled,
+            "native applications cannot defer"
+        );
 
         PreVerifierData {
             pre_verifier_ctxs: [commit_ctx, memory_ctx],
-            post_verifier_ctxs: once(output_ctx).chain(paths_ctx).collect_vec(),
+            post_verifier_ctxs: vec![output_ctx],
             poseidon2_compress_inputs: verifier_p2_compress_inputs
                 .into_iter()
                 .chain(commit_p2_inputs)
                 .chain(memory_p2_inputs)
-                .chain(paths_p2_inputs)
                 .collect_vec(),
             poseidon2_permute_inputs: verifier_p2_permute_inputs
                 .into_iter()

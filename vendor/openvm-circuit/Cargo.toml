@@ -1,0 +1,76 @@
+[package]
+"name" = "openvm-circuit"
+"description" = "OpenVM circuits"
+"version" = "2.1.0"
+"authors" = ["OpenVM Authors"]
+"edition" = "2021"
+"rust-version" = "1.91.1"
+"homepage" = "https://openvm.dev"
+"repository" = "https://github.com/openvm-org/"
+"license" = "MIT OR Apache-2.0"
+
+[dependencies]
+"p3-baby-bear" = { "version" = "=0.4.3", "default-features" = false }
+"p3-field" = { "version" = "=0.4.3", "default-features" = false }
+"openvm-poseidon2-air" = { "version" = "2.1.0", "default-features" = false, "git" = "https://github.com/openvm-org/openvm.git", "rev" = "05f3b73e7294fbb6d38155abafc98f1fe2bcfb73" }
+"openvm-circuit-primitives" = { "version" = "2.1.0", "default-features" = false, "git" = "https://github.com/openvm-org/openvm.git", "rev" = "05f3b73e7294fbb6d38155abafc98f1fe2bcfb73" }
+"openvm-circuit-primitives-derive" = { "version" = "2.1.0", "default-features" = false, "git" = "https://github.com/openvm-org/openvm.git", "rev" = "05f3b73e7294fbb6d38155abafc98f1fe2bcfb73" }
+"openvm-circuit-derive" = { "version" = "2.1.0", "default-features" = false, "git" = "https://github.com/openvm-org/openvm.git", "rev" = "05f3b73e7294fbb6d38155abafc98f1fe2bcfb73" }
+"openvm-instructions" = { "version" = "2.1.0", "default-features" = false, "git" = "https://github.com/openvm-org/openvm.git", "rev" = "05f3b73e7294fbb6d38155abafc98f1fe2bcfb73" }
+"openvm-stark-backend" = { "version" = "2.1.0", "git" = "https://github.com/openvm-org/stark-backend.git", "tag" = "v2.1.0", "default-features" = false }
+"openvm-stark-sdk" = { "version" = "2.1.0", "git" = "https://github.com/openvm-org/stark-backend.git", "tag" = "v2.1.0", "default-features" = false, "optional" = true, "features" = ["cpu-backend"] }
+"openvm-cpu-backend" = { "version" = "2.1.0", "git" = "https://github.com/openvm-org/stark-backend.git", "tag" = "v2.1.0", "default-features" = false }
+"openvm-cuda-common" = { "version" = "2.1.0", "git" = "https://github.com/openvm-org/stark-backend.git", "tag" = "v2.1.0", "default-features" = false, "optional" = true }
+"openvm-cuda-backend" = { "version" = "2.1.0", "git" = "https://github.com/openvm-org/stark-backend.git", "tag" = "v2.1.0", "default-features" = false, "optional" = true }
+"itertools" = { "version" = "0.14.0", "default-features" = false }
+"tracing" = { "version" = "0.1.40" }
+"derive-new" = { "version" = "0.6.0" }
+"derive_more" = { "version" = "1.0.0", "features" = ["display", "from"], "default-features" = false }
+"backtrace" = { "version" = "0.3.71" }
+"rand" = { "version" = "0.9.2", "default-features" = false, "features" = ["std", "os_rng", "std_rng"] }
+"serde" = { "version" = "1.0.201", "default-features" = false, "features" = ["derive"] }
+"serde-big-array" = { "version" = "0.5.1" }
+"metrics" = { "version" = "0.23.0", "optional" = true }
+"thiserror" = { "version" = "1.0.65" }
+"rustc-hash" = { "version" = "2.0.0" }
+"eyre" = { "version" = "0.6.12" }
+"static_assertions" = { "version" = "1.1.0" }
+"getset" = { "version" = "0.1.3" }
+"dashmap" = { "version" = "6.1.0" }
+"cfg-if" = { "version" = "1.0.0" }
+"libloading" = { "version" = "0.8", "optional" = true }
+"tempfile" = { "version" = "3.13.0", "optional" = true }
+"abi_stable" = { "version" = "0.11.3" }
+"bytesize" = { "version" = "2.0" }
+
+[build-dependencies]
+"openvm-cuda-builder" = { "version" = "2.1.0", "git" = "https://github.com/openvm-org/stark-backend.git", "tag" = "v2.1.0", "default-features" = false, "optional" = true }
+
+[dev-dependencies]
+"test-case" = { "version" = "3.3.1" }
+"openvm-stark-backend" = { "version" = "2.1.0", "git" = "https://github.com/openvm-org/stark-backend.git", "tag" = "v2.1.0", "default-features" = false, "features" = ["test-utils"] }
+"openvm-stark-sdk" = { "version" = "2.1.0", "git" = "https://github.com/openvm-org/stark-backend.git", "tag" = "v2.1.0", "default-features" = false, "features" = ["cpu-backend"] }
+"openvm-circuit" = { "path" = ".", "default-features" = false, "features" = ["test-utils"] }
+
+[features]
+"default" = ["parallel", "jemalloc"]
+"parallel" = ["openvm-stark-backend/parallel", "dashmap/rayon", "openvm-stark-sdk?/parallel", "openvm-cpu-backend/parallel", "openvm-circuit-primitives/parallel"]
+"metrics" = ["dep:metrics", "openvm-stark-backend/metrics", "openvm-stark-sdk?/metrics"]
+"perf-metrics" = ["metrics"]
+"basic-memory" = []
+"stark-debug" = []
+"test-utils" = ["dep:openvm-stark-sdk", "openvm-stark-backend/test-utils"]
+"tco" = ["openvm-circuit-derive/tco"]
+"aot" = ["dep:libloading", "openvm-circuit-derive/aot", "dep:tempfile"]
+"unprotected" = []
+"mimalloc" = ["openvm-stark-backend/mimalloc"]
+"jemalloc" = ["openvm-stark-backend/jemalloc"]
+"jemalloc-prof" = ["openvm-stark-backend/jemalloc-prof"]
+"cuda" = ["dep:openvm-stark-sdk", "openvm-circuit-primitives/cuda", "dep:openvm-cuda-common", "dep:openvm-cuda-backend", "dep:openvm-cuda-builder"]
+"touchemall" = ["cuda", "openvm-circuit-primitives/touchemall", "openvm-cuda-backend/touchemall", "openvm-cuda-common/touchemall"]
+
+[target."cfg(any(unix, windows))".dependencies]
+"memmap2" = { "version" = "0.9.5" }
+
+[target."cfg(target_os = \"linux\")".dependencies]
+"libc" = { "version" = "0.2.175" }

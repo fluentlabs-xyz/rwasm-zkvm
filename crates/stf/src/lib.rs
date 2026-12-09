@@ -169,7 +169,12 @@ impl StfProver {
                 .prove(&program, witness::native_outcome(&frame.outcome))?;
             applications.push(metrics);
             let start = Instant::now();
-            let (proof, _) = cv(self.bridge.applications.prove_vm(receipt.proof))?;
+            let (proof, _) = cv(self
+                .bridge
+                .applications
+                .as_ref()
+                .unwrap()
+                .prove_vm(receipt.proof))?;
             let (commit, result) = self.bridge.attach(&proof, baseline)?;
             application_aggregation_ms += start.elapsed().as_secs_f64() * 1000.0;
             frame.proof_input_commit = commit;

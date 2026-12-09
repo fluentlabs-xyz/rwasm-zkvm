@@ -29,5 +29,5 @@ pub use frame::{ConditionalFrame, FrameProver, NativeFrame, NativeFrameEvent};
 
 pub use continuation::{
     ContinuationBoundary, ContinuationEvent, ContinuationProgram, ContinuationProver,
-    InterruptionReceipt, SuspendedFrame,
+    InterruptionReceipt, SuspendedFrame, CONTINUATION_PUBLIC_VALUES,
 };

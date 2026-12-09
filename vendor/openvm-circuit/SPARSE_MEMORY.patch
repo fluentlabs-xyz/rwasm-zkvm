@@ -1,0 +1,101 @@
+--- a/src/arch/config.rs
++++ b/src/arch/config.rs
+@@ -170,6 +170,10 @@
+ 
+ #[derive(Debug, Serialize, Deserialize, Clone, new)]
+ pub struct MemoryConfig {
++    /// Host-only sparse initial-tree construction. Does not change AIRs or memory roots.
++    #[serde(skip)]
++    #[new(value = "false")]
++    pub sparse_initial_memory: bool,
+     /// The maximum height of the address space. This means the trie has `addr_space_height` layers
+     /// for searching the address space. The allowed address spaces are those in the range `[1,
+     /// 1 + 2^addr_space_height)` where it starts from 1 to not allow address space 0 in memory.
+--- a/src/arch/vm.rs
++++ b/src/arch/vm.rs
+@@ -1339,7 +1339,7 @@
+     memory_config: &MemoryConfig,
+     init_memory: &SparseMemoryImage,
+ ) -> GuestMemory {
+-    let mut inner = AddressMap::new(memory_config.addr_spaces.clone());
++    let mut inner = AddressMap::from_mem_config(memory_config);
+     inner.set_from_sparse(init_memory);
+     GuestMemory::new(inner)
+ }
+--- a/src/system/memory/online.rs
++++ b/src/system/memory/online.rs
+@@ -134,6 +134,7 @@
+     pub mem: Vec<M>,
+     /// Host configuration for each address space.
+     pub config: Vec<AddressSpaceHostConfig>,
++    pub sparse_initial_memory: bool,
+ }
+ 
+ impl Default for AddressMap {
+@@ -149,11 +150,17 @@
+             .iter()
+             .map(|config| M::new(config.num_cells.checked_mul(config.layout.size()).unwrap()))
+             .collect();
+-        Self { mem, config }
++        Self {
++            mem,
++            config,
++            sparse_initial_memory: false,
++        }
+     }
+ 
+     pub fn from_mem_config(mem_config: &MemoryConfig) -> Self {
+-        Self::new(mem_config.addr_spaces.clone())
++        let mut memory = Self::new(mem_config.addr_spaces.clone());
++        memory.sparse_initial_memory = mem_config.sparse_initial_memory;
++        memory
+     }
+ 
+     #[inline(always)]
+--- a/src/system/memory/merkle/mod.rs
++++ b/src/system/memory/merkle/mod.rs
+@@ -81,6 +81,33 @@
+             let cell_size = addr_space_layout.size();
+             debug_assert_eq!(PAGE_SIZE % (cell_size * N), 0);
+ 
++            if memory.sparse_initial_memory {
++                // Absent nodes in MerkleTree are the canonical all-zero subtree at
++                // their original index. Keep indices; omit only zero-valued chunks.
++                return space_mem
++                    .par_chunks(PAGE_SIZE)
++                    .enumerate()
++                    .filter(|(_, page)| page.iter().any(|&byte| byte != 0))
++                    .flat_map_iter(|(page_idx, page)| {
++                        page.chunks_exact(cell_size * N).enumerate().filter_map(
++                            move |(chunk, bytes)| {
++                                let idx = (page_idx * PAGE_SIZE) / (cell_size * N) + chunk;
++                                if idx >= (1 << md.address_height)
++                                    || bytes.iter().all(|&byte| byte == 0)
++                                {
++                                    return None;
++                                }
++                                let values = array::from_fn(|i| unsafe {
++                                    addr_space_layout
++                                        .to_field(&bytes[i * cell_size..(i + 1) * cell_size])
++                                });
++                                Some((md.label_to_index((as_idx as u32, idx as u32)), values))
++                            },
++                        )
++                    })
++                    .collect::<Vec<_>>();
++            }
++
+             let num_nonzero_pages = space_mem
+                 .par_chunks(PAGE_SIZE)
+                 .enumerate()
+--- a/src/system/program/trace.rs
++++ b/src/system/program/trace.rs
+@@ -84,7 +84,7 @@
+     exe: &VmExe<F>,
+     memory_config: &MemoryConfig,
+ ) -> [F; CHUNK] {
+-    let mut memory_image = AddressMap::new(memory_config.addr_spaces.clone());
++    let mut memory_image = AddressMap::from_mem_config(memory_config);
+     memory_image.set_from_sparse(&exe.init_memory);
+     MerkleTree::from_memory(&memory_image, &memory_config.memory_dimensions(), hasher).root()
+ }

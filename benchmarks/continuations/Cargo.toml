@@ -1,0 +1,11 @@
+[package]
+name = "continuation-comparison"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+rwasm-stf.workspace = true
+serde_json.workspace = true
+shared-state = { path = "../../examples/shared-state" }

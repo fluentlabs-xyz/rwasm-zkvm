@@ -10,3 +10,5 @@
 /benchmarks/openvm-app/*/target/
 /benchmarks/powdr-app/*/target/
 /benchmarks/powdr-app/__pycache__/
+
+/benchmarks/continuations/__pycache__/

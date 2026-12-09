@@ -1,86 +1,72 @@
-use std::borrow::Borrow;
-
+//! Native proof deferral encoding. Each job retains its own PC, memory and public journal.
 use eyre::Result;
 use itertools::Itertools;
 use openvm_circuit::{
     arch::{
-        deferral::{DeferralState, OutputRaw},
-        hasher::poseidon2::vm_poseidon2_hasher,
+        hasher::poseidon2::vm_poseidon2_hasher, CONNECTOR_AIR_ID, MERKLE_AIR_ID, PROGRAM_AIR_ID,
+        PROGRAM_CACHED_TRACE_INDEX,
     },
-    system::program::trace::compute_exe_commit,
+    system::{
+        connector::VmConnectorPvs, memory::merkle::MemoryMerklePvs,
+        program::trace::compute_exe_commit,
+    },
 };
-use openvm_continuations::{
-    circuit::utils::vk_commit_components, utils::poseidon2_input_to_digests,
-};
-use openvm_deferral_circuit::{
-    generate_deferral_results, poseidon2::deferral_poseidon2_chip, RawDeferralResult,
-};
+use openvm_continuations::utils::poseidon2_input_to_digests;
+use openvm_deferral_circuit::RawDeferralResult;
 use openvm_recursion_circuit::utils::poseidon2_hash_slice;
-use openvm_stark_backend::{
-    codec::Decode, p3_field::PrimeField32, verifier::verify, TranscriptHistory,
-};
+use openvm_stark_backend::{p3_field::PrimeField32, verifier::verify, TranscriptHistory};
 use openvm_stark_sdk::config::baby_bear_poseidon2::{
     default_duplex_sponge_recorder, poseidon2_compress_with_capacity,
     BabyBearPoseidon2Config as SC, Digest, F,
 };
-use openvm_verify_stark_host::{
-    pvs::{VerifierBasePvs, VmPvs, VERIFIER_PVS_AIR_ID, VM_PVS_AIR_ID},
-    vk::VmStarkVerifyingKey,
-    VmStarkProof,
-};
+use openvm_verify_stark_host::{pvs::VmPvs, VmStarkProof};
+use std::borrow::Borrow;
 
-///////////////////////////////////////////////////////////////////////////////
-/// DEFERRAL FN IMPLEMENTATION
-///////////////////////////////////////////////////////////////////////////////
-pub fn verify_stark_deferral_fn(encoded_proof: &[u8]) -> OutputRaw {
-    let proof = VmStarkProof::decode_from_bytes(encoded_proof).unwrap();
-    output_raw_from_proof(&proof)
+pub fn native_pvs(proof: &openvm_stark_backend::proof::Proof<SC>) -> VmPvs<F> {
+    let connector: &VmConnectorPvs<F> = proof.public_values[CONNECTOR_AIR_ID].as_slice().borrow();
+    let memory: &MemoryMerklePvs<F, 8> = proof.public_values[MERKLE_AIR_ID].as_slice().borrow();
+    VmPvs {
+        program_commit: proof.trace_vdata[PROGRAM_AIR_ID]
+            .as_ref()
+            .unwrap()
+            .cached_commitments[PROGRAM_CACHED_TRACE_INDEX],
+        initial_pc: connector.initial_pc,
+        final_pc: connector.final_pc,
+        exit_code: connector.exit_code,
+        is_terminate: connector.is_terminate,
+        initial_root: memory.initial_root,
+        final_root: memory.final_root,
+    }
 }
-
-fn output_raw_from_proof(proof: &VmStarkProof) -> OutputRaw {
-    // get (app_exe_commit, app_vm_commit, public values)
-    let (base_pvs_slice, _) = proof.inner.public_values[VERIFIER_PVS_AIR_ID]
-        .as_slice()
-        .split_at(VerifierBasePvs::<u8>::width());
-    let verifier_pvs: &VerifierBasePvs<F> = base_pvs_slice.borrow();
-    let vm_pvs: &VmPvs<F> = proof.inner.public_values[VM_PVS_AIR_ID].as_slice().borrow();
-
-    let app_exe_commit = compute_exe_commit(
+fn output_raw_from_proof(proof: &VmStarkProof, app_vm_commit: Digest) -> Vec<u8> {
+    let pvs = native_pvs(&proof.inner);
+    let exe = compute_exe_commit(
         &vm_poseidon2_hasher(),
-        &vm_pvs.program_commit,
-        &vm_pvs.initial_root,
-        vm_pvs.initial_pc,
+        &pvs.program_commit,
+        &pvs.initial_root,
+        pvs.initial_pc,
     );
-    let app_vm_commit =
-        poseidon2_hash_slice(&vk_commit_components(verifier_pvs).into_flattened()).0;
-
-    let output_f = app_exe_commit
+    let fields = exe
         .into_iter()
         .chain(app_vm_commit)
-        .chain(vm_pvs.as_slice().iter().copied())
+        .chain(pvs.as_slice().iter().copied())
         .chain(proof.user_pvs_proof.public_values.iter().copied())
         .collect_vec();
-    f_slice_to_bytes(&output_f)
+    f_slice_to_bytes(&fields)
 }
-
 fn f_slice_to_bytes(slice: &[F]) -> Vec<u8> {
-    let mut output = Vec::with_capacity(size_of_val(slice));
-    for value in slice {
-        let bytes = value.as_canonical_u32().to_le_bytes();
-        output.extend_from_slice(&bytes);
-    }
-    output
+    slice
+        .iter()
+        .flat_map(|v| v.as_canonical_u32().to_le_bytes())
+        .collect()
 }
-
-///////////////////////////////////////////////////////////////////////////////
-/// DEFERRAL STATE GENERATION
-///////////////////////////////////////////////////////////////////////////////
 pub fn get_raw_deferral_results(
-    vk: &VmStarkVerifyingKey,
+    vk: &openvm_stark_backend::keygen::types::MultiStarkVerifyingKey<SC>,
+    app_vm_commit: Digest,
     proofs: &[VmStarkProof],
     cached_commit: Digest,
 ) -> Result<Vec<RawDeferralResult>> {
-    let config = SC::default_from_params(vk.mvk.inner.params.clone());
+    let config = SC::default_from_params(vk.inner.params.clone());
 
     proofs
         .iter()
@@ -88,7 +74,7 @@ pub fn get_raw_deferral_results(
             // Boundary policy is constrained by the adapter AIR and root kernel.
 
             let mut ts = default_duplex_sponge_recorder();
-            verify(&config, &vk.mvk, &proof.inner, &mut ts)?;
+            verify(&config, vk, &proof.inner, &mut ts)?;
 
             let final_ts_state = *ts.into_log().perm_results().last().unwrap();
             let (left_ts, right_ts) = poseidon2_input_to_digests(final_ts_state);
@@ -98,20 +84,8 @@ pub fn get_raw_deferral_results(
 
             Ok(RawDeferralResult {
                 input: f_slice_to_bytes(&input_commit),
-                output_raw: output_raw_from_proof(proof),
+                output_raw: output_raw_from_proof(proof, app_vm_commit),
             })
         })
         .collect()
-}
-
-pub fn get_deferral_state(
-    vk: &VmStarkVerifyingKey,
-    proofs: &[VmStarkProof],
-    cached_commit: Digest,
-    deferral_idx: u32,
-) -> Result<DeferralState> {
-    let raw_results = get_raw_deferral_results(vk, proofs, cached_commit)?;
-    let results =
-        generate_deferral_results(raw_results, deferral_idx, &deferral_poseidon2_chip::<F>());
-    Ok(DeferralState::new(results))
 }

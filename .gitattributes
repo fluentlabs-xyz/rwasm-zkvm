@@ -1,0 +1,3 @@
+
+# Keep upstream formatting and literal unified-diff context in the vendored crate.
+vendor/openvm-circuit/** -whitespace

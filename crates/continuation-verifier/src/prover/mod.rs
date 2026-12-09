@@ -112,7 +112,7 @@ where
 
     pub fn new<E: StarkEngine<SC = SC, PB = PB>>(
         child_vk: Arc<MultiStarkVerifyingKey<SC>>,
-        internal_recursive_cached_commit: CommitBytes,
+        native_cached_commit: CommitBytes,
         system_params: SystemParams,
         memory_dimensions: MemoryDimensions,
         num_user_pvs: usize,
@@ -135,14 +135,14 @@ where
             },
         );
         let engine = E::new(system_params);
-        let internal_recursive_vk_commit = VkCommitBytes {
-            cached_commit: internal_recursive_cached_commit,
+        let native_vk_commit = VkCommitBytes {
+            cached_commit: native_cached_commit,
             vk_pre_hash: child_vk.pre_hash.into(),
         };
         let child_vk_pcs_data = verifier_circuit.commit_child_vk(&engine, &child_vk);
         let circuit = Arc::new(DeferredVerifyCircuit::new(
             Arc::new(verifier_circuit),
-            internal_recursive_vk_commit,
+            native_vk_commit,
             def_hook_commit,
             memory_dimensions,
             num_user_pvs,
@@ -152,7 +152,10 @@ where
         Self {
             pk: Arc::new(pk),
             vk: Arc::new(vk),
-            agg_node_tracegen: T::new(def_hook_commit.is_some()),
+            agg_node_tracegen: T::new(
+                def_hook_commit.is_some(),
+                crate::native_vm_commit(native_vk_commit),
+            ),
             child_vk,
             child_vk_pcs_data,
             circuit,
@@ -162,7 +165,7 @@ where
     #[allow(clippy::too_many_arguments)]
     pub fn from_pk<E: StarkEngine<SC = SC, PB = PB>>(
         child_vk: Arc<MultiStarkVerifyingKey<SC>>,
-        internal_recursive_cached_commit: CommitBytes,
+        native_cached_commit: CommitBytes,
         pk: Arc<MultiStarkProvingKey<SC>>,
         memory_dimensions: MemoryDimensions,
         num_user_pvs: usize,
@@ -183,8 +186,8 @@ where
                 has_cached: true,
             },
         );
-        let internal_recursive_vk_commit = VkCommitBytes {
-            cached_commit: internal_recursive_cached_commit,
+        let native_vk_commit = VkCommitBytes {
+            cached_commit: native_cached_commit,
             vk_pre_hash: child_vk.pre_hash.into(),
         };
         let engine = E::new(pk.params.clone());
@@ -193,7 +196,7 @@ where
         // or else the generated proof will be incorrect.
         let circuit = Arc::new(DeferredVerifyCircuit::new(
             Arc::new(verifier_circuit),
-            internal_recursive_vk_commit,
+            native_vk_commit,
             def_hook_commit,
             memory_dimensions,
             num_user_pvs,
@@ -203,7 +206,10 @@ where
         Self {
             pk,
             vk,
-            agg_node_tracegen: T::new(def_hook_commit.is_some()),
+            agg_node_tracegen: T::new(
+                def_hook_commit.is_some(),
+                crate::native_vm_commit(native_vk_commit),
+            ),
             child_vk,
             child_vk_pcs_data,
             circuit,
@@ -264,7 +270,7 @@ where
             .expect("failed to decode verify-stark deferral proving aux");
         Self::new(DeferredVerifyProver::from_pk::<E>(
             aux.child_vk,
-            aux.internal_recursive_cached_commit,
+            aux.native_cached_commit,
             pk.base_pk,
             aux.memory_dimensions,
             aux.num_user_pvs,
@@ -276,11 +282,7 @@ where
     fn get_pk(&self) -> Arc<DeferralCircuitProverKey<SC>> {
         let aux = DeferralVerifyProvingAux {
             child_vk: self.prover.child_vk.clone(),
-            internal_recursive_cached_commit: self
-                .prover
-                .circuit
-                .internal_recursive_vk_commit
-                .cached_commit,
+            native_cached_commit: self.prover.circuit.native_vk_commit.cached_commit,
             memory_dimensions: self.prover.circuit.memory_dimensions,
             num_user_pvs: self.prover.circuit.num_user_pvs,
             def_hook_commit: self.prover.circuit.def_hook_commit,
@@ -322,7 +324,7 @@ where
 #[derive(Clone, Serialize, Deserialize)]
 struct DeferralVerifyProvingAux {
     child_vk: Arc<MultiStarkVerifyingKey<SC>>,
-    internal_recursive_cached_commit: CommitBytes,
+    native_cached_commit: CommitBytes,
     memory_dimensions: MemoryDimensions,
     num_user_pvs: usize,
     def_hook_commit: Option<CommitBytes>,

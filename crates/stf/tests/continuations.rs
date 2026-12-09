@@ -38,7 +38,7 @@ fn abc_storage_interruptions_resume_only_at_root_with_one_recursive_proof() -> R
         match case {
             0 => changed.frames[0].fragments[0].final_state.memory_root[0] ^= 1,
             1 => changed.frames[1].fragments[1].initial.pc ^= 4,
-            2 => changed.frames[0].fragments[1].journal[144] ^= 1,
+            2 => changed.frames[0].fragments[1].journal[84] ^= 1,
             3 => changed.frames[1].fragments[0].call_id = changed.frames[0].fragments[0].call_id,
             4 => {
                 changed.frames[0].fragments.remove(0);
@@ -47,7 +47,7 @@ fn abc_storage_interruptions_resume_only_at_root_with_one_recursive_proof() -> R
             6 => changed.frames[2].initial.program[0] ^= 1,
             7 => changed.manifest.frames[0].calls[0].outcome.output.push(1),
             8 => changed.frames[0].fragments[0].terminated = true,
-            9 => changed.frames[0].fragments[0].journal[176] ^= 1,
+            9 => changed.frames[0].fragments[0].journal[80] ^= 1,
             10 => {
                 changed.proof.pop();
             }
@@ -157,5 +157,81 @@ fn root_resume_handles_are_single_use_scoped_and_renewed() -> Result<()> {
     assert!(matches!(last.receipt.event, ContinuationEvent::Complete(_)));
     assert!(last.handle.is_none() && root.is_complete());
     assert!(root.resume(second_handle, &answer).is_err());
+    Ok(())
+}
+
+#[test]
+fn native_deferral_authenticates_public_journal_and_boundary() -> Result<()> {
+    use openvm_recursion_circuit::batch_constraint::commit_child_vk;
+    use openvm_stark_backend::{p3_field::PrimeCharacteristicRing, StarkEngine};
+    use openvm_stark_sdk::config::baby_bear_poseidon2::{BabyBearPoseidon2CpuEngine as Engine, F};
+    use rwasm_continuation_verifier::{
+        default_verify_stark_circuit_params, prover::DeferredVerifyCpuProver,
+    };
+    use rwasm_openvm::{ContinuationProver, ModuleCatalog, StatelessRequest};
+    use std::{
+        panic::{catch_unwind, AssertUnwindSafe},
+        sync::Arc,
+    };
+    let wasm = wat::parse_str(
+        r#"(module
+        (import "fluentbase_v1preview" "_exec" (func $exec (param i32 i32 i32 i32 i32) (result i32)))
+        (memory 1)
+        (func (export "main") i32.const 0 i32.const 32 i32.const 0 i32.const 0 i32.const 0 call $exec drop))"#,
+    )?;
+    let mut catalog = ModuleCatalog::default();
+    let code_hash = catalog.insert(&wasm, &[(0, "main")])?;
+    let mut frames = ContinuationProver::new(Default::default())?;
+    let program = frames.compile(
+        &catalog,
+        &StatelessRequest {
+            code_hash,
+            input: vec![],
+            state: 0,
+            fuel_limit: 10000,
+        },
+    )?;
+    let (_, receipt) = frames.start(&program)?;
+    frames.verify(&program, &receipt, None)?;
+    assert_eq!(receipt.proof.per_segment.len(), 1);
+    let vk = Arc::new(frames.verifying_key());
+    let engine: Engine = Engine::new(vk.inner.params.clone());
+    let cached = commit_child_vk(&engine, &vk, true).commitment.into();
+    let params = default_verify_stark_circuit_params();
+    let verifier = DeferredVerifyCpuProver::new::<Engine>(
+        vk,
+        cached,
+        params.clone(),
+        frames.config().system.memory_config.memory_dimensions(),
+        128,
+        None,
+        0,
+    );
+    let native = receipt.proof.per_segment[0].clone();
+    let opening = receipt.proof.user_public_values;
+    let proof = verifier
+        .prove_no_def::<Engine>(native.clone(), &opening)
+        .map_err(|e| anyhow::anyhow!("{e:#}"))?;
+    let engine: Engine = Engine::new(params);
+    engine.verify(&verifier.get_vk(), &proof)?;
+    for case in 0..3 {
+        let mut changed = opening.clone();
+        let mut changed_native = native.clone();
+        match case {
+            0 => changed.public_values[0] += F::ONE,
+            1 => changed.proof[0][0] += F::ONE,
+            _ => changed_native.public_values[openvm_circuit::arch::CONNECTOR_AIR_ID][0] += F::ONE,
+        }
+        // Debug builds reject during constraint checking; release builds must produce
+        // either an error or a proof rejected by the independently constructed verifier.
+        if let Ok(Ok(proof)) = catch_unwind(AssertUnwindSafe(|| {
+            verifier.prove_no_def::<Engine>(changed_native, &changed)
+        })) {
+            assert!(
+                engine.verify(&verifier.get_vk(), &proof).is_err(),
+                "accepted native deferral tamper {case}"
+            );
+        }
+    }
     Ok(())
 }

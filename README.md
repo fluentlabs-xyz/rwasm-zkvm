@@ -57,6 +57,7 @@ make -C examples/hello-world prove   # stateless Hello, World!
 make -C examples/nested-exec prove   # A → B → C, three real proofs and fresh verification
 make -C examples/shared-state prove  # shared storage, nested rollback, recursive STF proof
 make -C examples/shared-state continuations  # proofs at each _exec interruption
+make bench-continuations                    # matched A -> B -> C proof comparison
 make -C examples/apps chess         # FEN/SAN checkmate validation
 make -C examples/apps hashes        # SHA-256 and Keccak
 make -C examples/apps test-full     # prove and verify all 14 application scenarios

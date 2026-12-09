@@ -1152,6 +1152,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3d52eff69cd5e647efe296129160853a42795992097e8af39800e1060caeea9b"
 
 [[package]]
+name = "continuation-comparison"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "rwasm-stf",
+ "serde_json",
+ "shared-state",
+]
+
+[[package]]
 name = "convert_case"
 version = "0.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3692,7 +3702,6 @@ dependencies = [
 [[package]]
 name = "openvm-circuit"
 version = "2.1.0"
-source = "git+https://github.com/openvm-org/openvm.git?rev=05f3b73e7294fbb6d38155abafc98f1fe2bcfb73#05f3b73e7294fbb6d38155abafc98f1fe2bcfb73"
 dependencies = [
  "abi_stable",
  "backtrace",
@@ -5839,7 +5848,10 @@ dependencies = [
  "num-bigint",
  "num-traits",
  "openvm-circuit",
+ "openvm-cpu-backend",
  "openvm-instructions",
+ "openvm-keccak256-circuit",
+ "openvm-keccak256-transpiler",
  "openvm-rv32im-circuit",
  "openvm-rv32im-transpiler",
  "openvm-stark-backend",

@@ -125,6 +125,7 @@ struct General {
     stack_low: i32,
     cache_enabled: bool,
     output_always_empty: bool,
+    native_keccak: bool,
     specialize_empty_output: bool,
     fixups: Vec<(usize, usize)>,
     /// `LUI`/`OR` pairs to patch with the native address of a canonical instruction.
@@ -658,6 +659,7 @@ pub(super) fn lower(
         cache_enabled: false,
         output_always_empty: program.options.optimize_memory && !program.can_write_output,
         specialize_empty_output: program.options.optimize_memory,
+        native_keccak: program.continuations,
         fixups: Vec::new(),
         address_fixups: Vec::new(),
         pcs: vec![0; program.module.code_section.len()],
