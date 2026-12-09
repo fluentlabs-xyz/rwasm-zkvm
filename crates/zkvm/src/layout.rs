@@ -26,6 +26,7 @@ pub(crate) struct MemoryLayout {
     pub element_drops: Region,
     pub end: u32,
     pub fluent: Option<FluentLayout>,
+    pub exec: Option<ExecLayout>,
 }
 #[derive(Debug, Clone)]
 pub(crate) struct FluentLayout {
@@ -36,6 +37,12 @@ pub(crate) struct FluentLayout {
     pub control: Region,
     pub crypto: Region,
 }
+#[derive(Debug, Clone)]
+pub(crate) struct ExecLayout {
+    pub tape: Region,
+    pub control: Region,
+}
+
 struct Allocator {
     end: u32,
 }
@@ -69,6 +76,15 @@ impl MemoryLayout {
             output: a.take(crate::syscall::MAX_IO_BYTES)?,
             control: a.take(8)?,
             crypto: a.take(16384)?,
+        });
+        self.end = a.end;
+        self.validate()
+    }
+    pub(crate) fn add_exec(&mut self) -> Result<()> {
+        let mut a = Allocator { end: self.end };
+        self.exec = Some(ExecLayout {
+            tape: a.take(crate::syscall::MAX_IO_BYTES)?,
+            control: a.take(80)?,
         });
         self.end = a.end;
         self.validate()
@@ -114,6 +130,19 @@ impl MemoryLayout {
                     end <= ADDRESS_SPACE_BYTES,
                     "Fluentbase region exceeds address space"
                 );
+            }
+        }
+        if let Some(e) = &self.exec {
+            for region in [e.tape, e.control] {
+                ensure!(
+                    region.base % 4 == 0 && region.base >= end,
+                    "overlapping exec memory"
+                );
+                end = region
+                    .base
+                    .checked_add(region.bytes)
+                    .context("exec address overflow")?;
+                ensure!(end <= ADDRESS_SPACE_BYTES, "exec exceeds address space");
             }
         }
         ensure!(end == self.end, "native memory layout extent mismatch");
@@ -201,6 +230,7 @@ impl MemoryLayout {
             element_drops: allocator.take(element_drops as usize * 4)?,
             end: allocator.end,
             fluent: None,
+            exec: None,
         };
         layout.validate()?;
         Ok(layout)

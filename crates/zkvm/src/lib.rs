@@ -1,5 +1,6 @@
 #![doc = include_str!("../README.md")]
 
+mod exec;
 mod layout;
 mod limits;
 mod lower;
@@ -16,3 +17,8 @@ pub use proof::{
     AirMetrics, CpuProver, ExecutionCounts, FluentProver, FluentReceipt, ProofMetrics, Receipt,
 };
 pub use syscall::{FluentContext, FluentOutcome, FLUENTBASE_REVISION};
+
+pub use exec::{
+    ModuleCatalog, StatelessFrameReceipt, StatelessLimits, StatelessProver, StatelessReceipt,
+    StatelessRequest,
+};

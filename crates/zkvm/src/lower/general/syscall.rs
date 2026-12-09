@@ -87,6 +87,7 @@ impl General {
         let f = self.layout.fluent.clone().unwrap();
         let index = SysFuncIdx::from_repr(index).context("unknown syscall ID")?;
         match index {
+            EXEC => self.exec_call()?,
             EXIT => {
                 let code = self.pop()?;
                 let valid = self.tmp(None)?;
@@ -246,6 +247,13 @@ impl General {
     pub(super) fn finish_fluent(&mut self) -> Result<()> {
         self.l.scratch.clear();
         let f = self.layout.fluent.clone().unwrap();
+        if let Some(e) = self.layout.exec.clone() {
+            let cursor = self.absolute_load(e.control.base)?;
+            let end = self.absolute_load(e.control.base + 4)?;
+            self.budget_exits
+                .push(self.l.branch(Branch::BNE, cursor, end));
+            self.l.scratch.clear();
+        }
         let code = self.absolute_load(f.control.base + 4)?;
         self.l.reveal(code, 24);
         let len = self.absolute_load(f.control.base)?;

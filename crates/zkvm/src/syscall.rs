@@ -99,10 +99,17 @@ fn supported(index: SysFuncIdx) -> bool {
         || crypto_params::curve_params(index).is_some()
 }
 
+#[cfg(test)]
 pub(crate) fn import_linker() -> Arc<ImportLinker> {
+    import_linker_for(false)
+}
+
+pub(crate) fn import_linker_for(exec: bool) -> Arc<ImportLinker> {
     let mut linker = ImportLinker::default();
     for (name, entity) in import_linker_v1_preview().iter() {
-        if SysFuncIdx::from_repr(entity.sys_func_idx).is_some_and(supported) {
+        if SysFuncIdx::from_repr(entity.sys_func_idx)
+            .is_some_and(|id| supported(id) || (exec && id == SysFuncIdx::EXEC))
+        {
             linker.insert_entity(name, entity);
         }
     }
@@ -114,13 +121,17 @@ pub(crate) fn normalize_exit(code: i32) -> i32 {
 }
 
 /// Independent reference callback: uses Rust host routines, never the native lowerer.
-/// These routines are only a differential oracle, never witness generators for proofs.
+/// Also discovers the stateless call tree as untrusted witness data. Native frame proofs
+/// re-execute the code and the bundle verifier checks every child independently.
 pub(crate) struct ReferenceContext {
     pub invocation: FluentContext,
     pub output: Vec<u8>,
     pub exit_code: i32,
     pub overflow: bool,
     pub halted: bool,
+    pub calls: Option<Vec<crate::exec::Call>>,
+    pub cursor: usize,
+    pub pending: Option<crate::exec::Request>,
 }
 pub(crate) fn reference_handler(
     caller: &mut TypedCaller<'_, ReferenceContext>,
@@ -137,6 +148,7 @@ pub(crate) fn reference_handler(
     };
     let index = SysFuncIdx::from_repr(index).ok_or(TrapCode::UnknownExternalFunction)?;
     match index {
+        EXEC => return crate::exec::reference_exec(caller, params, result),
         EXIT => return Err(halt(caller, normalize_exit(params[0].i32().unwrap()))),
         STATE => result[0] = Value::I32(caller.data().invocation.state as i32),
         INPUT_SIZE => result[0] = Value::I32(caller.data().invocation.input.len() as i32),
@@ -262,6 +274,16 @@ impl crate::RwasmProgram {
         inputs: &[u32],
         fuel_limit: u64,
     ) -> Result<(FluentOutcome, Vec<u8>)> {
+        let (outcome, memory, pending) = self.run_fluent_reference(inputs, fuel_limit)?;
+        ensure!(pending.is_none(), "unresolved stateless exec");
+        Ok((outcome, memory))
+    }
+
+    pub(crate) fn run_fluent_reference(
+        &self,
+        inputs: &[u32],
+        fuel_limit: u64,
+    ) -> Result<(FluentOutcome, Vec<u8>, Option<crate::exec::Request>)> {
         let invocation = self
             .fluent
             .clone()
@@ -274,9 +296,12 @@ impl crate::RwasmProgram {
             exit_code: 0,
             overflow: false,
             halted: false,
+            calls: self.exec.clone(),
+            cursor: 0,
+            pending: None,
         };
         let mut executor = rwasm::RwasmStore::new(
-            import_linker(),
+            import_linker_for(self.exec.is_some()),
             ctx,
             reference_handler,
             self.options.fuel_metering.then_some(fuel_limit),
@@ -317,7 +342,13 @@ impl crate::RwasmProgram {
             output: executor.data().output.clone(),
         };
         let memory = executor.memory_read_into_vec(0, executor.memory_size_bytes())?;
-        Ok((outcome, memory))
+        if let Some(calls) = &self.exec {
+            ensure!(
+                executor.data().pending.is_some() || executor.data().cursor == calls.len(),
+                "unused exec records"
+            );
+        }
+        Ok((outcome, memory, executor.data().pending.clone()))
     }
 }
 

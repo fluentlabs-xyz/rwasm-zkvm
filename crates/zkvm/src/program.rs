@@ -30,6 +30,7 @@ pub struct RwasmProgram {
     pub(crate) limits: ResourceLimits,
     pub(crate) layout: MemoryLayout,
     pub(crate) fluent: Option<crate::FluentContext>,
+    pub(crate) exec: Option<Vec<crate::exec::Call>>,
     pub(crate) result_count: usize,
 }
 
@@ -79,7 +80,7 @@ impl RwasmProgram {
         options: CompilerOptions,
     ) -> Result<Self> {
         context.validate()?;
-        Self::compile_inner(wasm, entrypoint, limits, Some(context), options)
+        Self::compile_inner(wasm, entrypoint, limits, Some(context), options, None)
     }
 
     pub(crate) fn config(&self) -> CompilationConfig {
@@ -88,6 +89,7 @@ impl RwasmProgram {
             self.limits,
             self.fluent.is_some(),
             self.options,
+            self.exec.is_some(),
         )
     }
 
@@ -96,13 +98,14 @@ impl RwasmProgram {
         limits: ResourceLimits,
         fluent: bool,
         options: CompilerOptions,
+        exec: bool,
     ) -> CompilationConfig {
         if !fluent {
             return compilation_config(entrypoint, limits).with_consume_fuel(options.fuel_metering);
         }
         CompilationConfig::default()
             .with_entrypoint_name(entrypoint.into())
-            .with_import_linker(crate::syscall::import_linker())
+            .with_import_linker(crate::syscall::import_linker_for(exec))
             .with_consume_fuel(options.fuel_metering)
             .with_builtins_consume_fuel(options.fuel_metering)
             .with_max_code_len(limits.max_compiled_instructions)
@@ -128,7 +131,7 @@ impl RwasmProgram {
         limits: ResourceLimits,
         options: CompilerOptions,
     ) -> Result<Self> {
-        Self::compile_inner(wasm, entrypoint, limits, None, options)
+        Self::compile_inner(wasm, entrypoint, limits, None, options, None)
     }
 
     fn compile_inner(
@@ -137,6 +140,7 @@ impl RwasmProgram {
         limits: ResourceLimits,
         fluent: Option<crate::FluentContext>,
         options: CompilerOptions,
+        exec: Option<Vec<crate::exec::Call>>,
     ) -> Result<Self> {
         limits.validate()?;
         ensure!(
@@ -145,7 +149,13 @@ impl RwasmProgram {
             limits.max_wasm_bytes
         );
         let (module, constructor) = RwasmModule::compile(
-            Self::config_for(entrypoint, limits, fluent.is_some(), options),
+            Self::config_for(
+                entrypoint,
+                limits,
+                fluent.is_some(),
+                options,
+                exec.is_some(),
+            ),
             wasm,
         )
         .context("canonical rWasm compilation failed")?;
@@ -191,7 +201,7 @@ impl RwasmProgram {
                         let wasmparser::TypeRef::Func(ty) = import.ty else {
                             bail!("only allowlisted function imports are supported");
                         };
-                        let linker = crate::syscall::import_linker();
+                        let linker = crate::syscall::import_linker_for(exec.is_some());
                         ensure!(
                             linker
                                 .resolve_by_import_name(&rwasm::ImportName::new(
@@ -332,7 +342,7 @@ impl RwasmProgram {
             ensure!(
                 supported(*opcode)
                     || (fluent.is_some()
-                        && matches!(opcode, Opcode::Call(id) | Opcode::ReturnCall(id) if crate::syscall::import_linker().resolve_by_func_idx(*id).is_some())),
+                        && matches!(opcode, Opcode::Call(id) | Opcode::ReturnCall(id) if crate::syscall::import_linker_for(exec.is_some()).resolve_by_func_idx(*id).is_some())),
                 "unsupported rWasm opcode at pc {pc}: {opcode:?}"
             );
             ensure!(
@@ -367,6 +377,9 @@ impl RwasmProgram {
         hash.update(options.identity());
         if fluent.is_some() {
             hash.update(crate::syscall::ABI);
+            if exec.is_some() {
+                hash.update(b"stateless-exec/v1\0");
+            }
             hash.update(crate::syscall::FLUENTBASE_REVISION.as_bytes());
         }
         hash.update(limits.statement_bytes());
@@ -377,6 +390,9 @@ impl RwasmProgram {
         let mut layout = MemoryLayout::new(&module, limits)?;
         if fluent.is_some() {
             layout.add_fluent()?;
+            if exec.is_some() {
+                layout.add_exec()?;
+            }
         }
         Ok(Self {
             can_write_output,
@@ -390,9 +406,28 @@ impl RwasmProgram {
             code_hash: hash.finalize().into(),
             result_count: signature.results().len(),
             fluent,
+            exec,
             memory,
             general,
         })
+    }
+
+    pub(crate) fn compile_stateless(
+        wasm: &[u8],
+        entrypoint: &str,
+        context: crate::FluentContext,
+        limits: ResourceLimits,
+        calls: Vec<crate::exec::Call>,
+    ) -> Result<Self> {
+        context.validate()?;
+        Self::compile_inner(
+            wasm,
+            entrypoint,
+            limits,
+            Some(context),
+            CompilerOptions::default(),
+            Some(calls),
+        )
     }
 
     pub fn options(&self) -> CompilerOptions {

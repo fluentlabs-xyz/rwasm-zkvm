@@ -20,8 +20,10 @@ changes. Keep exact pins and lockfiles; regenerate receipts when reconstruction
 changes. Historical benchmark receipts are not a compatibility guarantee.
 
 Recursive aggregation, settlement wrappers and authenticated chain-state execution
-are separate integration work. Floating point, storage and nested host calls are
-outside the current profile. Never substitute interpreter execution or a mock
+are separate integration work. Floating point, storage and resumption are
+outside the current profile. [Stateless nested calls](docs/guides/stateless-exec.md)
+require verification of the entire proof bundle against an independently supplied
+module catalog; a conditional caller proof alone does not authenticate its children. Never substitute interpreter execution or a mock
 constraint check for successful cryptographic verification.
 
 Report suspected vulnerabilities privately to the repository maintainers through

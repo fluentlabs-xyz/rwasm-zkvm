@@ -54,6 +54,7 @@ Use `make install` to install the `rwasm-openvm` CLI, or depend on the
 
 ```sh
 make -C examples/hello-world prove   # stateless Hello, World!
+make -C examples/nested-exec prove   # A → B → C, three real proofs and fresh verification
 make -C examples/apps chess         # FEN/SAN checkmate validation
 make -C examples/apps hashes        # SHA-256 and Keccak
 make -C examples/apps test-full     # prove and verify all 14 application scenarios
@@ -279,8 +280,9 @@ for the full index.
 
 All **92 pure opcodes** of the pinned default rWasm ISA are lowered; the separate
 syscall profile supports 13 basic and 33 crypto imports. Floating-point operations,
-start functions, storage, nested host execution and resumption are outside this
-profile. Unsupported operations are rejected explicitly. See the exact
+start functions, storage and resumption are outside this
+profile. A separate [stateless `_exec` bundle API](docs/guides/stateless-exec.md)
+supports authenticated nested calls across a verifier-selected module catalog. Unsupported operations are rejected explicitly. See the exact
 [opcode inventory](docs/reference/opcodes.md) and [syscall reference](docs/reference/syscalls.md).
 
 Defaults allow 16 MiB input Wasm, 64 MiB guest memory, 65,536 canonical instructions,

@@ -24,6 +24,7 @@ mod bigint;
 mod blake3;
 mod cache;
 mod curves;
+mod exec;
 mod fields;
 mod initialization;
 mod keccak;
@@ -713,6 +714,19 @@ pub(super) fn lower(
                 .insert((2, METADATA_ADDRESS + 1024 + i as u32), byte);
         }
     }
+    if let (Some(calls), Some(e)) = (&program.exec, g.layout.exec.clone()) {
+        let tape = crate::exec::encode_calls(calls)?;
+        for (i, byte) in tape.iter().copied().enumerate() {
+            if byte != 0 {
+                g.l.exe
+                    .init_memory
+                    .insert((2, e.tape.base + i as u32), byte);
+            }
+        }
+        g.l.init_word(e.control.base, e.tape.base);
+        g.l.init_word(e.control.base + 4, e.tape.base + tape.len() as u32);
+    }
+
     // A precomputed initializer needs no source blob when the body has no init operation.
     let body = &program.module.code_section[program.module.source_pc as usize..];
     let need_data = initial.is_none()

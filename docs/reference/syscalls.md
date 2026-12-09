@@ -2,7 +2,7 @@
 
 Tracking: [FLU-1830](https://linear.app/fluentlabs-xyz/issue/FLU-1830/integrate-fluentbase-syscalls-and-cryptographic-chips), with FLU-1848 through FLU-1855 covering basic ABI, hashes, fields, curves, integers, continuations, state and conformance.
 
-This milestone implements 46 of the 48 active `fluentbase_v1preview` imports: all 13 basic imports and all 33 crypto imports. The two suspension imports remain rejected even if unreachable. No Rust rWasm interpreter runs in the proof, no host routine supplies an unchecked crypto result, and no custom AIR has been added.
+The fresh-frame profile implements 46 of the 48 active `fluentbase_v1preview` imports: all 13 basic imports and all 33 crypto imports. This fresh-frame profile rejects both suspension imports even if unreachable. The separate [stateless bundle profile](../guides/stateless-exec.md) additionally supports completed synchronous `_exec` calls with authenticated child proofs (47 of 48 imports); `_resume` stays rejected. No Rust rWasm interpreter runs in the proof, no host routine supplies an unchecked crypto result, and no custom AIR has been added.
 
 ## Pins and compilation profile
 
@@ -27,7 +27,8 @@ Execution uses this repository's pinned rWasm 0.7.3 revision, not Fluentbase's 0
 | Fields | 12 BN254/BLS12-381 Fp1/Fp2 add/sub/mul imports | Proved RV32 software |
 | Curves | 11 Weierstrass and 2 Edwards imports | Proved RV32 software |
 | Integers | `_uint256_mul_mod`, `_uint256_x2048_mul` | Proved RV32 software |
-| Suspension | `_exec`, `_resume` | Rejected; FLU-1853 |
+| Nested execution | `_exec` | Separate stateless bundle profile; rejected by fresh-frame API |
+| Resumption | `_resume` | Rejected; FLU-1853 |
 
 `_poseidon` and `_write_fd` are not active imports in this snapshot. Historical aliases are outside this profile. Fp1/Fp2 are finite-field arithmetic; FPU remains excluded.
 
@@ -95,6 +96,6 @@ make fmt
 
 The tests compare outcomes and complete diagnostic memory against independent canonical execution with a port of the frozen host handlers. They cover fuel/OOG, full-width manual charges, signed exits, I/O error precedence, append/forward behavior, service rejection, hash padding/tree boundaries, arbitrary SHA schedules, field/curve operands, noncanonical values, signs, flags, aliases, partial writes, unaligned memory, tail calls, real proofs and altered statements/claims.
 
-The standard suite proves representative crypto successes and errors. `make crypto-full` additionally proves and verifies a successful case for every one of the 33 crypto imports and rejects a changed output for each. Its ignored artifact `artifacts/crypto/import-proofs.json` records a source fingerprint, per-import proof metrics and completion count. These timings are not isolated benchmarks; the report's `verification_ms` includes the test's canonical-reference comparison as well as verification. This matrix is representative proof coverage, not exhaustive coverage of every input or a soundness audit. `exec`/`resume`, production runtime-profile integration, storage/state authentication, nested calls and rollback remain separate tasks.
+The standard suite proves representative crypto successes and errors. `make crypto-full` additionally proves and verifies a successful case for every one of the 33 crypto imports and rejects a changed output for each. Its ignored artifact `artifacts/crypto/import-proofs.json` records a source fingerprint, per-import proof metrics and completion count. These timings are not isolated benchmarks; the report's `verification_ms` includes the test's canonical-reference comparison as well as verification. This matrix is representative proof coverage, not exhaustive coverage of every input or a soundness audit. The stateless `_exec` bundle has its own real-proof and differential tests. Full interruption/resumption, production runtime-profile integration, storage/state authentication and rollback remain separate tasks.
 
 The [2026-12-07 validation record](../benchmarks/2026-12-07-crypto-macos-arm64.json) contains all 33 successful proof cases, their source fingerprint and per-import trace/proof costs. A separate mixed-workload execution test switches primes, limb widths and hash algorithms within one invocation to check shared scratch and helper reuse. The record was collected concurrently with regression tests and does not establish isolated throughput or a speedup over another zkVM.

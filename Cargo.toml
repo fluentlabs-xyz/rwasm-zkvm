@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/zkvm", "crates/cli", "benchmarks/native", "examples/apps"]
+members = ["crates/zkvm", "crates/cli", "benchmarks/native", "examples/apps", "examples/nested-exec"]
 default-members = ["crates/zkvm", "crates/cli"]
 exclude = ["examples/apps/guests", "examples/hello-world", "benchmarks/sp1/program", "benchmarks/sp1/host", "benchmarks/sp1-app/host", "benchmarks/sp1-app/program", "benchmarks/openvm-app/program", "benchmarks/powdr-app/program", "benchmarks/fib32/openvm"]
 resolver = "2"

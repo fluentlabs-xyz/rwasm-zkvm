@@ -1,0 +1,10 @@
+[package]
+name = "nested-exec"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+rwasm-openvm.workspace = true
+wat.workspace = true

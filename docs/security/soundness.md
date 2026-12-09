@@ -39,6 +39,26 @@ A trap raised by the module initializer (an active segment that is out of bounds
 - Initial memory is derived from the validated Wasm's declared initial pages and active constant-offset data segments, in source order. The complete canonical initializer must match the expected stack reservation, memory growth/failure guard, data sources/destinations/lengths, segment drops and return before it can be materialized into committed initial memory. The general path instead executes the full canonical initializer as native blocks, including globals, tables and segment initialization. Its operand stack begins empty, and public parameters are loaded from the committed invocation cells only after initialization returns. Initialization is metered in this configuration, so only modules whose initializer carries no charge (in practice modules without a memory, table or global) take the straight-line path. Imports and host state remain rejected.
 - Runtime store cells and guest memory occupy disjoint regions in address space 2. Proved nonwrapping bounds checks protect the entire load/store width before any access, including unaligned cross-word stores. The pending-signature latch starts empty and is protected from guest writes. Its comparison/consumption and mismatch trap are constrained; the general path authenticates table reads and indirect-call resolution through memory, then consumes the pending signature in the callee. See [store state](../architecture/memory.md).
 
+## Stateless nested execution
+
+The separate [stateless bundle profile](../guides/stateless-exec.md) adds the
+`stateless-exec/v1\0` code-identity domain. A frame's initial memory binds an immutable
+call transcript reconstructed by the verifier from independently verified child
+frames. The proved `_exec` checks the actual request bytes, selector and forwarded
+fuel before applying the matching child outcome, updating return data and charging
+child fuel. A frame can publish an outcome only after consuming all records.
+Strict preorder links consume every frame exactly once. The verifier selects the
+root invocation, module catalog, entrypoint map, default metered compiler policy
+and resource bounds; it never adopts these from the receipt. Ordinary fresh-frame
+verification cannot accept the different stateless executable commitment.
+
+Witness generation uses a canonical interpreter adapter to discover the call tree,
+but each frame proof executes native lowering, and verification performs no
+interpreter execution. The bundle is not recursive aggregation. A conditional
+parent proof without verified children is not an authenticated nested execution.
+The profile establishes synchronous stateless completion only; node interruption
+routing, `_resume`, storage and rollback remain outside its statement.
+
 ## Scope limits
 
 The Fluentbase frame profile additionally binds a frozen ABI/fuel revision and the complete caller-selected input/return-data/state/capacity context. It lowers only allowlisted typed imports and proves output length, signed host exit and Ethereum Keccak-256 of output bytes. The verifier checks receipt-carried output bytes against that proved digest. Keccak absorption, permutation, padding and writes are constrained RV32 software, not host hints. This adds reliance on Keccak collision resistance for output-byte authentication. Its fixed 64-byte circuit profile and verifying key are locally constructed, independently of the pure 32-byte profile.
