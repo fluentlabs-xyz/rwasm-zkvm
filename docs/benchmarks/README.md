@@ -6,6 +6,7 @@ compiler, statement domains or resource profile.
 
 | Record | Scope |
 |---|---|
+| [Four-backend chess](2026-12-09-chess-four-backends.md) | Same chess app: rWasm, native OpenVM, SP1 RV32 and powdr-wasm; 32 independently verified proofs |
 | [Native SP1 RV32 chess](2026-12-09-native-sp1-chess.md) | Same application library, two successful inputs, repeated verified CPU runs |
 | [Current SP1 interpreter comparison](2026-12-09-openvm-sp1-cpu.md) | Verified 1/512-addition runs; three samples after warmup |
 | [General-path CPU](2026-12-08-general-path-macos-arm64.md) | Loops, memory, i64, calls, bulk copies; single verified samples |

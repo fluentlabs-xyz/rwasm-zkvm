@@ -1,0 +1,20 @@
+[package]
+name = "chess-powdr-wasm"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[workspace]
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+chess-app = { path = "../../../examples/apps/guests/chess-app" }
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true

@@ -31,3 +31,25 @@ serde_json = { workspace = true }
 wat = { workspace = true }
 sha2 = { workspace = true }
 codec = { workspace = true }
+
+openvm-build = { workspace = true }
+openvm-transpiler = { workspace = true }
+openvm-circuit = { workspace = true }
+openvm-instructions = { workspace = true }
+openvm-rv32im-circuit = { workspace = true }
+openvm-rv32im-transpiler = { workspace = true }
+openvm-stark-backend = { workspace = true }
+openvm-stark-sdk = { workspace = true }
+serde = { workspace = true }
+postcard = { workspace = true }
+elf = "=0.7.4"
+
+[[bin]]
+name = "openvm-app-bench"
+path = "src/bin/openvm_app.rs"
+doc = false
+
+[[bin]]
+name = "build-openvm-app"
+path = "src/bin/build_openvm_app.rs"
+doc = false

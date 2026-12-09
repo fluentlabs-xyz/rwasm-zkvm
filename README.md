@@ -66,32 +66,36 @@ proofs, compares complete guest memory, and rejects changed code and claims.
 
 ## Benchmarks
 
-### Same chess application versus native SP1 RV32
+### Same chess application across four backends
 
-Both guests compile the same Rust chess library, including Solidity ABI decoding,
-FEN/SAN parsing, applying the move and checking checkmate. SP1 runs the application
-directly as RV32IM code, with **no rWasm interpreter**.
+All paths run the same Rust library: Solidity ABI decoding, FEN/SAN parsing,
+applying the move and checking checkmate. The native guests compile Rust directly
+to RISC-V. powdr-wasm uses its Wasm/crush extension, with autoprecompiles disabled.
 
-Recorded **2026-12-09**, Apple M5 Max / 48 GiB / macOS arm64, CPU only, eight
+Measured **2026-12-09**, Apple M5 Max / 48 GiB / macOS arm64, CPU only, eight
 requested workers. Medians of three fresh-process runs after one warmup per
-backend and input; all 16 proofs also verified in independent processes.
-OpenVM **v2.1.0 App** is compared with SP1 **v5.2.4 Core**, the pinned RV32 release.
+backend/input; all **32 real proofs** verified in independent processes.
 
-| Chess input | Ours: Wasm/rWasm/OpenVM | Native SP1 RV32 |
-|---|---:|---:|
-| Qf7 checkmate | 9.942 s | 10.195 s |
-| Fool’s mate (Qh4) | 9.884 s | 10.489 s |
+| Chess input | Ours: rWasm/OpenVM | Rust → OpenVM RV32 | Rust → SP1 RV32 | powdr-wasm |
+|---|---:|---:|---:|---:|
+| Qf7 checkmate | 10.018 s | 1.159 s | 10.656 s | 1.201 s |
+| Fool’s mate (Qh4) | 9.875 s | 1.126 s | 10.436 s | 1.582 s |
 
-Proving was close in this pilot run. SP1 verification took **146–147 ms** versus
-**2.35–2.38 s** for ours, and peak process RAM was approximately **8.8 GB** versus
-**10.8 GB**. Our receipts were approximately **1.80 MB** versus **2.89 MB**.
-Three samples on two inputs do not establish a broad proving-speed advantage.
+**Our current rWasm path is 8.6–8.8× slower than native OpenVM** on
+these inputs. Both use the same **OpenVM v2.1.0 backend, RV32IM circuits and proof
+profile**. Our larger trace (92.4 million cells versus 5.3–5.6 million) leaves
+substantial room to optimize lowering, initialization and memory work.
 
-The comparison covers successful application inputs. OpenVM additionally enforces
-rWasm fuel; the native Rust SP1 guest has no rWasm metering. Proof parameters and
-public-value formats differ, and SP1 v6/RV64 is not measured by this baseline.
-See the [full results and raw samples](docs/benchmarks/2026-12-09-native-sp1-chess.md)
-for timing boundaries, setup overhead, ranges and adversarial checks.
+Verification took **2.41–2.46 s** for ours, **251–254 ms** for native OpenVM,
+**264–265 ms** for powdr-wasm and **148 ms** for SP1. Peak prover process RAM was
+approximately **10.8 / 2.3 / 3.6 / 8.8 GB**, respectively.
+
+The native OpenVM and powdr adapters bind the full input through committed initial
+memory. They omit rWasm fuel/bounds/trap instrumentation and the SDK wrapper.
+powdr-wasm uses a different OpenVM fork; SP1 is the pinned **v5.2.4 RV32 Core**
+release. These application-level results do not isolate stack versus register
+compilation or establish equal security across backends.
+See the [full results and raw samples](docs/benchmarks/2026-12-09-chess-four-backends.md).
 
 ```sh
 make bench-app
@@ -141,7 +145,7 @@ include bulk copies, receipt sizes, instruction expansion and before/after resul
 Historical receipts must be regenerated after statement or compiler changes.
 
 ```sh
-make bench-app      # same chess application versus native SP1 RV32
+make bench-app      # chess: rWasm, native OpenVM, SP1 RV32 and powdr-wasm
 make bench          # repeated local CPU measurements; no SP1 required
 make bench-count    # general-path instruction counts, without proving
 make bench-general  # general-path execution and proof measurements
@@ -161,6 +165,8 @@ examples/
   apps/                 Chess/hash guests, proof runner and Makefile
 benchmarks/
   native/               Native and general-path benchmark runners
+  openvm-app/           Native Rust/RV32 OpenVM application baseline
+  powdr-app/            powdr-wasm extension application baseline
   sp1-app/              Native SP1 RV32 application baseline
   sp1/                  Optional interpreter baseline, isolated host/guest lockfiles
   sp1-native/           Dedicated rWasm AIR fork diagnostics

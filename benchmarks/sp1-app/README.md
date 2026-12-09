@@ -31,6 +31,8 @@ make bench-app
 make bench-app BENCH_THREADS=8 BENCH_ARGS="--warmups 1 --repetitions 3"
 ```
 
+`make bench-app` now includes native OpenVM and powdr-wasm as well; see the
+[comparison overview](../README.md) for prerequisites and backend selection.
 `make build-bench-app` builds without running the measurements. Host and RISC-V
 guest dependencies have separate committed lockfiles and stay outside normal
 workspace builds. The builder rejects an ELF64 output and checks that the native
@@ -42,7 +44,7 @@ with one discarded warmup and three measured repetitions per backend by default.
 Compilation finishes before measurement; do not run other proof suites or builds
 at the same time.
 
-Artifacts are written under `artifacts/app-comparison/`: input contexts, workloads,
+Artifacts are written under `artifacts/app-comparison-all/`: input contexts, workloads,
 receipts, per-run reports/logs, `run.json` with fingerprints, and `summary.json`.
 The native ELF is stored at `artifacts/sp1-app/chess-rv32.elf`.
 

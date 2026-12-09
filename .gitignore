@@ -6,3 +6,7 @@
 /benchmarks/scripts/__pycache__/
 
 /benchmarks/sp1-app/*/target/
+
+/benchmarks/openvm-app/*/target/
+/benchmarks/powdr-app/*/target/
+/benchmarks/powdr-app/__pycache__/

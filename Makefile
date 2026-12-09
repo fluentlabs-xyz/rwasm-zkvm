@@ -1,7 +1,8 @@
 .DEFAULT_GOAL := help
 BENCH_THREADS ?= 8
+POWDR_CHECKOUT ?= artifacts/powdr-app/source
 BENCH_ARGS ?=
-.PHONY: help build clippy fmt check docs install test test-fast test-proofs check-test-groups fuzz demo bench bench-count bench-general bench-compare bench-app build-bench-app e2e e2e-full capacity crypto-full hello-world examples examples-full
+.PHONY: help build clippy fmt check docs install test test-fast test-proofs check-test-groups fuzz demo bench bench-count bench-general bench-compare bench-app build-bench-app build-bench-openvm build-bench-powdr e2e e2e-full capacity crypto-full hello-world examples examples-full
 
 help:
 	@echo "rWasm zkVM"
@@ -15,7 +16,7 @@ help:
 	@echo "  make bench          Repeated local CPU benchmark (no SP1 required)"
 	@echo "  make bench-count    General-path instruction counts"
 	@echo "  make bench-general  General-path proof measurements"
-	@echo "  make bench-app      Same chess application versus native SP1 RV32"
+	@echo "  make bench-app      Same chess app: rWasm, native OpenVM, SP1 and powdr-wasm"
 	@echo "  make bench-compare  Matched CPU comparison with the optional SP1 toolchain"
 	@echo "  make docs           Build the Rust API documentation"
 	@echo "  make install        Install the rwasm-openvm CLI locally"
@@ -30,6 +31,9 @@ fmt:
 	cargo fmt --all --check
 	cargo fmt --manifest-path examples/hello-world/Cargo.toml --check
 	cargo fmt --manifest-path examples/apps/guests/Cargo.toml --all --check
+	cargo fmt --manifest-path benchmarks/openvm-app/program/Cargo.toml --check
+	cargo fmt --manifest-path benchmarks/powdr-app/program/Cargo.toml --check
+	rustfmt --edition 2024 --check benchmarks/powdr-app/adapter.rs
 
 check: build clippy fmt check-test-groups
 	python3 scripts/check-docs.py
@@ -124,7 +128,7 @@ bench-compare:
 	cargo build --release --locked --manifest-path benchmarks/sp1/host/Cargo.toml
 	python3 benchmarks/scripts/compare-zkvms.py --sp1-binary benchmarks/sp1/host/target/release/rwasm-sp1-bench --sp1-elf artifacts/sp1/rwasm-interpreter.elf --threads $(BENCH_THREADS) $(BENCH_ARGS)
 
-build-bench-app:
+build-bench-app: build-bench-openvm build-bench-powdr
 	cargo build --release --locked -p rwasm-benchmarks -p rwasm-openvm-cli
 	python3 examples/apps/build.py --output-dir artifacts/app-comparison/build/wasm
 	cargo build --release --locked --manifest-path benchmarks/sp1-app/host/Cargo.toml
@@ -132,3 +136,11 @@ build-bench-app:
 
 bench-app: build-bench-app
 	python3 benchmarks/scripts/compare-apps.py --threads $(BENCH_THREADS) $(BENCH_ARGS)
+
+build-bench-openvm:
+	cargo build --release --locked -p rwasm-benchmarks --bin build-openvm-app --bin openvm-app-bench
+	target/release/build-openvm-app
+
+build-bench-powdr:
+	RUSTFLAGS='-C link-arg=--export=BENCH_INPUT' cargo build --release --locked --target wasm32-unknown-unknown --manifest-path benchmarks/powdr-app/program/Cargo.toml
+	python3 benchmarks/powdr-app/prepare.py --checkout $(POWDR_CHECKOUT)

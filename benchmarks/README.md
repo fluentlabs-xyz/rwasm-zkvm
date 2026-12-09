@@ -1,12 +1,41 @@
 # Benchmarks
 
-For the same Rust application compiled directly to SP1 RV32, start with
-[`sp1-app/`](sp1-app/README.md) and `make bench-app`. The
-[measured chess comparison](../docs/benchmarks/2026-12-09-native-sp1-chess.md)
-records repeated native-application results. The interpreter baseline below answers
-a separate architectural question.
+`make bench-app` compares the same chess application through four compilation paths:
 
-The first comparison measures two ways to prove the same canonical rWasm programs:
+| Backend | Guest path | Integration |
+|---|---|---|
+| `openvm-rwasm` | Rust → SDK Wasm → rWasm → OpenVM v2.1.0 | Native rWasm prover |
+| `openvm-native-rv32` | Rust → RV32IM → OpenVM v2.1.0 | [Native OpenVM](openvm-app/README.md) |
+| `sp1-native-rv32` | Rust → RV32IM → SP1 v5.2.4 | [Native SP1](sp1-app/README.md) |
+| `powdr-wasm` | Rust → Wasm → crush extension | [powdr-wasm](powdr-app/README.md) |
+
+The two OpenVM v2.1.0 paths share the backend revision, circuits and security
+profile. powdr-wasm uses its pinned OpenVM fork. Every path runs the same shared
+application library and exact input frame; adapters and metering differ. The
+[earlier SP1-only comparison](../docs/benchmarks/2026-12-09-native-sp1-chess.md)
+remains archived separately.
+
+Install the native OpenVM compiler as described in its integration and the optional
+SP1 toolchain as described in its integration. powdr additionally needs LLVM and
+wabt. Build before timing; do not run other compilation or proof jobs concurrently.
+
+```sh
+make bench-app BENCH_THREADS=8
+# Select fewer already-built backends without rebuilding optional toolchains:
+python3 benchmarks/scripts/compare-apps.py --backends openvm-rwasm openvm-native-rv32 \
+  --output artifacts/openvm-only --threads 8 --warmups 1 --repetitions 3
+```
+
+The runner saves samples, receipts, input contexts, archived guest binaries and
+source/build fingerprints under `artifacts/app-comparison-all`. It discards one
+warmup and takes three samples per case/backend, with fresh prover and verifier
+processes. It rejects changed unused input bytes, changed code and trailing receipt
+bytes for each backend, plus changed header lengths and non-checkmating moves for
+the direct adapters. `--summarize-only` reaggregates saved reports and reruns these
+checks with the same binaries and options. Output directories containing a run are
+protected from accidental replacement.
+
+The separate interpreter comparison measures two ways to prove the same canonical rWasm programs:
 
 | Backend | Execution being proved | Pinned version | Proof stage |
 |---|---|---|---|
@@ -81,7 +110,7 @@ SP1's additional guest work includes decoding/hashing canonical rWasm bytes and 
 
 Upstream default proof parameters and assumptions differ. OpenVM uses its production App parameter constructor targeting 100-bit security; SP1 uses its pinned default Core configuration. No testing/mock parameters, recursive aggregation, EVM wrappers, paid network prover, or GPU are used. This comparison is not a proof of equal security or an audit of either integration.
 
-The workload remains small and arithmetic-only, and the native path supports a much narrower language. It does not predict performance for dynamic memory, indirect/nested calls, cryptography, authenticated host state, or Fluent blocks. Further useful baselines are interpreter-on-OpenVM (to isolate the instruction architecture), powdr-wasm, and a current SP1 version on the same production GPU host.
+The workload remains small and arithmetic-only, and the native path supports a much narrower language. It does not predict performance for dynamic memory, indirect/nested calls, cryptography, authenticated host state, or Fluent blocks. Further useful baselines are interpreter-on-OpenVM (to isolate instruction architecture) and a current SP1 release on the same production GPU host.
 
 ## Saved samples and host metadata
 
