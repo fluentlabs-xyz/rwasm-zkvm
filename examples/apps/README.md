@@ -59,3 +59,10 @@ record fuel, execution and proving time, proof size and verification results.
 Those conformance timings include setup and other work and are not isolated
 performance benchmarks. Chess proofs can use several GB of memory; run proof
 suites sequentially on smaller machines.
+
+## Native application comparison
+
+The chess SDK guest delegates its payload validation to the local
+[`chess-app`](guests/chess-app/src/lib.rs) library. The SP1 RV32 guest compiles that
+same library directly. Run `make bench-app` from the repository root for repeated
+application-level measurements; see the [benchmark setup](../../benchmarks/sp1-app/README.md).

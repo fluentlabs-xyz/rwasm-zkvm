@@ -1,5 +1,11 @@
 # Benchmarks
 
+For the same Rust application compiled directly to SP1 RV32, start with
+[`sp1-app/`](sp1-app/README.md) and `make bench-app`. The
+[measured chess comparison](../docs/benchmarks/2026-12-09-native-sp1-chess.md)
+records repeated native-application results. The interpreter baseline below answers
+a separate architectural question.
+
 The first comparison measures two ways to prove the same canonical rWasm programs:
 
 | Backend | Execution being proved | Pinned version | Proof stage |

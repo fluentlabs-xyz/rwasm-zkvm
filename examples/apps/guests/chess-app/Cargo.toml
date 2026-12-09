@@ -1,0 +1,9 @@
+[package]
+name = "chess-app"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+codec = { package = "fluentbase-codec", git = "https://github.com/fluentlabs-xyz/fluentbase.git", rev = "ed76f418dfe3dafc77403e3e7a7132627aac2ae7", default-features = false }
+shakmaty = { git = "https://github.com/niklasf/shakmaty", rev = "8ca641170c18cd5f9cada9471448110ec20e4911", default-features = false, features = ["alloc"] }

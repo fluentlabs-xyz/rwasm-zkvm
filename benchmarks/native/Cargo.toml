@@ -19,9 +19,15 @@ name = "rwasm-general-bench"
 path = "src/bin/general.rs"
 doc = false
 
+[[bin]]
+name = "rwasm-app-bench"
+path = "src/bin/app.rs"
+doc = false
+
 [dependencies]
 anyhow = { workspace = true }
 rwasm-openvm = { workspace = true }
 serde_json = { workspace = true }
 wat = { workspace = true }
 sha2 = { workspace = true }
+codec = { workspace = true }

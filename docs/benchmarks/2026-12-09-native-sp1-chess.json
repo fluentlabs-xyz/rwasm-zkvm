@@ -1,0 +1,2035 @@
+{
+  "measured_at_utc": "2026-12-09T08:13:44.419207+00:00",
+  "host": {
+    "os": "Darwin",
+    "arch": "x86_64",
+    "cpu": "Apple M5 Max",
+    "memory_bytes": 51539607552
+  },
+  "threads": 8,
+  "repetitions": 3,
+  "warmups": 1,
+  "source_files_sha256": {
+    "Cargo.lock": "7e5dc5c4df0cb4140d9438a6a8dd8e38a0cdc19e21cbf8e818827df9a8fce93a",
+    "Cargo.toml": "b401ebdc3b30e8eb4368e952cd7c4e8857f9ce9ee9aba92371614fbda6b898d9",
+    "benchmarks/native/Cargo.toml": "b4977a1cb0c096e6a351a4af20581a3ffd407d3b75d706c087f1d9658ad2f49c",
+    "benchmarks/native/src/bin/app.rs": "d3289cd880097c6722e5c0e4462bd9877adeb4720b815d3f4fa771b5fc8049bf",
+    "benchmarks/native/src/bin/general.rs": "0fc5b35ab6fcf6979bf065060163c1d36b688855ea5c678be7192ec0bf3d47f0",
+    "benchmarks/native/src/main.rs": "d2848a63d28e4a0d5d44ed332abaa2307fa46bee4e44a1f53b6673a34464dff0",
+    "benchmarks/scripts/compare-apps.py": "01f94ca42c55d0e827e78d75d959cd7f180738fdd0d2073a2d56aa6c443e0419",
+    "benchmarks/sp1-app/host/Cargo.lock": "6d02d9b9973cc4b274d4cbf8aefbb5f6865b3b3ff8a32d41cc6dfb6c93fd65f5",
+    "benchmarks/sp1-app/host/Cargo.toml": "35b1f393c63276f6df94d7e336f0b9e2919b1883e17ec5a9e05efd8cd05b2684",
+    "benchmarks/sp1-app/host/src/bin/build-guest.rs": "e53f969ba0b73bb67297a0ae09c7daa3b974ca481fee2a64c26f30e265e0e80c",
+    "benchmarks/sp1-app/host/src/main.rs": "2796bc67eeacbebbbb6c6269cd9acbdd71e1ad85c7f7dca2b19b2256ae4aa102",
+    "benchmarks/sp1-app/program/Cargo.lock": "e4b8b6332e60b1766a3a15e474520bdf211f1adf3675c6f019655b8485153b07",
+    "benchmarks/sp1-app/program/Cargo.toml": "02ecf97293c911bfeade9ecae4eb8fe5a98976ec7dbea0c4f31033292a6454a1",
+    "benchmarks/sp1-app/program/src/main.rs": "5501dbdcc31df169079a4c42399017fdf3d5385fbca7a1325a372a222204f39e",
+    "crates/cli/Cargo.toml": "29fa17567c348cf5955bc7d204a93d8b1af2f3a25fc0adc7387aea93d678d771",
+    "crates/cli/src/main.rs": "017ddf04fbd22bbf4438526b2dcc9bb6b063fa76604719e9c4397c2fe0c14fb1",
+    "crates/cli/tests/capacity_cli.rs": "2e85e2e049688671e9f7d42f154cadcba998ca1dabc743c38a0a0cf2596eae4b",
+    "crates/cli/tests/hello_world.rs": "08993e3ec262b70986329e401453419d484e2678935fc9eb09b3a246dba927d2",
+    "crates/cli/tests/syscall_cli.rs": "99ea2eab9fb94771d31fdcf17c5cc00acc8d109e20c21e7eb8e7cbe91fbb94ae",
+    "crates/cli/tests/wasm_cli_e2e.rs": "25d59e9f77902f0b5e6bf3af09107bb307b066783ca9944c980e7e626280c6e3",
+    "crates/zkvm/Cargo.toml": "c6a40ea840a7d8ab3db33fa7cbc162bc6704838e808d6d4cd0aab16723975c0d",
+    "crates/zkvm/examples/inspect.rs": "755185f4eb8afd00a28602ad1a661bbe930b3fe1117e10323a38f4a1b73a479c",
+    "crates/zkvm/src/layout.rs": "b6eb32fc8c7c3132ba0c5e8cf8e1798996142f63ea9912e6a74e6261a40f369e",
+    "crates/zkvm/src/lib.rs": "0df4bdf86fa26b97a84d1a82f7ec5216f40b3d75a0dc3d0787708585e5b0f12f",
+    "crates/zkvm/src/limits.rs": "d379f26acebc12feebab29822872435f241cda0d8e8efd9659acde442593b707",
+    "crates/zkvm/src/lower/general/bigint.rs": "e29785c78d5d42565b49c4b4c1b81d2b26cbcdd422ac36fef71e82359d4c3af3",
+    "crates/zkvm/src/lower/general/blake3.rs": "3838e498e92801985847ca84eef996c713021cdd1d633ae4aafe0cb013a09feb",
+    "crates/zkvm/src/lower/general/curves.rs": "7ea3a779cce538991ed11024f13b3a8574ff4e163464cf19c8c98a0098490a94",
+    "crates/zkvm/src/lower/general/fields.rs": "3692109a8f1fa4703efeb7dd95254d4b5787fa5cb18675fc854bf3b314e60e31",
+    "crates/zkvm/src/lower/general/keccak.rs": "289e05ea6870509e55d85ffe271601d006539bdf0935850060f262fb1b58cf0c",
+    "crates/zkvm/src/lower/general/native.rs": "e1ac7d541c62c7115ee67d5b8c2d60852e01ba3501f2609542f751a31280a63e",
+    "crates/zkvm/src/lower/general/sha256.rs": "c92f876f314f1e19a257c5fdf0dd33abc3ce6c7a2df7a9f31c46ee89e7cd4a3a",
+    "crates/zkvm/src/lower/general/syscall.rs": "fd905c46eb13e1f92d94636ca15f8bff5df64d51003a154127e11cdb4f2d6f25",
+    "crates/zkvm/src/lower/general/uint.rs": "1971084b84708fb9c7e38c6c2feec758b094fd538448541036041bbc0b4cb0b3",
+    "crates/zkvm/src/lower/general.rs": "83ebdf540810bc992b75d687c1c92f40fe85e5e46aacfe6c82e9d8cc05951022",
+    "crates/zkvm/src/lower/integer.rs": "a33a8fd63f54ea6ef7cf85187aed826780d0f5bd7f419546d895552927b7b0da",
+    "crates/zkvm/src/lower/memory.rs": "2654b0c078a7912ddb3e7cfebfd1edc00d32d7267043076ab7bdbda58503bfb2",
+    "crates/zkvm/src/lower.rs": "77385cc01ae7406249ce0c3681029d490cfd878e142ad4ea2ad7668ff5133448",
+    "crates/zkvm/src/program.rs": "f7cf577a47285a8fadc5cd68f8d249fa48530eff9e41af8038fbe7ab4e502818",
+    "crates/zkvm/src/proof.rs": "824328aa2994c249eb1c35bc6c648e2e6c865890322d089a3c86f55461b87666",
+    "crates/zkvm/src/syscall/crypto_params.rs": "9f9f611e0001a7c0ded361b303b230013e241bb24ac7545c41bf96a292d33da0",
+    "crates/zkvm/src/syscall/crypto_reference.rs": "82bcc1065b4b8b3061958a6204e99672088cf45c089dfb0d15a1e2ab472809ba",
+    "crates/zkvm/src/syscall.rs": "c0628875ce9921f960e1b3480740ed90a6e5278841d868628f94c0a38f5904a5",
+    "crates/zkvm/tests/capacity.rs": "f453d1a0a4379a6e40759971a82db7598f8d245b044b4bdfb9ce607a2360cc8b",
+    "crates/zkvm/tests/control_flow.rs": "e3735d2f323cb121380ecded72bf274e0146aaf5ad74077c45678a4cd6ba1b7a",
+    "crates/zkvm/tests/crypto.rs": "08e195c2245d5ffd1e81898957498bf929d233822a24bc19566aa3a06905cd39",
+    "crates/zkvm/tests/crypto_mixed.rs": "3a67a065353717518bf944d6b84519a91a5dd08284ad890f4df51c9f9c1102f5",
+    "crates/zkvm/tests/differential.rs": "4087078626acddf47ff27a32e3e091fde8649738edf9709ffeac947c31e3514c",
+    "crates/zkvm/tests/fuzz.rs": "7eff54d1a5d9323c5582f55af7127c6ba22369b0a89cb6f208160f0ba4901995",
+    "crates/zkvm/tests/i64.rs": "6faac3402b62b3628c09ca12889e7ee05f7220799fce02c6dc5e06183e2d664a",
+    "crates/zkvm/tests/integer.rs": "74fb8abcb2999d39efe579d179b8d58cd6d4ff23be3f9c40c2af0681b8951f32",
+    "crates/zkvm/tests/invocation.rs": "90fa14d9985079b5270e6cdf75a7b0e339cbc49c639400f464caf1442b0a4814",
+    "crates/zkvm/tests/memory.rs": "53caad9cc0a800e705f1107ed25a4d4d50297d6f663014067d24a6e13cc8cb33",
+    "crates/zkvm/tests/proof.rs": "f5cd4a1c7bc421116279c19bca1ae94b6576a7317ad36e624038c5b24514f83b",
+    "crates/zkvm/tests/store.rs": "49ec4ac66f6c2cb0bc226f4684cc3de6de1767b453c7a879b392efffc780c307",
+    "crates/zkvm/tests/syscall.rs": "7b21f445c8d5c57441a73ddbf0c1b260b9a26418df569b076bd483f365580022",
+    "crates/zkvm/tests/wasm_e2e.rs": "926fc61a8f6557aec8f484b76006d28f4fdc72f821deb8ab24d65887750aafd5",
+    "examples/apps/Cargo.toml": "d68ee4d3676f1149bb39d4f2bb5e786c4794ef405ea898ee83caa3c0dd0646da",
+    "examples/apps/build.py": "2240f35cebd4485a6975c7b1f8abb8c2319f035091ba1ee2f88609263cee0518",
+    "examples/apps/guests/Cargo.lock": "2b2718cbe80f0523261c1c727e80bebfa60b5741c20a9c017aa6780a299ae809",
+    "examples/apps/guests/Cargo.toml": "4087c5c8586d187ac7f75d32f2728909b94b595b10a20cbd99e60fac15ef91db",
+    "examples/apps/guests/chess/Cargo.toml": "6566a2d724a5828ef5b2a2daea5473cdfdf4fd2906be9919c5abb7abd07fb859",
+    "examples/apps/guests/chess/lib.rs": "92c24bb2fea8466d1c658b050a8df03013606a51ffe2f765fb1bc73d1baf161c",
+    "examples/apps/guests/chess-app/Cargo.toml": "d26aebca39aab7ac357d0e25ad2611687eccb4bbec2e8001585ab48f787fffef",
+    "examples/apps/guests/chess-app/src/lib.rs": "3369de11579b649cf2916dd63641658ad1399043733589fc1e4b21558792908e",
+    "examples/apps/guests/keccak/Cargo.toml": "9b16820b14a145f1ba15ac9f66578e5942a78343126bca1a6b1ba6fc6ba68fe0",
+    "examples/apps/guests/keccak/lib.rs": "e09b054e45cbf61537aba2573166505dcce12afdfa898d66d6a085186f406697",
+    "examples/apps/guests/sha256/Cargo.toml": "5f1ce82a48e169444334a0dbdafe1398b1589359d63ecfd3ce5be535322c0055",
+    "examples/apps/guests/sha256/lib.rs": "1aac894623865e868a4ae09caca8f9f1e64a1099030d747ea4bc7a9404d18d86",
+    "examples/apps/src/lib.rs": "f351d15efc695f676b350ab21ed8458638c87bb86606e741edf22a79d96c8ad6",
+    "examples/apps/src/main.rs": "609ac2ecfb0c0cd5c148251cb8f48259975e05f15bcb49b30a7c52067d9842e8",
+    "examples/apps/tests/proofs.rs": "26e9579e28aec7a96160135adbcb75748a6906c058853104f078761ab4f86ca4",
+    "rust-toolchain.toml": "02dee3b2b81f2c5e7064c6bb118cf19e859100fcc33c220e5ec52ce4b0586b12"
+  },
+  "source_sha256": "a4133d2dd9bdf43e42353188cbd46071295423885409cd1aa646685d1c20b985",
+  "artifacts_sha256": {
+    "artifacts/app-comparison/build/wasm/chess.wasm": "b1a5e547a393ca0b59f717e2d528a23a10d4e35cfbfd17735e0d8d49679bd59f",
+    "artifacts/sp1-app/chess-rv32.elf": "69b82f3a802af141f7bbb2914c6fefad87c4e48cce172919800e75bec58a497e",
+    "target/release/rwasm-app-bench": "7bfa49489f8183dab08a6afb161d36d76f37f3f39afeac001aedf611362fd418",
+    "target/release/rwasm-openvm": "243ca9e95a1812ab07c8f1b9cdb71f748f87f3598fff4d02e0b1cf2f3eb2bd50",
+    "benchmarks/sp1-app/host/target/release/sp1-app-bench": "1a5ccbb37623a24fd90b7942e15a0296035d7903954801b9f5dbf042572bd31c"
+  },
+  "wasm_build": {
+    "sdk_revision": "ed76f418dfe3dafc77403e3e7a7132627aac2ae7",
+    "guest_lock_sha256": "2b2718cbe80f0523261c1c727e80bebfa60b5741c20a9c017aa6780a299ae809",
+    "shared_context_header_bytes": 1024,
+    "rustc": "rustc 1.93.1 (01f6ddf75 2026-02-11)",
+    "target": "wasm32-unknown-unknown",
+    "sdk_sources_unchanged": true,
+    "build_ms": 186.41641699999994,
+    "apps": {
+      "chess": {
+        "wasm": "artifacts/app-comparison/build/wasm/chess.wasm",
+        "wasm_bytes": 785153,
+        "wasm_sha256": "b1a5e547a393ca0b59f717e2d528a23a10d4e35cfbfd17735e0d8d49679bd59f",
+        "source_sha256": "92c24bb2fea8466d1c658b050a8df03013606a51ffe2f765fb1bc73d1baf161c",
+        "manifest_sha256": "6566a2d724a5828ef5b2a2daea5473cdfdf4fd2906be9919c5abb7abd07fb859",
+        "shared_sources": {
+          "chess-app/Cargo.toml": "d26aebca39aab7ac357d0e25ad2611687eccb4bbec2e8001585ab48f787fffef",
+          "chess-app/src/lib.rs": "3369de11579b649cf2916dd63641658ad1399043733589fc1e4b21558792908e"
+        }
+      },
+      "sha256": {
+        "wasm": "artifacts/app-comparison/build/wasm/sha256.wasm",
+        "wasm_bytes": 13984,
+        "wasm_sha256": "299a4010c3a5bd5bc6fadc161e95c97da0ed657e163c893f078b3662fdc80519",
+        "source_sha256": "1aac894623865e868a4ae09caca8f9f1e64a1099030d747ea4bc7a9404d18d86",
+        "manifest_sha256": "5f1ce82a48e169444334a0dbdafe1398b1589359d63ecfd3ce5be535322c0055"
+      },
+      "keccak": {
+        "wasm": "artifacts/app-comparison/build/wasm/keccak.wasm",
+        "wasm_bytes": 13250,
+        "wasm_sha256": "1c4b535e687bbc67992d698bc321ec78471c98fc2dd0a54d4d1126ccc06ee6b9",
+        "source_sha256": "e09b054e45cbf61537aba2573166505dcce12afdfa898d66d6a085186f406697",
+        "manifest_sha256": "9b16820b14a145f1ba15ac9f66578e5942a78343126bca1a6b1ba6fc6ba68fe0"
+      }
+    }
+  },
+  "native_sp1_version": "v5.2.4",
+  "native_guest_isa": "rv32im",
+  "statement": "same public framed input, SDK header length and successful empty application output; code authenticated by each backend",
+  "fuel_policy": "OpenVM enforces 100000000 rWasm fuel; the native Rust SP1 program has no rWasm fuel instrumentation",
+  "schema": "rwasm-zkvm/native-application-comparison/v1",
+  "complete": true,
+  "proof_stage": "unaggregated CPU execution proofs; upstream default parameters differ",
+  "cases": [
+    {
+      "board": "rnbq1k1r/1p1p3p/5npb/2pQ1p2/p1B1P2P/8/PPP2PP1/RNB1K1NR w KQ - 2 11",
+      "context": "chess-checkmate.json",
+      "input_sha256": "6e53cd39fa7e8e0da1b26b3f20fc3062244943198bf97dbbe4d586423d7745e8",
+      "move": "Qf7",
+      "name": "chess-checkmate"
+    },
+    {
+      "board": "rnbqkbnr/pppp1ppp/8/4p3/6P1/5P2/PPPPP2P/RNBQKBNR b KQkq - 0 2",
+      "context": "chess-fools-mate.json",
+      "input_sha256": "60be1bee6e9c23d807c3f2076e064c17aca58fc1021272404b9cdcb56a69395a",
+      "move": "Qh4",
+      "name": "chess-fools-mate"
+    }
+  ],
+  "rows": [
+    {
+      "case": "chess-checkmate",
+      "backend": "openvm-rwasm",
+      "outcome": {
+        "exit_code": 0,
+        "output": []
+      },
+      "proving_ms": {
+        "min": 9515.399667,
+        "median": 9942.003958000001,
+        "max": 10101.085083999998
+      },
+      "verification_ms": {
+        "min": 2282.313208,
+        "median": 2351.4699170000004,
+        "max": 2381.925791
+      },
+      "online_ms": {
+        "min": 12002.276291,
+        "median": 12499.512291000001,
+        "max": 12685.074748999998
+      },
+      "wall_ms": {
+        "min": 12152.470874999999,
+        "median": 12631.713458999997,
+        "max": 12816.375457999997
+      },
+      "peak_rss_bytes": {
+        "min": 10799316992,
+        "median": 10813014016,
+        "max": 10873618432
+      },
+      "receipt_bytes": {
+        "min": 1803226,
+        "median": 1803367,
+        "max": 1803729
+      }
+    },
+    {
+      "case": "chess-checkmate",
+      "backend": "sp1-native-rv32",
+      "outcome": {
+        "exit_code": 0,
+        "output": []
+      },
+      "proving_ms": {
+        "min": 10109.812209,
+        "median": 10194.978625,
+        "max": 10378.698792
+      },
+      "verification_ms": {
+        "min": 145.288667,
+        "median": 146.31033299999999,
+        "max": 147.531334
+      },
+      "online_ms": {
+        "min": 10256.122542,
+        "median": 10340.267292,
+        "max": 10526.230125999999
+      },
+      "wall_ms": {
+        "min": 13672.786875,
+        "median": 13750.839375000005,
+        "max": 13982.993875000006
+      },
+      "peak_rss_bytes": {
+        "min": 8757002240,
+        "median": 8794324992,
+        "max": 8871133184
+      },
+      "receipt_bytes": {
+        "min": 2886183,
+        "median": 2886183,
+        "max": 2886183
+      }
+    },
+    {
+      "case": "chess-fools-mate",
+      "backend": "openvm-rwasm",
+      "outcome": {
+        "exit_code": 0,
+        "output": []
+      },
+      "proving_ms": {
+        "min": 9755.938457999999,
+        "median": 9883.615375,
+        "max": 9887.758208
+      },
+      "verification_ms": {
+        "min": 2372.494541,
+        "median": 2381.878333,
+        "max": 2412.860208
+      },
+      "online_ms": {
+        "min": 12334.826791,
+        "median": 12477.505042,
+        "max": 12511.318624
+      },
+      "wall_ms": {
+        "min": 12468.325208999999,
+        "median": 12613.692250000015,
+        "max": 12645.582958000006
+      },
+      "peak_rss_bytes": {
+        "min": 10819878912,
+        "median": 10867523584,
+        "max": 10892673024
+      },
+      "receipt_bytes": {
+        "min": 1802970,
+        "median": 1803317,
+        "max": 1803675
+      }
+    },
+    {
+      "case": "chess-fools-mate",
+      "backend": "sp1-native-rv32",
+      "outcome": {
+        "exit_code": 0,
+        "output": []
+      },
+      "proving_ms": {
+        "min": 10389.8365,
+        "median": 10488.508749999999,
+        "max": 10492.968584
+      },
+      "verification_ms": {
+        "min": 147.050916,
+        "median": 147.055042,
+        "max": 147.209084
+      },
+      "online_ms": {
+        "min": 10536.887416,
+        "median": 10635.563791999999,
+        "max": 10640.177668
+      },
+      "wall_ms": {
+        "min": 13939.852958000018,
+        "median": 14035.566749999987,
+        "max": 14096.306665999975
+      },
+      "peak_rss_bytes": {
+        "min": 8821669888,
+        "median": 8825421824,
+        "max": 8830713856
+      },
+      "receipt_bytes": {
+        "min": 2886151,
+        "median": 2886151,
+        "max": 2886151
+      }
+    }
+  ],
+  "samples": [
+    {
+      "application_output_matches": true,
+      "backend": "openvm-rwasm",
+      "canonical_execution": {
+        "during_initialization": false,
+        "fuel_consumed": 44301,
+        "fuel_remaining": 99955699,
+        "result": 0,
+        "trap": null
+      },
+      "canonical_reference_matches": true,
+      "compilation_ms": 4.074375,
+      "device": "cpu",
+      "execution_ms": 42.264916,
+      "fuel_limit": 100000000,
+      "full_memory_matched": true,
+      "keygen_ms": 8.158125,
+      "metrics": {
+        "airs": [
+          {
+            "cells": 3145728,
+            "columns": 12,
+            "name": "ProgramAir",
+            "rows": 262144
+          },
+          {
+            "cells": 12,
+            "columns": 6,
+            "name": "VmConnectorAir",
+            "rows": 2
+          },
+          {
+            "cells": 11010048,
+            "columns": 21,
+            "name": "PersistentBoundaryAir<8>",
+            "rows": 524288
+          },
+          {
+            "cells": 17301504,
+            "columns": 33,
+            "name": "MemoryMerkleAir<8>",
+            "rows": 524288
+          },
+          {
+            "cells": 59,
+            "columns": 59,
+            "name": "VmAirWrapper<Rv32MultAdapterAir, DivRemCoreAir<4, 8>",
+            "rows": 1
+          },
+          {
+            "cells": 2496,
+            "columns": 39,
+            "name": "VmAirWrapper<Rv32MultAdapterAir, MulHCoreAir<4, 8>",
+            "rows": 64
+          },
+          {
+            "cells": 7936,
+            "columns": 31,
+            "name": "VmAirWrapper<Rv32MultAdapterAir, MultiplicationCoreAir<4, 8>",
+            "rows": 256
+          },
+          {
+            "cells": 1572864,
+            "columns": 3,
+            "name": "RangeTupleCheckerAir<2>",
+            "rows": 524288
+          },
+          {
+            "cells": 14336,
+            "columns": 28,
+            "name": "VmAirWrapper<Rv32JalrAdapterAir, Rv32JalrCoreAir>",
+            "rows": 512
+          },
+          {
+            "cells": 294912,
+            "columns": 18,
+            "name": "VmAirWrapper<Rv32CondRdWriteAdapterAir, Rv32JalLuiCoreAir>",
+            "rows": 16384
+          },
+          {
+            "cells": 4194304,
+            "columns": 32,
+            "name": "VmAirWrapper<Rv32BranchAdapterAir, BranchLessThanCoreAir<4, 8>",
+            "rows": 131072
+          },
+          {
+            "cells": 1703936,
+            "columns": 26,
+            "name": "VmAirWrapper<Rv32BranchAdapterAir, BranchEqualCoreAir<4>",
+            "rows": 65536
+          },
+          {
+            "cells": 72,
+            "columns": 36,
+            "name": "VmAirWrapper<Rv32LoadStoreAdapterAir, LoadSignExtendCoreAir<4, 8>",
+            "rows": 2
+          },
+          {
+            "cells": 21495808,
+            "columns": 41,
+            "name": "VmAirWrapper<Rv32LoadStoreAdapterAir, LoadStoreCoreAir<4>",
+            "rows": 524288
+          },
+          {
+            "cells": 217088,
+            "columns": 53,
+            "name": "VmAirWrapper<Rv32BaseAluAdapterAir, ShiftCoreAir<4, 8>",
+            "rows": 4096
+          },
+          {
+            "cells": 151552,
+            "columns": 37,
+            "name": "VmAirWrapper<Rv32BaseAluAdapterAir, LessThanCoreAir<4, 8>",
+            "rows": 4096
+          },
+          {
+            "cells": 9437184,
+            "columns": 36,
+            "name": "VmAirWrapper<Rv32BaseAluAdapterAir, BaseAluCoreAir<4, 8>",
+            "rows": 262144
+          },
+          {
+            "cells": 1179648,
+            "columns": 18,
+            "name": "BitwiseOperationLookupAir<8>",
+            "rows": 65536
+          },
+          {
+            "cells": 19660800,
+            "columns": 300,
+            "name": "Poseidon2PeripheryAir<BabyBearParameters>, 1>",
+            "rows": 65536
+          },
+          {
+            "cells": 1048576,
+            "columns": 4,
+            "name": "VariableRangeCheckerAir",
+            "rows": 262144
+          }
+        ],
+        "lowering": {
+          "canonical_opcodes": 22214,
+          "openvm_instructions": 213722,
+          "peak_stack_slots": 8205,
+          "visited_opcodes": 22214
+        },
+        "padded_trace_cells": 92438863,
+        "preparation_ms": 190.01745799999998,
+        "proving_ms": 9353.998582999999,
+        "receipt_bytes": 1802715,
+        "segments": 1
+      },
+      "outcome": {
+        "exit_code": 0,
+        "output": []
+      },
+      "preparation_ms": 190.01745799999998,
+      "proof_type": "app-unaggregated",
+      "proving_ms": 9353.998582999999,
+      "receipt_bytes": 1802715,
+      "schema": "rwasm-zkvm/application-benchmark/v1",
+      "verification_ms": 2290.0240830000002,
+      "verified": true,
+      "version": "v2.1.0",
+      "wall_ms": 12000.972875,
+      "peak_rss_bytes": 10871554048,
+      "case": "chess-checkmate",
+      "repetition": -1,
+      "warmup": true,
+      "threads_requested": 8,
+      "input_sha256": "6e53cd39fa7e8e0da1b26b3f20fc3062244943198bf97dbbe4d586423d7745e8",
+      "verified_in_separate_process": true,
+      "fresh_verification_process": {
+        "wall_ms": 2821.0264579999985,
+        "peak_rss_bytes": 5114331136
+      },
+      "online_ms": 11834.040124
+    },
+    {
+      "application_output_matches": true,
+      "backend": "sp1-native-rv32",
+      "device": "cpu",
+      "elf_sha256": "69b82f3a802af141f7bbb2914c6fefad87c4e48cce172919800e75bec58a497e",
+      "execution_ms": 7.434208,
+      "guest_isa": "rv32im",
+      "initialization_ms": 1964.861584,
+      "keygen_ms": 421.220292,
+      "outcome": {
+        "exit_code": 0,
+        "output": []
+      },
+      "proof_type": "core-unaggregated",
+      "proving_ms": 9776.622,
+      "public_values_bytes": 1336,
+      "receipt_bytes": 2886183,
+      "riscv_instructions": 231890,
+      "schema": "rwasm-zkvm/application-benchmark/v1",
+      "verification_ms": 140.27075,
+      "verified": true,
+      "version": "v5.2.4",
+      "wall_ms": 13786.920167,
+      "peak_rss_bytes": 8820998144,
+      "case": "chess-checkmate",
+      "repetition": -1,
+      "warmup": true,
+      "threads_requested": 8,
+      "input_sha256": "6e53cd39fa7e8e0da1b26b3f20fc3062244943198bf97dbbe4d586423d7745e8",
+      "verified_in_separate_process": true,
+      "fresh_verification_process": {
+        "wall_ms": 2690.101582999997,
+        "peak_rss_bytes": 1724022784
+      },
+      "online_ms": 9916.892749999999
+    },
+    {
+      "application_output_matches": true,
+      "backend": "openvm-rwasm",
+      "canonical_execution": {
+        "during_initialization": false,
+        "fuel_consumed": 44301,
+        "fuel_remaining": 99955699,
+        "result": 0,
+        "trap": null
+      },
+      "canonical_reference_matches": true,
+      "compilation_ms": 4.218999999999999,
+      "device": "cpu",
+      "execution_ms": 44.842625,
+      "fuel_limit": 100000000,
+      "full_memory_matched": true,
+      "keygen_ms": 9.312707999999999,
+      "metrics": {
+        "airs": [
+          {
+            "cells": 3145728,
+            "columns": 12,
+            "name": "ProgramAir",
+            "rows": 262144
+          },
+          {
+            "cells": 12,
+            "columns": 6,
+            "name": "VmConnectorAir",
+            "rows": 2
+          },
+          {
+            "cells": 11010048,
+            "columns": 21,
+            "name": "PersistentBoundaryAir<8>",
+            "rows": 524288
+          },
+          {
+            "cells": 17301504,
+            "columns": 33,
+            "name": "MemoryMerkleAir<8>",
+            "rows": 524288
+          },
+          {
+            "cells": 59,
+            "columns": 59,
+            "name": "VmAirWrapper<Rv32MultAdapterAir, DivRemCoreAir<4, 8>",
+            "rows": 1
+          },
+          {
+            "cells": 2496,
+            "columns": 39,
+            "name": "VmAirWrapper<Rv32MultAdapterAir, MulHCoreAir<4, 8>",
+            "rows": 64
+          },
+          {
+            "cells": 7936,
+            "columns": 31,
+            "name": "VmAirWrapper<Rv32MultAdapterAir, MultiplicationCoreAir<4, 8>",
+            "rows": 256
+          },
+          {
+            "cells": 1572864,
+            "columns": 3,
+            "name": "RangeTupleCheckerAir<2>",
+            "rows": 524288
+          },
+          {
+            "cells": 14336,
+            "columns": 28,
+            "name": "VmAirWrapper<Rv32JalrAdapterAir, Rv32JalrCoreAir>",
+            "rows": 512
+          },
+          {
+            "cells": 294912,
+            "columns": 18,
+            "name": "VmAirWrapper<Rv32CondRdWriteAdapterAir, Rv32JalLuiCoreAir>",
+            "rows": 16384
+          },
+          {
+            "cells": 4194304,
+            "columns": 32,
+            "name": "VmAirWrapper<Rv32BranchAdapterAir, BranchLessThanCoreAir<4, 8>",
+            "rows": 131072
+          },
+          {
+            "cells": 1703936,
+            "columns": 26,
+            "name": "VmAirWrapper<Rv32BranchAdapterAir, BranchEqualCoreAir<4>",
+            "rows": 65536
+          },
+          {
+            "cells": 72,
+            "columns": 36,
+            "name": "VmAirWrapper<Rv32LoadStoreAdapterAir, LoadSignExtendCoreAir<4, 8>",
+            "rows": 2
+          },
+          {
+            "cells": 21495808,
+            "columns": 41,
+            "name": "VmAirWrapper<Rv32LoadStoreAdapterAir, LoadStoreCoreAir<4>",
+            "rows": 524288
+          },
+          {
+            "cells": 217088,
+            "columns": 53,
+            "name": "VmAirWrapper<Rv32BaseAluAdapterAir, ShiftCoreAir<4, 8>",
+            "rows": 4096
+          },
+          {
+            "cells": 151552,
+            "columns": 37,
+            "name": "VmAirWrapper<Rv32BaseAluAdapterAir, LessThanCoreAir<4, 8>",
+            "rows": 4096
+          },
+          {
+            "cells": 9437184,
+            "columns": 36,
+            "name": "VmAirWrapper<Rv32BaseAluAdapterAir, BaseAluCoreAir<4, 8>",
+            "rows": 262144
+          },
+          {
+            "cells": 1179648,
+            "columns": 18,
+            "name": "BitwiseOperationLookupAir<8>",
+            "rows": 65536
+          },
+          {
+            "cells": 19660800,
+            "columns": 300,
+            "name": "Poseidon2PeripheryAir<BabyBearParameters>, 1>",
+            "rows": 65536
+          },
+          {
+            "cells": 1048576,
+            "columns": 4,
+            "name": "VariableRangeCheckerAir",
+            "rows": 262144
+          }
+        ],
+        "lowering": {
+          "canonical_opcodes": 22214,
+          "openvm_instructions": 213722,
+          "peak_stack_slots": 8205,
+          "visited_opcodes": 22214
+        },
+        "padded_trace_cells": 92438863,
+        "preparation_ms": 204.56341600000002,
+        "proving_ms": 9515.399667,
+        "receipt_bytes": 1803226,
+        "segments": 1
+      },
+      "outcome": {
+        "exit_code": 0,
+        "output": []
+      },
+      "preparation_ms": 204.56341600000002,
+      "proof_type": "app-unaggregated",
+      "proving_ms": 9515.399667,
+      "receipt_bytes": 1803226,
+      "schema": "rwasm-zkvm/application-benchmark/v1",
+      "verification_ms": 2282.313208,
+      "verified": true,
+      "version": "v2.1.0",
+      "wall_ms": 12152.470874999999,
+      "peak_rss_bytes": 10873618432,
+      "case": "chess-checkmate",
+      "repetition": 0,
+      "warmup": false,
+      "threads_requested": 8,
+      "input_sha256": "6e53cd39fa7e8e0da1b26b3f20fc3062244943198bf97dbbe4d586423d7745e8",
+      "verified_in_separate_process": true,
+      "fresh_verification_process": {
+        "wall_ms": 2361.198625,
+        "peak_rss_bytes": 5115117568
+      },
+      "online_ms": 12002.276291
+    },
+    {
+      "application_output_matches": true,
+      "backend": "sp1-native-rv32",
+      "device": "cpu",
+      "elf_sha256": "69b82f3a802af141f7bbb2914c6fefad87c4e48cce172919800e75bec58a497e",
+      "execution_ms": 7.884416,
+      "guest_isa": "rv32im",
+      "initialization_ms": 2052.305542,
+      "keygen_ms": 444.3365,
+      "outcome": {
+        "exit_code": 0,
+        "output": []
+      },
+      "proof_type": "core-unaggregated",
+      "proving_ms": 10194.978625,
+      "public_values_bytes": 1336,
+      "receipt_bytes": 2886183,
+      "riscv_instructions": 231890,
+      "schema": "rwasm-zkvm/application-benchmark/v1",
+      "verification_ms": 145.288667,
+      "verified": true,
+      "version": "v5.2.4",
+      "wall_ms": 13750.839375000005,
+      "peak_rss_bytes": 8871133184,
+      "case": "chess-checkmate",
+      "repetition": 0,
+      "warmup": false,
+      "threads_requested": 8,
+      "input_sha256": "6e53cd39fa7e8e0da1b26b3f20fc3062244943198bf97dbbe4d586423d7745e8",
+      "verified_in_separate_process": true,
+      "fresh_verification_process": {
+        "wall_ms": 2743.2565419999974,
+        "peak_rss_bytes": 1717862400
+      },
+      "online_ms": 10340.267292
+    },
+    {
+      "application_output_matches": true,
+      "backend": "openvm-rwasm",
+      "canonical_execution": {
+        "during_initialization": false,
+        "fuel_consumed": 44301,
+        "fuel_remaining": 99955699,
+        "result": 0,
+        "trap": null
+      },
+      "canonical_reference_matches": true,
+      "compilation_ms": 4.066333,
+      "device": "cpu",
+      "execution_ms": 44.825875,
+      "fuel_limit": 100000000,
+      "full_memory_matched": true,
+      "keygen_ms": 9.458666,
+      "metrics": {
+        "airs": [
+          {
+            "cells": 3145728,
+            "columns": 12,
+            "name": "ProgramAir",
+            "rows": 262144
+          },
+          {
+            "cells": 12,
+            "columns": 6,
+            "name": "VmConnectorAir",
+            "rows": 2
+          },
+          {
+            "cells": 11010048,
+            "columns": 21,
+            "name": "PersistentBoundaryAir<8>",
+            "rows": 524288
+          },
+          {
+            "cells": 17301504,
+            "columns": 33,
+            "name": "MemoryMerkleAir<8>",
+            "rows": 524288
+          },
+          {
+            "cells": 59,
+            "columns": 59,
+            "name": "VmAirWrapper<Rv32MultAdapterAir, DivRemCoreAir<4, 8>",
+            "rows": 1
+          },
+          {
+            "cells": 2496,
+            "columns": 39,
+            "name": "VmAirWrapper<Rv32MultAdapterAir, MulHCoreAir<4, 8>",
+            "rows": 64
+          },
+          {
+            "cells": 7936,
+            "columns": 31,
+            "name": "VmAirWrapper<Rv32MultAdapterAir, MultiplicationCoreAir<4, 8>",
+            "rows": 256
+          },
+          {
+            "cells": 1572864,
+            "columns": 3,
+            "name": "RangeTupleCheckerAir<2>",
+            "rows": 524288
+          },
+          {
+            "cells": 14336,
+            "columns": 28,
+            "name": "VmAirWrapper<Rv32JalrAdapterAir, Rv32JalrCoreAir>",
+            "rows": 512
+          },
+          {
+            "cells": 294912,
+            "columns": 18,
+            "name": "VmAirWrapper<Rv32CondRdWriteAdapterAir, Rv32JalLuiCoreAir>",
+            "rows": 16384
+          },
+          {
+            "cells": 4194304,
+            "columns": 32,
+            "name": "VmAirWrapper<Rv32BranchAdapterAir, BranchLessThanCoreAir<4, 8>",
+            "rows": 131072
+          },
+          {
+            "cells": 1703936,
+            "columns": 26,
+            "name": "VmAirWrapper<Rv32BranchAdapterAir, BranchEqualCoreAir<4>",
+            "rows": 65536
+          },
+          {
+            "cells": 72,
+            "columns": 36,
+            "name": "VmAirWrapper<Rv32LoadStoreAdapterAir, LoadSignExtendCoreAir<4, 8>",
+            "rows": 2
+          },
+          {
+            "cells": 21495808,
+            "columns": 41,
+            "name": "VmAirWrapper<Rv32LoadStoreAdapterAir, LoadStoreCoreAir<4>",
+            "rows": 524288
+          },
+          {
+            "cells": 217088,
+            "columns": 53,
+            "name": "VmAirWrapper<Rv32BaseAluAdapterAir, ShiftCoreAir<4, 8>",
+            "rows": 4096
+          },
+          {
+            "cells": 151552,
+            "columns": 37,
+            "name": "VmAirWrapper<Rv32BaseAluAdapterAir, LessThanCoreAir<4, 8>",
+            "rows": 4096
+          },
+          {
+            "cells": 9437184,
+            "columns": 36,
+            "name": "VmAirWrapper<Rv32BaseAluAdapterAir, BaseAluCoreAir<4, 8>",
+            "rows": 262144
+          },
+          {
+            "cells": 1179648,
+            "columns": 18,
+            "name": "BitwiseOperationLookupAir<8>",
+            "rows": 65536
+          },
+          {
+            "cells": 19660800,
+            "columns": 300,
+            "name": "Poseidon2PeripheryAir<BabyBearParameters>, 1>",
+            "rows": 65536
+          },
+          {
+            "cells": 1048576,
+            "columns": 4,
+            "name": "VariableRangeCheckerAir",
+            "rows": 262144
+          }
+        ],
+        "lowering": {
+          "canonical_opcodes": 22214,
+          "openvm_instructions": 213722,
+          "peak_stack_slots": 8205,
+          "visited_opcodes": 22214
+        },
+        "padded_trace_cells": 92438863,
+        "preparation_ms": 206.03841599999998,
+        "proving_ms": 9942.003958000001,
+        "receipt_bytes": 1803367,
+        "segments": 1
+      },
+      "outcome": {
+        "exit_code": 0,
+        "output": []
+      },
+      "preparation_ms": 206.03841599999998,
+      "proof_type": "app-unaggregated",
+      "proving_ms": 9942.003958000001,
+      "receipt_bytes": 1803367,
+      "schema": "rwasm-zkvm/application-benchmark/v1",
+      "verification_ms": 2351.4699170000004,
+      "verified": true,
+      "version": "v2.1.0",
+      "wall_ms": 12631.713458999997,
+      "peak_rss_bytes": 10813014016,
+      "case": "chess-checkmate",
+      "repetition": 1,
+      "warmup": false,
+      "threads_requested": 8,
+      "input_sha256": "6e53cd39fa7e8e0da1b26b3f20fc3062244943198bf97dbbe4d586423d7745e8",
+      "verified_in_separate_process": true,
+      "fresh_verification_process": {
+        "wall_ms": 2388.4777920000033,
+        "peak_rss_bytes": 5115133952
+      },
+      "online_ms": 12499.512291000001
+    },
+    {
+      "application_output_matches": true,
+      "backend": "sp1-native-rv32",
+      "device": "cpu",
+      "elf_sha256": "69b82f3a802af141f7bbb2914c6fefad87c4e48cce172919800e75bec58a497e",
+      "execution_ms": 7.297334,
+      "guest_isa": "rv32im",
+      "initialization_ms": 2033.9589999999998,
+      "keygen_ms": 428.26950000000005,
+      "outcome": {
+        "exit_code": 0,
+        "output": []
+      },
+      "proof_type": "core-unaggregated",
+      "proving_ms": 10109.812209,
+      "public_values_bytes": 1336,
+      "receipt_bytes": 2886183,
+      "riscv_instructions": 231890,
+      "schema": "rwasm-zkvm/application-benchmark/v1",
+      "verification_ms": 146.31033299999999,
+      "verified": true,
+      "version": "v5.2.4",
+      "wall_ms": 13672.786875,
+      "peak_rss_bytes": 8794324992,
+      "case": "chess-checkmate",
+      "repetition": 1,
+      "warmup": false,
+      "threads_requested": 8,
+      "input_sha256": "6e53cd39fa7e8e0da1b26b3f20fc3062244943198bf97dbbe4d586423d7745e8",
+      "verified_in_separate_process": true,
+      "fresh_verification_process": {
+        "wall_ms": 2698.918457999994,
+        "peak_rss_bytes": 1709981696
+      },
+      "online_ms": 10256.122542
+    },
+    {
+      "application_output_matches": true,
+      "backend": "openvm-rwasm",
+      "canonical_execution": {
+        "during_initialization": false,
+        "fuel_consumed": 44301,
+        "fuel_remaining": 99955699,
+        "result": 0,
+        "trap": null
+      },
+      "canonical_reference_matches": true,
+      "compilation_ms": 3.9925840000000004,
+      "device": "cpu",
+      "execution_ms": 41.383165999999996,
+      "fuel_limit": 100000000,
+      "full_memory_matched": true,
+      "keygen_ms": 8.388625000000001,
+      "metrics": {
+        "airs": [
+          {
+            "cells": 3145728,
+            "columns": 12,
+            "name": "ProgramAir",
+            "rows": 262144
+          },
+          {
+            "cells": 12,
+            "columns": 6,
+            "name": "VmConnectorAir",
+            "rows": 2
+          },
+          {
+            "cells": 11010048,
+            "columns": 21,
+            "name": "PersistentBoundaryAir<8>",
+            "rows": 524288
+          },
+          {
+            "cells": 17301504,
+            "columns": 33,
+            "name": "MemoryMerkleAir<8>",
+            "rows": 524288
+          },
+          {
+            "cells": 59,
+            "columns": 59,
+            "name": "VmAirWrapper<Rv32MultAdapterAir, DivRemCoreAir<4, 8>",
+            "rows": 1
+          },
+          {
+            "cells": 2496,
+            "columns": 39,
+            "name": "VmAirWrapper<Rv32MultAdapterAir, MulHCoreAir<4, 8>",
+            "rows": 64
+          },
+          {
+            "cells": 7936,
+            "columns": 31,
+            "name": "VmAirWrapper<Rv32MultAdapterAir, MultiplicationCoreAir<4, 8>",
+            "rows": 256
+          },
+          {
+            "cells": 1572864,
+            "columns": 3,
+            "name": "RangeTupleCheckerAir<2>",
+            "rows": 524288
+          },
+          {
+            "cells": 14336,
+            "columns": 28,
+            "name": "VmAirWrapper<Rv32JalrAdapterAir, Rv32JalrCoreAir>",
+            "rows": 512
+          },
+          {
+            "cells": 294912,
+            "columns": 18,
+            "name": "VmAirWrapper<Rv32CondRdWriteAdapterAir, Rv32JalLuiCoreAir>",
+            "rows": 16384
+          },
+          {
+            "cells": 4194304,
+            "columns": 32,
+            "name": "VmAirWrapper<Rv32BranchAdapterAir, BranchLessThanCoreAir<4, 8>",
+            "rows": 131072
+          },
+          {
+            "cells": 1703936,
+            "columns": 26,
+            "name": "VmAirWrapper<Rv32BranchAdapterAir, BranchEqualCoreAir<4>",
+            "rows": 65536
+          },
+          {
+            "cells": 72,
+            "columns": 36,
+            "name": "VmAirWrapper<Rv32LoadStoreAdapterAir, LoadSignExtendCoreAir<4, 8>",
+            "rows": 2
+          },
+          {
+            "cells": 21495808,
+            "columns": 41,
+            "name": "VmAirWrapper<Rv32LoadStoreAdapterAir, LoadStoreCoreAir<4>",
+            "rows": 524288
+          },
+          {
+            "cells": 217088,
+            "columns": 53,
+            "name": "VmAirWrapper<Rv32BaseAluAdapterAir, ShiftCoreAir<4, 8>",
+            "rows": 4096
+          },
+          {
+            "cells": 151552,
+            "columns": 37,
+            "name": "VmAirWrapper<Rv32BaseAluAdapterAir, LessThanCoreAir<4, 8>",
+            "rows": 4096
+          },
+          {
+            "cells": 9437184,
+            "columns": 36,
+            "name": "VmAirWrapper<Rv32BaseAluAdapterAir, BaseAluCoreAir<4, 8>",
+            "rows": 262144
+          },
+          {
+            "cells": 1179648,
+            "columns": 18,
+            "name": "BitwiseOperationLookupAir<8>",
+            "rows": 65536
+          },
+          {
+            "cells": 19660800,
+            "columns": 300,
+            "name": "Poseidon2PeripheryAir<BabyBearParameters>, 1>",
+            "rows": 65536
+          },
+          {
+            "cells": 1048576,
+            "columns": 4,
+            "name": "VariableRangeCheckerAir",
+            "rows": 262144
+          }
+        ],
+        "lowering": {
+          "canonical_opcodes": 22214,
+          "openvm_instructions": 213722,
+          "peak_stack_slots": 8205,
+          "visited_opcodes": 22214
+        },
+        "padded_trace_cells": 92438863,
+        "preparation_ms": 202.06387400000003,
+        "proving_ms": 10101.085083999998,
+        "receipt_bytes": 1803729,
+        "segments": 1
+      },
+      "outcome": {
+        "exit_code": 0,
+        "output": []
+      },
+      "preparation_ms": 202.06387400000003,
+      "proof_type": "app-unaggregated",
+      "proving_ms": 10101.085083999998,
+      "receipt_bytes": 1803729,
+      "schema": "rwasm-zkvm/application-benchmark/v1",
+      "verification_ms": 2381.925791,
+      "verified": true,
+      "version": "v2.1.0",
+      "wall_ms": 12816.375457999997,
+      "peak_rss_bytes": 10799316992,
+      "case": "chess-checkmate",
+      "repetition": 2,
+      "warmup": false,
+      "threads_requested": 8,
+      "input_sha256": "6e53cd39fa7e8e0da1b26b3f20fc3062244943198bf97dbbe4d586423d7745e8",
+      "verified_in_separate_process": true,
+      "fresh_verification_process": {
+        "wall_ms": 2444.4701669999913,
+        "peak_rss_bytes": 5113331712
+      },
+      "online_ms": 12685.074748999998
+    },
+    {
+      "application_output_matches": true,
+      "backend": "sp1-native-rv32",
+      "device": "cpu",
+      "elf_sha256": "69b82f3a802af141f7bbb2914c6fefad87c4e48cce172919800e75bec58a497e",
+      "execution_ms": 7.658083,
+      "guest_isa": "rv32im",
+      "initialization_ms": 2071.22325,
+      "keygen_ms": 444.153125,
+      "outcome": {
+        "exit_code": 0,
+        "output": []
+      },
+      "proof_type": "core-unaggregated",
+      "proving_ms": 10378.698792,
+      "public_values_bytes": 1336,
+      "receipt_bytes": 2886183,
+      "riscv_instructions": 231890,
+      "schema": "rwasm-zkvm/application-benchmark/v1",
+      "verification_ms": 147.531334,
+      "verified": true,
+      "version": "v5.2.4",
+      "wall_ms": 13982.993875000006,
+      "peak_rss_bytes": 8757002240,
+      "case": "chess-checkmate",
+      "repetition": 2,
+      "warmup": false,
+      "threads_requested": 8,
+      "input_sha256": "6e53cd39fa7e8e0da1b26b3f20fc3062244943198bf97dbbe4d586423d7745e8",
+      "verified_in_separate_process": true,
+      "fresh_verification_process": {
+        "wall_ms": 2702.6045829999957,
+        "peak_rss_bytes": 1715404800
+      },
+      "online_ms": 10526.230125999999
+    },
+    {
+      "application_output_matches": true,
+      "backend": "openvm-rwasm",
+      "canonical_execution": {
+        "during_initialization": false,
+        "fuel_consumed": 43657,
+        "fuel_remaining": 99956343,
+        "result": 0,
+        "trap": null
+      },
+      "canonical_reference_matches": true,
+      "compilation_ms": 4.028708,
+      "device": "cpu",
+      "execution_ms": 44.869625000000006,
+      "fuel_limit": 100000000,
+      "full_memory_matched": true,
+      "keygen_ms": 9.144167,
+      "metrics": {
+        "airs": [
+          {
+            "cells": 3145728,
+            "columns": 12,
+            "name": "ProgramAir",
+            "rows": 262144
+          },
+          {
+            "cells": 12,
+            "columns": 6,
+            "name": "VmConnectorAir",
+            "rows": 2
+          },
+          {
+            "cells": 11010048,
+            "columns": 21,
+            "name": "PersistentBoundaryAir<8>",
+            "rows": 524288
+          },
+          {
+            "cells": 17301504,
+            "columns": 33,
+            "name": "MemoryMerkleAir<8>",
+            "rows": 524288
+          },
+          {
+            "cells": 59,
+            "columns": 59,
+            "name": "VmAirWrapper<Rv32MultAdapterAir, DivRemCoreAir<4, 8>",
+            "rows": 1
+          },
+          {
+            "cells": 1248,
+            "columns": 39,
+            "name": "VmAirWrapper<Rv32MultAdapterAir, MulHCoreAir<4, 8>",
+            "rows": 32
+          },
+          {
+            "cells": 3968,
+            "columns": 31,
+            "name": "VmAirWrapper<Rv32MultAdapterAir, MultiplicationCoreAir<4, 8>",
+            "rows": 128
+          },
+          {
+            "cells": 1572864,
+            "columns": 3,
+            "name": "RangeTupleCheckerAir<2>",
+            "rows": 524288
+          },
+          {
+            "cells": 7168,
+            "columns": 28,
+            "name": "VmAirWrapper<Rv32JalrAdapterAir, Rv32JalrCoreAir>",
+            "rows": 256
+          },
+          {
+            "cells": 294912,
+            "columns": 18,
+            "name": "VmAirWrapper<Rv32CondRdWriteAdapterAir, Rv32JalLuiCoreAir>",
+            "rows": 16384
+          },
+          {
+            "cells": 4194304,
+            "columns": 32,
+            "name": "VmAirWrapper<Rv32BranchAdapterAir, BranchLessThanCoreAir<4, 8>",
+            "rows": 131072
+          },
+          {
+            "cells": 1703936,
+            "columns": 26,
+            "name": "VmAirWrapper<Rv32BranchAdapterAir, BranchEqualCoreAir<4>",
+            "rows": 65536
+          },
+          {
+            "cells": 72,
+            "columns": 36,
+            "name": "VmAirWrapper<Rv32LoadStoreAdapterAir, LoadSignExtendCoreAir<4, 8>",
+            "rows": 2
+          },
+          {
+            "cells": 21495808,
+            "columns": 41,
+            "name": "VmAirWrapper<Rv32LoadStoreAdapterAir, LoadStoreCoreAir<4>",
+            "rows": 524288
+          },
+          {
+            "cells": 217088,
+            "columns": 53,
+            "name": "VmAirWrapper<Rv32BaseAluAdapterAir, ShiftCoreAir<4, 8>",
+            "rows": 4096
+          },
+          {
+            "cells": 151552,
+            "columns": 37,
+            "name": "VmAirWrapper<Rv32BaseAluAdapterAir, LessThanCoreAir<4, 8>",
+            "rows": 4096
+          },
+          {
+            "cells": 9437184,
+            "columns": 36,
+            "name": "VmAirWrapper<Rv32BaseAluAdapterAir, BaseAluCoreAir<4, 8>",
+            "rows": 262144
+          },
+          {
+            "cells": 1179648,
+            "columns": 18,
+            "name": "BitwiseOperationLookupAir<8>",
+            "rows": 65536
+          },
+          {
+            "cells": 19660800,
+            "columns": 300,
+            "name": "Poseidon2PeripheryAir<BabyBearParameters>, 1>",
+            "rows": 65536
+          },
+          {
+            "cells": 1048576,
+            "columns": 4,
+            "name": "VariableRangeCheckerAir",
+            "rows": 262144
+          }
+        ],
+        "lowering": {
+          "canonical_opcodes": 22214,
+          "openvm_instructions": 213722,
+          "peak_stack_slots": 8205,
+          "visited_opcodes": 22214
+        },
+        "padded_trace_cells": 92426479,
+        "preparation_ms": 204.915124,
+        "proving_ms": 10402.314957999999,
+        "receipt_bytes": 1803488,
+        "segments": 1
+      },
+      "outcome": {
+        "exit_code": 0,
+        "output": []
+      },
+      "preparation_ms": 204.915124,
+      "proof_type": "app-unaggregated",
+      "proving_ms": 10402.314957999999,
+      "receipt_bytes": 1803488,
+      "schema": "rwasm-zkvm/application-benchmark/v1",
+      "verification_ms": 2409.9959169999997,
+      "verified": true,
+      "version": "v2.1.0",
+      "wall_ms": 13167.439708000018,
+      "peak_rss_bytes": 10801692672,
+      "case": "chess-fools-mate",
+      "repetition": -1,
+      "warmup": true,
+      "threads_requested": 8,
+      "input_sha256": "60be1bee6e9c23d807c3f2076e064c17aca58fc1021272404b9cdcb56a69395a",
+      "verified_in_separate_process": true,
+      "fresh_verification_process": {
+        "wall_ms": 2461.039082999974,
+        "peak_rss_bytes": 5113282560
+      },
+      "online_ms": 13017.225998999998
+    },
+    {
+      "application_output_matches": true,
+      "backend": "sp1-native-rv32",
+      "device": "cpu",
+      "elf_sha256": "69b82f3a802af141f7bbb2914c6fefad87c4e48cce172919800e75bec58a497e",
+      "execution_ms": 8.112958,
+      "guest_isa": "rv32im",
+      "initialization_ms": 2081.2272080000002,
+      "keygen_ms": 437.419875,
+      "outcome": {
+        "exit_code": 0,
+        "output": []
+      },
+      "proof_type": "core-unaggregated",
+      "proving_ms": 10415.768958999999,
+      "public_values_bytes": 1304,
+      "receipt_bytes": 2886151,
+      "riscv_instructions": 224506,
+      "schema": "rwasm-zkvm/application-benchmark/v1",
+      "verification_ms": 147.706334,
+      "verified": true,
+      "version": "v5.2.4",
+      "wall_ms": 14006.919125000024,
+      "peak_rss_bytes": 8793227264,
+      "case": "chess-fools-mate",
+      "repetition": -1,
+      "warmup": true,
+      "threads_requested": 8,
+      "input_sha256": "60be1bee6e9c23d807c3f2076e064c17aca58fc1021272404b9cdcb56a69395a",
+      "verified_in_separate_process": true,
+      "fresh_verification_process": {
+        "wall_ms": 2737.2432919999883,
+        "peak_rss_bytes": 1719615488
+      },
+      "online_ms": 10563.475293
+    },
+    {
+      "application_output_matches": true,
+      "backend": "openvm-rwasm",
+      "canonical_execution": {
+        "during_initialization": false,
+        "fuel_consumed": 43657,
+        "fuel_remaining": 99956343,
+        "result": 0,
+        "trap": null
+      },
+      "canonical_reference_matches": true,
+      "compilation_ms": 4.00775,
+      "device": "cpu",
+      "execution_ms": 43.492000000000004,
+      "fuel_limit": 100000000,
+      "full_memory_matched": true,
+      "keygen_ms": 8.61675,
+      "metrics": {
+        "airs": [
+          {
+            "cells": 3145728,
+            "columns": 12,
+            "name": "ProgramAir",
+            "rows": 262144
+          },
+          {
+            "cells": 12,
+            "columns": 6,
+            "name": "VmConnectorAir",
+            "rows": 2
+          },
+          {
+            "cells": 11010048,
+            "columns": 21,
+            "name": "PersistentBoundaryAir<8>",
+            "rows": 524288
+          },
+          {
+            "cells": 17301504,
+            "columns": 33,
+            "name": "MemoryMerkleAir<8>",
+            "rows": 524288
+          },
+          {
+            "cells": 59,
+            "columns": 59,
+            "name": "VmAirWrapper<Rv32MultAdapterAir, DivRemCoreAir<4, 8>",
+            "rows": 1
+          },
+          {
+            "cells": 1248,
+            "columns": 39,
+            "name": "VmAirWrapper<Rv32MultAdapterAir, MulHCoreAir<4, 8>",
+            "rows": 32
+          },
+          {
+            "cells": 3968,
+            "columns": 31,
+            "name": "VmAirWrapper<Rv32MultAdapterAir, MultiplicationCoreAir<4, 8>",
+            "rows": 128
+          },
+          {
+            "cells": 1572864,
+            "columns": 3,
+            "name": "RangeTupleCheckerAir<2>",
+            "rows": 524288
+          },
+          {
+            "cells": 7168,
+            "columns": 28,
+            "name": "VmAirWrapper<Rv32JalrAdapterAir, Rv32JalrCoreAir>",
+            "rows": 256
+          },
+          {
+            "cells": 294912,
+            "columns": 18,
+            "name": "VmAirWrapper<Rv32CondRdWriteAdapterAir, Rv32JalLuiCoreAir>",
+            "rows": 16384
+          },
+          {
+            "cells": 4194304,
+            "columns": 32,
+            "name": "VmAirWrapper<Rv32BranchAdapterAir, BranchLessThanCoreAir<4, 8>",
+            "rows": 131072
+          },
+          {
+            "cells": 1703936,
+            "columns": 26,
+            "name": "VmAirWrapper<Rv32BranchAdapterAir, BranchEqualCoreAir<4>",
+            "rows": 65536
+          },
+          {
+            "cells": 72,
+            "columns": 36,
+            "name": "VmAirWrapper<Rv32LoadStoreAdapterAir, LoadSignExtendCoreAir<4, 8>",
+            "rows": 2
+          },
+          {
+            "cells": 21495808,
+            "columns": 41,
+            "name": "VmAirWrapper<Rv32LoadStoreAdapterAir, LoadStoreCoreAir<4>",
+            "rows": 524288
+          },
+          {
+            "cells": 217088,
+            "columns": 53,
+            "name": "VmAirWrapper<Rv32BaseAluAdapterAir, ShiftCoreAir<4, 8>",
+            "rows": 4096
+          },
+          {
+            "cells": 151552,
+            "columns": 37,
+            "name": "VmAirWrapper<Rv32BaseAluAdapterAir, LessThanCoreAir<4, 8>",
+            "rows": 4096
+          },
+          {
+            "cells": 9437184,
+            "columns": 36,
+            "name": "VmAirWrapper<Rv32BaseAluAdapterAir, BaseAluCoreAir<4, 8>",
+            "rows": 262144
+          },
+          {
+            "cells": 1179648,
+            "columns": 18,
+            "name": "BitwiseOperationLookupAir<8>",
+            "rows": 65536
+          },
+          {
+            "cells": 19660800,
+            "columns": 300,
+            "name": "Poseidon2PeripheryAir<BabyBearParameters>, 1>",
+            "rows": 65536
+          },
+          {
+            "cells": 1048576,
+            "columns": 4,
+            "name": "VariableRangeCheckerAir",
+            "rows": 262144
+          }
+        ],
+        "lowering": {
+          "canonical_opcodes": 22214,
+          "openvm_instructions": 213722,
+          "peak_stack_slots": 8205,
+          "visited_opcodes": 22214
+        },
+        "padded_trace_cells": 92426479,
+        "preparation_ms": 210.700208,
+        "proving_ms": 9887.758208,
+        "receipt_bytes": 1803675,
+        "segments": 1
+      },
+      "outcome": {
+        "exit_code": 0,
+        "output": []
+      },
+      "preparation_ms": 210.700208,
+      "proof_type": "app-unaggregated",
+      "proving_ms": 9887.758208,
+      "receipt_bytes": 1803675,
+      "schema": "rwasm-zkvm/application-benchmark/v1",
+      "verification_ms": 2412.860208,
+      "verified": true,
+      "version": "v2.1.0",
+      "wall_ms": 12645.582958000006,
+      "peak_rss_bytes": 10867523584,
+      "case": "chess-fools-mate",
+      "repetition": 0,
+      "warmup": false,
+      "threads_requested": 8,
+      "input_sha256": "60be1bee6e9c23d807c3f2076e064c17aca58fc1021272404b9cdcb56a69395a",
+      "verified_in_separate_process": true,
+      "fresh_verification_process": {
+        "wall_ms": 2449.716459000001,
+        "peak_rss_bytes": 5113331712
+      },
+      "online_ms": 12511.318624
+    },
+    {
+      "application_output_matches": true,
+      "backend": "sp1-native-rv32",
+      "device": "cpu",
+      "elf_sha256": "69b82f3a802af141f7bbb2914c6fefad87c4e48cce172919800e75bec58a497e",
+      "execution_ms": 7.577042,
+      "guest_isa": "rv32im",
+      "initialization_ms": 2060.827959,
+      "keygen_ms": 454.419167,
+      "outcome": {
+        "exit_code": 0,
+        "output": []
+      },
+      "proof_type": "core-unaggregated",
+      "proving_ms": 10492.968584,
+      "public_values_bytes": 1304,
+      "receipt_bytes": 2886151,
+      "riscv_instructions": 224506,
+      "schema": "rwasm-zkvm/application-benchmark/v1",
+      "verification_ms": 147.209084,
+      "verified": true,
+      "version": "v5.2.4",
+      "wall_ms": 14096.306665999975,
+      "peak_rss_bytes": 8830713856,
+      "case": "chess-fools-mate",
+      "repetition": 0,
+      "warmup": false,
+      "threads_requested": 8,
+      "input_sha256": "60be1bee6e9c23d807c3f2076e064c17aca58fc1021272404b9cdcb56a69395a",
+      "verified_in_separate_process": true,
+      "fresh_verification_process": {
+        "wall_ms": 2725.37679200002,
+        "peak_rss_bytes": 1719107584
+      },
+      "online_ms": 10640.177668
+    },
+    {
+      "application_output_matches": true,
+      "backend": "openvm-rwasm",
+      "canonical_execution": {
+        "during_initialization": false,
+        "fuel_consumed": 43657,
+        "fuel_remaining": 99956343,
+        "result": 0,
+        "trap": null
+      },
+      "canonical_reference_matches": true,
+      "compilation_ms": 4.067917,
+      "device": "cpu",
+      "execution_ms": 44.973125,
+      "fuel_limit": 100000000,
+      "full_memory_matched": true,
+      "keygen_ms": 8.305791999999999,
+      "metrics": {
+        "airs": [
+          {
+            "cells": 3145728,
+            "columns": 12,
+            "name": "ProgramAir",
+            "rows": 262144
+          },
+          {
+            "cells": 12,
+            "columns": 6,
+            "name": "VmConnectorAir",
+            "rows": 2
+          },
+          {
+            "cells": 11010048,
+            "columns": 21,
+            "name": "PersistentBoundaryAir<8>",
+            "rows": 524288
+          },
+          {
+            "cells": 17301504,
+            "columns": 33,
+            "name": "MemoryMerkleAir<8>",
+            "rows": 524288
+          },
+          {
+            "cells": 59,
+            "columns": 59,
+            "name": "VmAirWrapper<Rv32MultAdapterAir, DivRemCoreAir<4, 8>",
+            "rows": 1
+          },
+          {
+            "cells": 1248,
+            "columns": 39,
+            "name": "VmAirWrapper<Rv32MultAdapterAir, MulHCoreAir<4, 8>",
+            "rows": 32
+          },
+          {
+            "cells": 3968,
+            "columns": 31,
+            "name": "VmAirWrapper<Rv32MultAdapterAir, MultiplicationCoreAir<4, 8>",
+            "rows": 128
+          },
+          {
+            "cells": 1572864,
+            "columns": 3,
+            "name": "RangeTupleCheckerAir<2>",
+            "rows": 524288
+          },
+          {
+            "cells": 7168,
+            "columns": 28,
+            "name": "VmAirWrapper<Rv32JalrAdapterAir, Rv32JalrCoreAir>",
+            "rows": 256
+          },
+          {
+            "cells": 294912,
+            "columns": 18,
+            "name": "VmAirWrapper<Rv32CondRdWriteAdapterAir, Rv32JalLuiCoreAir>",
+            "rows": 16384
+          },
+          {
+            "cells": 4194304,
+            "columns": 32,
+            "name": "VmAirWrapper<Rv32BranchAdapterAir, BranchLessThanCoreAir<4, 8>",
+            "rows": 131072
+          },
+          {
+            "cells": 1703936,
+            "columns": 26,
+            "name": "VmAirWrapper<Rv32BranchAdapterAir, BranchEqualCoreAir<4>",
+            "rows": 65536
+          },
+          {
+            "cells": 72,
+            "columns": 36,
+            "name": "VmAirWrapper<Rv32LoadStoreAdapterAir, LoadSignExtendCoreAir<4, 8>",
+            "rows": 2
+          },
+          {
+            "cells": 21495808,
+            "columns": 41,
+            "name": "VmAirWrapper<Rv32LoadStoreAdapterAir, LoadStoreCoreAir<4>",
+            "rows": 524288
+          },
+          {
+            "cells": 217088,
+            "columns": 53,
+            "name": "VmAirWrapper<Rv32BaseAluAdapterAir, ShiftCoreAir<4, 8>",
+            "rows": 4096
+          },
+          {
+            "cells": 151552,
+            "columns": 37,
+            "name": "VmAirWrapper<Rv32BaseAluAdapterAir, LessThanCoreAir<4, 8>",
+            "rows": 4096
+          },
+          {
+            "cells": 9437184,
+            "columns": 36,
+            "name": "VmAirWrapper<Rv32BaseAluAdapterAir, BaseAluCoreAir<4, 8>",
+            "rows": 262144
+          },
+          {
+            "cells": 1179648,
+            "columns": 18,
+            "name": "BitwiseOperationLookupAir<8>",
+            "rows": 65536
+          },
+          {
+            "cells": 19660800,
+            "columns": 300,
+            "name": "Poseidon2PeripheryAir<BabyBearParameters>, 1>",
+            "rows": 65536
+          },
+          {
+            "cells": 1048576,
+            "columns": 4,
+            "name": "VariableRangeCheckerAir",
+            "rows": 262144
+          }
+        ],
+        "lowering": {
+          "canonical_opcodes": 22214,
+          "openvm_instructions": 213722,
+          "peak_stack_slots": 8205,
+          "visited_opcodes": 22214
+        },
+        "padded_trace_cells": 92426479,
+        "preparation_ms": 212.011334,
+        "proving_ms": 9883.615375,
+        "receipt_bytes": 1802970,
+        "segments": 1
+      },
+      "outcome": {
+        "exit_code": 0,
+        "output": []
+      },
+      "preparation_ms": 212.011334,
+      "proof_type": "app-unaggregated",
+      "proving_ms": 9883.615375,
+      "receipt_bytes": 1802970,
+      "schema": "rwasm-zkvm/application-benchmark/v1",
+      "verification_ms": 2381.878333,
+      "verified": true,
+      "version": "v2.1.0",
+      "wall_ms": 12613.692250000015,
+      "peak_rss_bytes": 10819878912,
+      "case": "chess-fools-mate",
+      "repetition": 1,
+      "warmup": false,
+      "threads_requested": 8,
+      "input_sha256": "60be1bee6e9c23d807c3f2076e064c17aca58fc1021272404b9cdcb56a69395a",
+      "verified_in_separate_process": true,
+      "fresh_verification_process": {
+        "wall_ms": 2447.1236249999893,
+        "peak_rss_bytes": 5115117568
+      },
+      "online_ms": 12477.505042
+    },
+    {
+      "application_output_matches": true,
+      "backend": "sp1-native-rv32",
+      "device": "cpu",
+      "elf_sha256": "69b82f3a802af141f7bbb2914c6fefad87c4e48cce172919800e75bec58a497e",
+      "execution_ms": 7.453416,
+      "guest_isa": "rv32im",
+      "initialization_ms": 2045.864334,
+      "keygen_ms": 439.877834,
+      "outcome": {
+        "exit_code": 0,
+        "output": []
+      },
+      "proof_type": "core-unaggregated",
+      "proving_ms": 10389.8365,
+      "public_values_bytes": 1304,
+      "receipt_bytes": 2886151,
+      "riscv_instructions": 224506,
+      "schema": "rwasm-zkvm/application-benchmark/v1",
+      "verification_ms": 147.050916,
+      "verified": true,
+      "version": "v5.2.4",
+      "wall_ms": 13939.852958000018,
+      "peak_rss_bytes": 8821669888,
+      "case": "chess-fools-mate",
+      "repetition": 1,
+      "warmup": false,
+      "threads_requested": 8,
+      "input_sha256": "60be1bee6e9c23d807c3f2076e064c17aca58fc1021272404b9cdcb56a69395a",
+      "verified_in_separate_process": true,
+      "fresh_verification_process": {
+        "wall_ms": 2746.2496249999904,
+        "peak_rss_bytes": 1712717824
+      },
+      "online_ms": 10536.887416
+    },
+    {
+      "application_output_matches": true,
+      "backend": "openvm-rwasm",
+      "canonical_execution": {
+        "during_initialization": false,
+        "fuel_consumed": 43657,
+        "fuel_remaining": 99956343,
+        "result": 0,
+        "trap": null
+      },
+      "canonical_reference_matches": true,
+      "compilation_ms": 4.034541,
+      "device": "cpu",
+      "execution_ms": 43.076625,
+      "fuel_limit": 100000000,
+      "full_memory_matched": true,
+      "keygen_ms": 8.684542,
+      "metrics": {
+        "airs": [
+          {
+            "cells": 3145728,
+            "columns": 12,
+            "name": "ProgramAir",
+            "rows": 262144
+          },
+          {
+            "cells": 12,
+            "columns": 6,
+            "name": "VmConnectorAir",
+            "rows": 2
+          },
+          {
+            "cells": 11010048,
+            "columns": 21,
+            "name": "PersistentBoundaryAir<8>",
+            "rows": 524288
+          },
+          {
+            "cells": 17301504,
+            "columns": 33,
+            "name": "MemoryMerkleAir<8>",
+            "rows": 524288
+          },
+          {
+            "cells": 59,
+            "columns": 59,
+            "name": "VmAirWrapper<Rv32MultAdapterAir, DivRemCoreAir<4, 8>",
+            "rows": 1
+          },
+          {
+            "cells": 1248,
+            "columns": 39,
+            "name": "VmAirWrapper<Rv32MultAdapterAir, MulHCoreAir<4, 8>",
+            "rows": 32
+          },
+          {
+            "cells": 3968,
+            "columns": 31,
+            "name": "VmAirWrapper<Rv32MultAdapterAir, MultiplicationCoreAir<4, 8>",
+            "rows": 128
+          },
+          {
+            "cells": 1572864,
+            "columns": 3,
+            "name": "RangeTupleCheckerAir<2>",
+            "rows": 524288
+          },
+          {
+            "cells": 7168,
+            "columns": 28,
+            "name": "VmAirWrapper<Rv32JalrAdapterAir, Rv32JalrCoreAir>",
+            "rows": 256
+          },
+          {
+            "cells": 294912,
+            "columns": 18,
+            "name": "VmAirWrapper<Rv32CondRdWriteAdapterAir, Rv32JalLuiCoreAir>",
+            "rows": 16384
+          },
+          {
+            "cells": 4194304,
+            "columns": 32,
+            "name": "VmAirWrapper<Rv32BranchAdapterAir, BranchLessThanCoreAir<4, 8>",
+            "rows": 131072
+          },
+          {
+            "cells": 1703936,
+            "columns": 26,
+            "name": "VmAirWrapper<Rv32BranchAdapterAir, BranchEqualCoreAir<4>",
+            "rows": 65536
+          },
+          {
+            "cells": 72,
+            "columns": 36,
+            "name": "VmAirWrapper<Rv32LoadStoreAdapterAir, LoadSignExtendCoreAir<4, 8>",
+            "rows": 2
+          },
+          {
+            "cells": 21495808,
+            "columns": 41,
+            "name": "VmAirWrapper<Rv32LoadStoreAdapterAir, LoadStoreCoreAir<4>",
+            "rows": 524288
+          },
+          {
+            "cells": 217088,
+            "columns": 53,
+            "name": "VmAirWrapper<Rv32BaseAluAdapterAir, ShiftCoreAir<4, 8>",
+            "rows": 4096
+          },
+          {
+            "cells": 151552,
+            "columns": 37,
+            "name": "VmAirWrapper<Rv32BaseAluAdapterAir, LessThanCoreAir<4, 8>",
+            "rows": 4096
+          },
+          {
+            "cells": 9437184,
+            "columns": 36,
+            "name": "VmAirWrapper<Rv32BaseAluAdapterAir, BaseAluCoreAir<4, 8>",
+            "rows": 262144
+          },
+          {
+            "cells": 1179648,
+            "columns": 18,
+            "name": "BitwiseOperationLookupAir<8>",
+            "rows": 65536
+          },
+          {
+            "cells": 19660800,
+            "columns": 300,
+            "name": "Poseidon2PeripheryAir<BabyBearParameters>, 1>",
+            "rows": 65536
+          },
+          {
+            "cells": 1048576,
+            "columns": 4,
+            "name": "VariableRangeCheckerAir",
+            "rows": 262144
+          }
+        ],
+        "lowering": {
+          "canonical_opcodes": 22214,
+          "openvm_instructions": 213722,
+          "peak_stack_slots": 8205,
+          "visited_opcodes": 22214
+        },
+        "padded_trace_cells": 92426479,
+        "preparation_ms": 206.393792,
+        "proving_ms": 9755.938457999999,
+        "receipt_bytes": 1803317,
+        "segments": 1
+      },
+      "outcome": {
+        "exit_code": 0,
+        "output": []
+      },
+      "preparation_ms": 206.393792,
+      "proof_type": "app-unaggregated",
+      "proving_ms": 9755.938457999999,
+      "receipt_bytes": 1803317,
+      "schema": "rwasm-zkvm/application-benchmark/v1",
+      "verification_ms": 2372.494541,
+      "verified": true,
+      "version": "v2.1.0",
+      "wall_ms": 12468.325208999999,
+      "peak_rss_bytes": 10892673024,
+      "case": "chess-fools-mate",
+      "repetition": 2,
+      "warmup": false,
+      "threads_requested": 8,
+      "input_sha256": "60be1bee6e9c23d807c3f2076e064c17aca58fc1021272404b9cdcb56a69395a",
+      "verified_in_separate_process": true,
+      "fresh_verification_process": {
+        "wall_ms": 2444.3425829999796,
+        "peak_rss_bytes": 5113380864
+      },
+      "online_ms": 12334.826791
+    },
+    {
+      "application_output_matches": true,
+      "backend": "sp1-native-rv32",
+      "device": "cpu",
+      "elf_sha256": "69b82f3a802af141f7bbb2914c6fefad87c4e48cce172919800e75bec58a497e",
+      "execution_ms": 7.261541,
+      "guest_isa": "rv32im",
+      "initialization_ms": 2028.4971249999999,
+      "keygen_ms": 431.17974999999996,
+      "outcome": {
+        "exit_code": 0,
+        "output": []
+      },
+      "proof_type": "core-unaggregated",
+      "proving_ms": 10488.508749999999,
+      "public_values_bytes": 1304,
+      "receipt_bytes": 2886151,
+      "riscv_instructions": 224506,
+      "schema": "rwasm-zkvm/application-benchmark/v1",
+      "verification_ms": 147.055042,
+      "verified": true,
+      "version": "v5.2.4",
+      "wall_ms": 14035.566749999987,
+      "peak_rss_bytes": 8825421824,
+      "case": "chess-fools-mate",
+      "repetition": 2,
+      "warmup": false,
+      "threads_requested": 8,
+      "input_sha256": "60be1bee6e9c23d807c3f2076e064c17aca58fc1021272404b9cdcb56a69395a",
+      "verified_in_separate_process": true,
+      "fresh_verification_process": {
+        "wall_ms": 2727.0402499999873,
+        "peak_rss_bytes": 1692631040
+      },
+      "online_ms": 10635.563791999999
+    }
+  ],
+  "adversarial_checks": {
+    "openvm-rwasm": {
+      "changed_input_rejected": true,
+      "trailing_receipt_rejected": true,
+      "changed_code_rejected": true
+    },
+    "sp1-native-rv32": {
+      "changed_input_rejected": true,
+      "trailing_receipt_rejected": true,
+      "changed_code_rejected": true,
+      "changed_header_rejected": true
+    }
+  }
+}

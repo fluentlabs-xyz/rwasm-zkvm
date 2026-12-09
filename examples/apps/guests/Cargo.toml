@@ -1,5 +1,5 @@
 [workspace]
-members = ["chess", "sha256", "keccak"]
+members = ["chess-app", "chess", "sha256", "keccak"]
 resolver = "2"
 
 [workspace.dependencies]

@@ -12,7 +12,7 @@ doc = false
 
 [dependencies]
 anyhow = { workspace = true }
-codec = { package = "fluentbase-codec", git = "https://github.com/fluentlabs-xyz/fluentbase.git", rev = "ed76f418dfe3dafc77403e3e7a7132627aac2ae7", default-features = false }
+codec = { workspace = true }
 fluentbase-types = { workspace = true }
 rwasm-openvm = { workspace = true }
 rwasm = { workspace = true }

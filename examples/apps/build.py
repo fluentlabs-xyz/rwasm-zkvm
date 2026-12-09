@@ -67,6 +67,8 @@ def main():
                      "wasm_sha256": digest(binary),
                      "source_sha256": digest(GUESTS / app / "lib.rs"),
                      "manifest_sha256": digest(GUESTS / app / "Cargo.toml")}
+    apps["chess"]["shared_sources"] = {str(p.relative_to(GUESTS)): digest(p)
+        for p in sorted((GUESTS / "chess-app").rglob("*")) if p.is_file()}
     report = {"sdk_revision": revision, "guest_lock_sha256": lock_hash,
               "shared_context_header_bytes": header_bytes,
               "rustc": run(["rustc", "--version"], capture=True).stdout.strip(),

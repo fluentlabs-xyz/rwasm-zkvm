@@ -1,0 +1,15 @@
+[package]
+name = "sp1-app-bench"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[workspace]
+
+[dependencies]
+anyhow = "1.0"
+sp1-sdk = { git = "https://github.com/succinctlabs/sp1.git", tag = "v5.2.4", default-features = false }
+sp1-build = { git = "https://github.com/succinctlabs/sp1.git", tag = "v5.2.4" }
+serde_json = "1.0"
+sha2 = "0.10"
+bincode = "=1.3.3"

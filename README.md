@@ -66,7 +66,38 @@ proofs, compares complete guest memory, and rejects changed code and claims.
 
 ## Benchmarks
 
-### OpenVM native lowering versus SP1 interpreter
+### Same chess application versus native SP1 RV32
+
+Both guests compile the same Rust chess library, including Solidity ABI decoding,
+FEN/SAN parsing, applying the move and checking checkmate. SP1 runs the application
+directly as RV32IM code, with **no rWasm interpreter**.
+
+Recorded **2026-12-09**, Apple M5 Max / 48 GiB / macOS arm64, CPU only, eight
+requested workers. Medians of three fresh-process runs after one warmup per
+backend and input; all 16 proofs also verified in independent processes.
+OpenVM **v2.1.0 App** is compared with SP1 **v5.2.4 Core**, the pinned RV32 release.
+
+| Chess input | Ours: Wasm/rWasm/OpenVM | Native SP1 RV32 |
+|---|---:|---:|
+| Qf7 checkmate | 9.942 s | 10.195 s |
+| Fool’s mate (Qh4) | 9.884 s | 10.489 s |
+
+Proving was close in this pilot run. SP1 verification took **146–147 ms** versus
+**2.35–2.38 s** for ours, and peak process RAM was approximately **8.8 GB** versus
+**10.8 GB**. Our receipts were approximately **1.80 MB** versus **2.89 MB**.
+Three samples on two inputs do not establish a broad proving-speed advantage.
+
+The comparison covers successful application inputs. OpenVM additionally enforces
+rWasm fuel; the native Rust SP1 guest has no rWasm metering. Proof parameters and
+public-value formats differ, and SP1 v6/RV64 is not measured by this baseline.
+See the [full results and raw samples](docs/benchmarks/2026-12-09-native-sp1-chess.md)
+for timing boundaries, setup overhead, ranges and adversarial checks.
+
+```sh
+make bench-app
+```
+
+### SP1 interpreter baseline (microbenchmarks)
 
 Recorded **2026-12-09**, Apple M5 Max / 48 GiB / macOS arm64, CPU only, eight
 requested worker threads. Each cell is the median of three measured runs after
@@ -110,6 +141,7 @@ include bulk copies, receipt sizes, instruction expansion and before/after resul
 Historical receipts must be regenerated after statement or compiler changes.
 
 ```sh
+make bench-app      # same chess application versus native SP1 RV32
 make bench          # repeated local CPU measurements; no SP1 required
 make bench-count    # general-path instruction counts, without proving
 make bench-general  # general-path execution and proof measurements
@@ -129,6 +161,7 @@ examples/
   apps/                 Chess/hash guests, proof runner and Makefile
 benchmarks/
   native/               Native and general-path benchmark runners
+  sp1-app/              Native SP1 RV32 application baseline
   sp1/                  Optional interpreter baseline, isolated host/guest lockfiles
   sp1-native/           Dedicated rWasm AIR fork diagnostics
   scripts/              Workload generation, comparison and measurement tools

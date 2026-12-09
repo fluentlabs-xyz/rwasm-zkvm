@@ -10,4 +10,4 @@ path = "lib.rs"
 
 [dependencies]
 fluentbase-sdk = { workspace = true }
-shakmaty = { git = "https://github.com/niklasf/shakmaty", rev = "8ca641170c18cd5f9cada9471448110ec20e4911", default-features = false, features = ["alloc"] }
+chess-app = { path = "../chess-app" }
