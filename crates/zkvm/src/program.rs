@@ -9,7 +9,7 @@ use sha2::{Digest, Sha256};
 use wasmparser::{DataKind, ExternalKind, Operator, Parser, Payload, ValType};
 
 pub(crate) use crate::limits::MEMORY_PAGE_BYTES;
-use crate::{layout::MemoryLayout, ExecutionOutcome, ResourceLimits};
+use crate::{layout::MemoryLayout, CompilerOptions, ExecutionOutcome, ResourceLimits};
 
 pub const MAX_STACK_SLOTS: usize = 256;
 pub const MAX_INPUTS: usize = 16;
@@ -19,6 +19,8 @@ pub const RUNTIME_REVISION: &str = "70629413bb4c155945d1010194a24e42c78db7c4";
 #[derive(Clone)]
 pub struct RwasmProgram {
     pub(crate) module: RwasmModule,
+    pub(crate) options: CompilerOptions,
+    pub(crate) can_write_output: bool,
     pub(crate) wasm: Vec<u8>,
     pub(crate) entrypoint: String,
     pub(crate) input_count: usize,
@@ -60,22 +62,49 @@ impl RwasmProgram {
         context: crate::FluentContext,
         limits: ResourceLimits,
     ) -> Result<Self> {
+        Self::compile_fluent_with_options(
+            wasm,
+            entrypoint,
+            context,
+            limits,
+            CompilerOptions::default(),
+        )
+    }
+
+    pub fn compile_fluent_with_options(
+        wasm: &[u8],
+        entrypoint: &str,
+        context: crate::FluentContext,
+        limits: ResourceLimits,
+        options: CompilerOptions,
+    ) -> Result<Self> {
         context.validate()?;
-        Self::compile_inner(wasm, entrypoint, limits, Some(context))
+        Self::compile_inner(wasm, entrypoint, limits, Some(context), options)
     }
 
     pub(crate) fn config(&self) -> CompilationConfig {
-        Self::config_for(&self.entrypoint, self.limits, self.fluent.is_some())
+        Self::config_for(
+            &self.entrypoint,
+            self.limits,
+            self.fluent.is_some(),
+            self.options,
+        )
     }
 
-    fn config_for(entrypoint: &str, limits: ResourceLimits, fluent: bool) -> CompilationConfig {
+    fn config_for(
+        entrypoint: &str,
+        limits: ResourceLimits,
+        fluent: bool,
+        options: CompilerOptions,
+    ) -> CompilationConfig {
         if !fluent {
-            return compilation_config(entrypoint, limits);
+            return compilation_config(entrypoint, limits).with_consume_fuel(options.fuel_metering);
         }
         CompilationConfig::default()
             .with_entrypoint_name(entrypoint.into())
             .with_import_linker(crate::syscall::import_linker())
-            .with_builtins_consume_fuel(true)
+            .with_consume_fuel(options.fuel_metering)
+            .with_builtins_consume_fuel(options.fuel_metering)
             .with_max_code_len(limits.max_compiled_instructions)
             .with_max_allowed_memory_pages(limits.max_memory_pages)
     }
@@ -90,7 +119,16 @@ impl RwasmProgram {
         entrypoint: &str,
         limits: ResourceLimits,
     ) -> Result<Self> {
-        Self::compile_inner(wasm, entrypoint, limits, None)
+        Self::compile_with_options(wasm, entrypoint, limits, CompilerOptions::default())
+    }
+
+    pub fn compile_with_options(
+        wasm: &[u8],
+        entrypoint: &str,
+        limits: ResourceLimits,
+        options: CompilerOptions,
+    ) -> Result<Self> {
+        Self::compile_inner(wasm, entrypoint, limits, None, options)
     }
 
     fn compile_inner(
@@ -98,6 +136,7 @@ impl RwasmProgram {
         entrypoint: &str,
         limits: ResourceLimits,
         fluent: Option<crate::FluentContext>,
+        options: CompilerOptions,
     ) -> Result<Self> {
         limits.validate()?;
         ensure!(
@@ -105,15 +144,18 @@ impl RwasmProgram {
             "Wasm exceeds configured input limit of {} bytes",
             limits.max_wasm_bytes
         );
-        let (module, constructor) =
-            RwasmModule::compile(Self::config_for(entrypoint, limits, fluent.is_some()), wasm)
-                .context("canonical rWasm compilation failed")?;
+        let (module, constructor) = RwasmModule::compile(
+            Self::config_for(entrypoint, limits, fluent.is_some(), options),
+            wasm,
+        )
+        .context("canonical rWasm compilation failed")?;
         ensure!(constructor.is_none(), "constructor inputs are unsupported");
 
         let mut general = fluent.is_some();
         let mut types = Vec::new();
         let mut function_types = Vec::new();
         let mut imported_functions = 0usize;
+        let mut can_write_output = false;
         let mut entry_index = None;
         let mut memory = None;
         let mut initialization = rwasm::InstructionSet::new();
@@ -161,6 +203,15 @@ impl RwasmProgram {
                             import.module,
                             import.name
                         );
+                        use fluentbase_types::SysFuncIdx::{FORWARD_OUTPUT, WRITE_OUTPUT};
+                        let entity = linker
+                            .resolve_by_import_name(&rwasm::ImportName::new(
+                                import.module,
+                                import.name,
+                            ))
+                            .unwrap();
+                        can_write_output |= entity.sys_func_idx == WRITE_OUTPUT as u32
+                            || entity.sys_func_idx == FORWARD_OUTPUT as u32;
                         function_types.push(ty);
                         imported_functions += 1;
                     }
@@ -284,6 +335,20 @@ impl RwasmProgram {
                         && matches!(opcode, Opcode::Call(id) | Opcode::ReturnCall(id) if crate::syscall::import_linker().resolve_by_func_idx(*id).is_some())),
                 "unsupported rWasm opcode at pc {pc}: {opcode:?}"
             );
+            ensure!(
+                options.fuel_metering
+                    || !matches!(opcode, Opcode::ConsumeFuel(_) | Opcode::ConsumeFuelStack),
+                "fuel-dependent imports require fuel metering"
+            );
+            if !options.fuel_metering && fluent.is_some() {
+                if let Opcode::Call(id) | Opcode::ReturnCall(id) = *opcode {
+                    use fluentbase_types::SysFuncIdx;
+                    ensure!(
+                        id != SysFuncIdx::FUEL as u32 && id != SysFuncIdx::CHARGE_FUEL as u32,
+                        "fuel-dependent imports require fuel metering"
+                    );
+                }
+            }
             general |= crate::lower::general::requires(*opcode)
                 || (matches!(opcode, Opcode::ReturnCallInternal(_))
                     && pc != module.source_pc as usize);
@@ -298,7 +363,8 @@ impl RwasmProgram {
             );
         }
         let mut hash = Sha256::new();
-        hash.update(b"rwasm-openvm/code/v2\0");
+        hash.update(b"rwasm-openvm/code/v3\0");
+        hash.update(options.identity());
         if fluent.is_some() {
             hash.update(crate::syscall::ABI);
             hash.update(crate::syscall::FLUENTBASE_REVISION.as_bytes());
@@ -313,6 +379,8 @@ impl RwasmProgram {
             layout.add_fluent()?;
         }
         Ok(Self {
+            can_write_output,
+            options,
             limits,
             layout,
             input_count: signature.params().len(),
@@ -325,6 +393,10 @@ impl RwasmProgram {
             memory,
             general,
         })
+    }
+
+    pub fn options(&self) -> CompilerOptions {
+        self.options
     }
 
     pub fn limits(&self) -> ResourceLimits {
@@ -378,15 +450,12 @@ impl RwasmProgram {
             "use execute_fluent_reference for Fluentbase programs"
         );
         ensure!(inputs.len() == self.input_count, "input count mismatch");
-        let strategy = StrategyDefinition::new_as_rwasm(
-            compilation_config(&self.entrypoint, self.limits),
-            &self.wasm,
-        )?;
+        let strategy = StrategyDefinition::new_as_rwasm(self.config(), &self.wasm)?;
         let Ok(mut executor) = strategy.create_executor(
             Arc::new(ImportLinker::default()),
             (),
             always_failing_syscall_handler,
-            Some(fuel_limit),
+            self.options.fuel_metering.then_some(fuel_limit),
             Some(self.limits.max_memory_pages),
         ) else {
             return self.reference_initialization_trap(fuel_limit, snapshot);
@@ -396,7 +465,7 @@ impl RwasmProgram {
         let trap = executor
             .execute(&self.entrypoint, &params, &mut result)
             .err();
-        let remaining = executor.remaining_fuel().context("expected bounded fuel")?;
+        let remaining = executor.remaining_fuel().unwrap_or(0);
         let outcome = ExecutionOutcome {
             result: if trap.is_none() {
                 result[0].i32().context("expected i32")? as u32
@@ -404,7 +473,11 @@ impl RwasmProgram {
                 0
             },
             trap: trap.map(|trap| trap as u8),
-            fuel_consumed: fuel_limit - remaining,
+            fuel_consumed: if self.options.fuel_metering {
+                fuel_limit - remaining
+            } else {
+                0
+            },
             fuel_remaining: remaining,
             during_initialization: false,
         };
@@ -431,18 +504,22 @@ impl RwasmProgram {
             Arc::new(ImportLinker::default()),
             (),
             always_failing_syscall_handler,
-            Some(fuel_limit),
+            self.options.fuel_metering.then_some(fuel_limit),
             Some(self.limits.max_memory_pages),
         );
         let trap = rwasm::ExecutionEngine::new()
             .entrypoint(&mut store, &self.module)
             .err()
             .context("canonical instantiation failed without an initializer trap")?;
-        let remaining = store.remaining_fuel().context("expected bounded fuel")?;
+        let remaining = store.remaining_fuel().unwrap_or(0);
         let outcome = ExecutionOutcome {
             result: 0,
             trap: Some(trap as u8),
-            fuel_consumed: fuel_limit - remaining,
+            fuel_consumed: if self.options.fuel_metering {
+                fuel_limit - remaining
+            } else {
+                0
+            },
             fuel_remaining: remaining,
             during_initialization: true,
         };

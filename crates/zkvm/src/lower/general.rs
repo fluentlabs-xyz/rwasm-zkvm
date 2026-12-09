@@ -22,8 +22,10 @@ use std::collections::BTreeMap;
 
 mod bigint;
 mod blake3;
+mod cache;
 mod curves;
 mod fields;
+mod initialization;
 mod keccak;
 mod native;
 mod sha256;
@@ -110,6 +112,13 @@ fn transfers_control(op: Opcode) -> bool {
 
 struct General {
     l: Lowerer,
+    cache: Vec<cache::Entry>,
+    sp_delta: i32,
+    stack_high: i32,
+    stack_low: i32,
+    cache_enabled: bool,
+    output_always_empty: bool,
+    specialize_empty_output: bool,
     fixups: Vec<(usize, usize)>,
     /// `LUI`/`OR` pairs to patch with the native address of a canonical instruction.
     address_fixups: Vec<(usize, usize)>,
@@ -181,14 +190,23 @@ impl General {
         Ok(())
     }
     fn push(&mut self, value: u32) -> Result<()> {
-        self.trap_if(BranchLt::BGEU, SP, STACK_END, TrapCode::StackOverflow);
+        if self.cache_enabled {
+            self.cached_reserve()?;
+        } else {
+            self.trap_if(BranchLt::BGEU, SP, STACK_END, TrapCode::StackOverflow);
+        }
         self.push_unchecked(value)
     }
     /// Push without the capacity check. Only valid directly after this block popped at least
     /// as many values as it pushes back, so the stack pointer stays at or below its old value.
     fn push_unchecked(&mut self, value: u32) -> Result<()> {
-        self.store(value, SP);
-        self.imm(Alu::ADD, SP, SP, 4)
+        if self.cache_enabled {
+            self.cached_push(value)?;
+            Ok(())
+        } else {
+            self.store(value, SP);
+            self.imm(Alu::ADD, SP, SP, 4)
+        }
     }
     fn pop(&mut self) -> Result<u32> {
         Ok(self.pop_n(1)?[0])
@@ -197,6 +215,14 @@ impl General {
     fn pop_n(&mut self, n: u32) -> Result<Vec<u32>> {
         if n == 0 {
             return Ok(Vec::new());
+        }
+        if self.cache_enabled {
+            self.cached_pop_check(n)?;
+            let values = (0..n)
+                .map(|i| self.cached_read(n - i))
+                .collect::<Result<Vec<_>>>()?;
+            self.cached_drop(n);
+            return Ok(values);
         }
         self.imm(Alu::SUB, SP, SP, 4 * n)?;
         self.trap_if(BranchLt::BLTU, SP, STACK_BASE, TrapCode::StackOverflow);
@@ -527,6 +553,20 @@ impl General {
         }
         self.l.reveal(status, 4);
         self.l.scratch.clear();
+        if !self.l.fuel_metering {
+            for offset in [8, 12, 16, 20, 24, 28] {
+                self.l.reveal(0, offset);
+            }
+            if self.layout.fluent.is_some() {
+                self.fluent_finishes.push(self.l.branch(Branch::BEQ, 0, 0));
+            } else {
+                self.l.emit(Instruction {
+                    opcode: SystemOpcode::TERMINATE.global_opcode(),
+                    ..Default::default()
+                });
+            }
+            return Ok(());
+        }
         // Consumed fuel is the committed public limit minus the remaining fuel.
         let consumed_lo = self.tmp(None)?;
         let consumed_hi = self.tmp(None)?;
@@ -575,7 +615,19 @@ pub(super) fn lower(
             peak: 0,
             exits: Vec::new(),
             reserved: RESERVED.to_vec(),
+            fuel_metering: program.options.fuel_metering,
+            constants: BTreeMap::new(),
+            checked_addresses: BTreeMap::new(),
+            minimum_memory: 0,
+            memory_optimizations: program.options.optimize_memory,
         },
+        cache: Vec::new(),
+        sp_delta: 0,
+        stack_high: 0,
+        stack_low: 0,
+        cache_enabled: false,
+        output_always_empty: program.options.optimize_memory && !program.can_write_output,
+        specialize_empty_output: program.options.optimize_memory,
         fixups: Vec::new(),
         address_fixups: Vec::new(),
         pcs: vec![0; program.module.code_section.len()],
@@ -587,6 +639,7 @@ pub(super) fn lower(
         fluent_finishes: Vec::new(),
         routines: BTreeMap::new(),
     };
+    let initial = initialization::evaluate(program);
     // Everything that depends on the invocation is committed initial memory. The instructions
     // emitted below depend on the module, its entrypoint and the resource policy alone.
     g.l.invocation(
@@ -595,7 +648,10 @@ pub(super) fn lower(
         inputs,
         fuel_limit,
     )?;
-    g.l.init_word(memory::INITIALIZING, 1);
+    g.l.init_word(memory::INITIALIZING, u32::from(initial.is_none()));
+    if let Some(image) = &initial {
+        image.install(&mut g);
+    }
     if let (Some(context), Some(layout)) = (&program.fluent, &g.layout.fluent) {
         for (region, bytes) in [
             (layout.input, &context.input),
@@ -629,14 +685,34 @@ pub(super) fn lower(
                 .insert((2, METADATA_ADDRESS + 1024 + i as u32), byte);
         }
     }
-    for (i, &byte) in program.module.data_section.iter().enumerate() {
+    // A precomputed initializer needs no source blob when the body has no init operation.
+    let body = &program.module.code_section[program.module.source_pc as usize..];
+    let need_data = initial.is_none()
+        || !program.options.optimize_memory
+        || body.iter().any(|op| matches!(op, Opcode::MemoryInit(_)));
+    let need_elements = initial.is_none()
+        || !program.options.optimize_memory
+        || body.iter().any(|op| matches!(op, Opcode::TableInit(_)));
+    for (i, &byte) in program
+        .module
+        .data_section
+        .iter()
+        .enumerate()
+        .filter(|_| need_data)
+    {
         if byte != 0 {
             g.l.exe
                 .init_memory
                 .insert((2, g.layout.data.base + i as u32), byte);
         }
     }
-    for (i, value) in program.module.elem_section.iter().enumerate() {
+    for (i, value) in program
+        .module
+        .elem_section
+        .iter()
+        .enumerate()
+        .filter(|_| need_elements)
+    {
         for (j, byte) in value.to_le_bytes().into_iter().enumerate() {
             if byte != 0 {
                 g.l.exe
@@ -650,15 +726,38 @@ pub(super) fn lower(
         (STACK_BASE, g.layout.stack.base),
         (STACK_END, g.layout.stack.base + STACK_SLOTS as u32 * 4),
         (RP, g.layout.calls.base),
-        (STEPS, program.limits.max_execution_steps),
+        (
+            STEPS,
+            program
+                .limits
+                .max_execution_steps
+                .wrapping_sub(initial.as_ref().map_or(0, |i| i.steps)),
+        ),
     ] {
         g.l.constant(reg, value)?;
     }
-    g.l.memory_instruction(Mem::LOADW, FUEL_LO, 0, FUEL_LIMIT_LO);
-    g.l.memory_instruction(Mem::LOADW, FUEL_HI, 0, FUEL_LIMIT_HI);
+    if program.options.fuel_metering {
+        g.l.memory_instruction(Mem::LOADW, FUEL_LO, 0, FUEL_LIMIT_LO);
+        g.l.memory_instruction(Mem::LOADW, FUEL_HI, 0, FUEL_LIMIT_HI);
+    }
+    let enter = initial.as_ref().map(|_| g.l.branch(Branch::BEQ, 0, 0));
+    let leaders = cache::leaders(program);
     for (pc, &opcode) in program.module.code_section.iter().enumerate() {
+        if initial.is_some() && pc < program.module.source_pc as usize {
+            continue;
+        }
         g.l.stack.clear();
         g.l.scratch.clear();
+        if leaders[pc] || !cache::simple(opcode) {
+            g.flush_cache()?;
+            g.l.forget_facts();
+        }
+        g.l.minimum_memory = if pc >= program.module.source_pc as usize {
+            program.memory.as_ref().map_or(0, |m| m.len()) as u64
+        } else {
+            0
+        };
+        g.cache_enabled = program.options.stack_cache && cache::simple(opcode);
         g.pcs[pc] = g.l.exe.program.len();
         g.l.check_capacity()?;
         // One step per canonical instruction. The counter may run below zero until the next
@@ -734,21 +833,23 @@ pub(super) fn lower(
                 g.push(reg)?;
             }
             Opcode::LocalGet(depth) => {
-                let reg = g.tmp(None)?;
-                g.l.memory_signed(Mem::LOADW, reg, SP, General::local(depth)?);
+                let reg = g.cached_read(depth)?;
                 g.push(reg)?;
             }
             Opcode::LocalSet(depth) => {
                 let reg = g.pop()?;
-                g.l.memory_signed(Mem::STOREW, reg, SP, General::local(depth)?);
+                g.cached_write(depth, reg)?;
             }
             Opcode::LocalTee(depth) => {
-                let reg = g.tmp(None)?;
-                g.l.memory_signed(Mem::LOADW, reg, SP, -4);
-                g.l.memory_signed(Mem::STOREW, reg, SP, General::local(depth)?);
+                let reg = g.cached_read(1)?;
+                g.cached_write(depth, reg)?;
             }
             Opcode::Drop => {
-                g.imm(Alu::SUB, SP, SP, 4)?;
+                if g.cache_enabled {
+                    g.cached_drop(1);
+                } else {
+                    g.imm(Alu::SUB, SP, SP, 4)?;
+                }
             }
             Opcode::BulkDrop(n) => {
                 g.imm(
@@ -831,7 +932,12 @@ pub(super) fn lower(
             _ => g.extended(program, pc, opcode)?,
         }
     }
+    g.flush_cache()?;
+    g.cache_enabled = false;
     let initialized = g.l.exe.program.len();
+    if let Some(at) = enter {
+        g.l.patch_branch(at, initialized)?;
+    }
     for at in std::mem::take(&mut g.initialized) {
         g.l.patch_branch(at, initialized)?;
     }
@@ -895,7 +1001,26 @@ pub(super) fn lower(
         instructions[at].as_mut().unwrap().0.c = F::new(address >> 12);
         instructions[at + 1].as_mut().unwrap().0.c = F::new(address & 0xfff);
     }
-    for (pc, at) in g.pcs.into_iter().enumerate() {
+    let referenced: std::collections::BTreeSet<usize> = program
+        .module
+        .elem_section
+        .iter()
+        .copied()
+        .chain(program.module.code_section.iter().filter_map(|op| {
+            if let Opcode::RefFunc(pc) = op {
+                Some(*pc)
+            } else {
+                None
+            }
+        }))
+        .map(|pc| pc as usize)
+        .collect();
+    for (pc, at) in g
+        .pcs
+        .into_iter()
+        .enumerate()
+        .filter(|(pc, _)| !program.options.optimize_memory || referenced.contains(pc))
+    {
         for (i, byte) in (at as u32 * 4).to_le_bytes().into_iter().enumerate() {
             g.l.exe
                 .init_memory

@@ -2,7 +2,9 @@ use std::{env, fs, path::Path, time::Instant};
 
 use anyhow::{ensure, Context, Result};
 use codec::{bytes::BytesMut, SolidityABI};
-use rwasm_openvm::{FluentContext, FluentProver, FluentReceipt, RwasmProgram};
+use rwasm_openvm::{
+    CompilerOptions, FluentContext, FluentProver, FluentReceipt, ResourceLimits, RwasmProgram,
+};
 use serde_json::json;
 use sha2::{Digest, Sha256};
 
@@ -60,13 +62,24 @@ fn main() -> Result<()> {
         return prepare(Path::new(&args[1]), Path::new(&args[2]));
     }
     ensure!(
-        args.len() == 4,
-        "usage: rwasm-app-bench <wasm> <context.json> <receipt.bin> <report.json>"
+        args.len() == 4 || args.len() == 5,
+        "usage: rwasm-app-bench <wasm> <context.json> <receipt.bin> <report.json> [compiler-options.json]"
     );
     let wasm = fs::read(&args[0])?;
     let context: FluentContext = serde_json::from_slice(&fs::read(&args[1])?)?;
     let started = Instant::now();
-    let program = RwasmProgram::compile_fluent(&wasm, "main", context)?;
+    let options: CompilerOptions = if let Some(path) = args.get(4) {
+        serde_json::from_slice(&fs::read(path)?)?
+    } else {
+        CompilerOptions::default()
+    };
+    let program = RwasmProgram::compile_fluent_with_options(
+        &wasm,
+        "main",
+        context,
+        ResourceLimits::default(),
+        options,
+    )?;
     let compilation_ms = started.elapsed().as_secs_f64() * 1000.;
     let fuel = 100_000_000;
     let (expected, memory) = program.execute_fluent_reference_with_memory(&[], fuel)?;
@@ -92,7 +105,7 @@ fn main() -> Result<()> {
     );
     let verification_ms = started.elapsed().as_secs_f64() * 1000.;
     let report = json!({"schema":"rwasm-zkvm/application-benchmark/v1",
-        "backend":"openvm-rwasm","version":"v2.1.0","proof_type":"app-unaggregated","device":"cpu",
+        "backend":"openvm-rwasm","compiler_options":options,"version":"v2.1.0","proof_type":"app-unaggregated","device":"cpu",
         "outcome":{"exit_code":expected.exit_code,"output":expected.output},"verified":true,
         "application_output_matches":true,"canonical_reference_matches":true,"full_memory_matched":true,
         "canonical_execution":expected.execution,"fuel_limit":fuel,"compilation_ms":compilation_ms,

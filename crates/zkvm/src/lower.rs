@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use anyhow::{ensure, Context, Result};
 use openvm_instructions::{
     exe::VmExe,
@@ -117,6 +119,11 @@ struct Lowerer {
     peak: usize,
     exits: Vec<TrapExit>,
     reserved: Vec<u32>,
+    fuel_metering: bool,
+    constants: BTreeMap<u32, u32>,
+    checked_addresses: BTreeMap<u32, u64>,
+    minimum_memory: u64,
+    memory_optimizations: bool,
 }
 
 struct TrapExit {
@@ -127,6 +134,21 @@ struct TrapExit {
 }
 
 impl Lowerer {
+    fn invalidate(&mut self, register: u32) {
+        self.constants.remove(&register);
+        self.checked_addresses.remove(&register);
+    }
+    fn constant_value(&self, register: u32) -> Option<u32> {
+        if register == 0 {
+            Some(0)
+        } else {
+            self.constants.get(&register).copied()
+        }
+    }
+    fn forget_facts(&mut self) {
+        self.constants.clear();
+        self.checked_addresses.clear();
+    }
     fn register(&mut self, initial: Option<u32>) -> Result<u32> {
         if initial == Some(0) {
             return Ok(0);
@@ -144,6 +166,7 @@ impl Lowerer {
             .context(
                 "prototype register pressure exceeds 31 live values; spilling is unsupported",
             )?;
+        self.invalidate(address);
         if let Some(value) = initial {
             self.constant(address, value)?;
         }
@@ -161,6 +184,7 @@ impl Lowerer {
 
     fn constant(&mut self, address: u32, value: u32) -> Result<()> {
         ensure!(address != 0, "cannot overwrite the zero register");
+        self.invalidate(address);
         // The ALU adapter permits a 16-bit word with an explicit 0/255 sign byte. Other words use the
         // native LUI chip plus a low-bit OR; no bounded memory constant pool is needed.
         if value <= 0xffff || value >= 0xffff_0000 {
@@ -186,6 +210,7 @@ impl Lowerer {
                 ));
             }
         }
+        self.constants.insert(address, value);
         self.check_capacity()
     }
 
@@ -203,6 +228,7 @@ impl Lowerer {
             dest, 0,
             "native arithmetic cannot overwrite the immutable zero register"
         );
+        self.invalidate(dest);
         let mut opcode = opcode.global_opcode();
         let mut value = value;
         if opcode == BaseAluOpcode::SUB.global_opcode() {
@@ -303,6 +329,7 @@ impl Lowerer {
         inputs: &[u32],
         fuel_limit: u64,
     ) -> Result<()> {
+        let fuel_limit = if self.fuel_metering { fuel_limit } else { 0 };
         let mut metadata = domain.to_vec();
         metadata.extend_from_slice(&program.code_hash);
         metadata.extend_from_slice(&program.limits.statement_bytes());
@@ -373,6 +400,16 @@ impl Lowerer {
             self.reveal(reg, offset);
             self.scratch.clear();
         }
+        if !self.fuel_metering {
+            for offset in [16, 20, 24, 28] {
+                self.reveal(0, offset);
+            }
+            self.emit(Instruction {
+                opcode: SystemOpcode::TERMINATE.global_opcode(),
+                ..Default::default()
+            });
+            return Ok(());
+        }
         let low = self.temporary(None)?;
         let high = self.temporary(None)?;
         let borrow = self.temporary(None)?;
@@ -393,6 +430,7 @@ impl Lowerer {
     }
 
     fn patch_branch(&mut self, at: usize, target: usize) -> Result<()> {
+        self.forget_facts();
         let distance = (target as i64 - at as i64) * i64::from(DEFAULT_PC_STEP);
         ensure!(
             at < self.exe.program.len() && target <= self.exe.program.len(),
@@ -453,6 +491,11 @@ fn lower_static(program: &RwasmProgram, inputs: &[u32], fuel_limit: u64) -> Resu
         peak: 0,
         exits: Vec::new(),
         reserved: Vec::new(),
+        fuel_metering: program.options.fuel_metering,
+        constants: BTreeMap::new(),
+        checked_addresses: BTreeMap::new(),
+        minimum_memory: program.memory.as_ref().map_or(0, |m| m.len()) as u64,
+        memory_optimizations: program.options.optimize_memory,
     };
     // Initial-memory commitment binds the canonical code identity and the entire invocation,
     // including unused inputs. The verifier reconstructs this memory and the lowered program.

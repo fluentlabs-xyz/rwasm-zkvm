@@ -279,7 +279,7 @@ impl crate::RwasmProgram {
             import_linker(),
             ctx,
             reference_handler,
-            Some(fuel_limit),
+            self.options.fuel_metering.then_some(fuel_limit),
             Some(self.limits.max_memory_pages),
         );
         let params: Vec<_> = inputs.iter().map(|&x| Value::I32(x as i32)).collect();
@@ -295,7 +295,7 @@ impl crate::RwasmProgram {
             !executor.data().overflow,
             "Fluentbase output capacity exceeded"
         );
-        let remaining = executor.remaining_fuel().unwrap();
+        let remaining = executor.remaining_fuel().unwrap_or(0);
         let execution = ExecutionOutcome {
             result: if trap.is_none() && self.result_count != 0 {
                 results[0].i32().unwrap() as u32
@@ -303,7 +303,11 @@ impl crate::RwasmProgram {
                 0
             },
             trap: trap.map(|t| t as u8),
-            fuel_consumed: fuel_limit - remaining,
+            fuel_consumed: if self.options.fuel_metering {
+                fuel_limit - remaining
+            } else {
+                0
+            },
             fuel_remaining: remaining,
             during_initialization,
         };

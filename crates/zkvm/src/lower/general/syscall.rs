@@ -250,6 +250,39 @@ impl General {
         self.l.reveal(code, 24);
         let len = self.absolute_load(f.control.base)?;
         self.l.reveal(len, 28);
+        if self.specialize_empty_output {
+            let nonempty = if self.output_always_empty {
+                self.budget_exits.push(self.l.branch(Branch::BNE, len, 0));
+                None
+            } else {
+                Some(self.l.branch(Branch::BNE, len, 0))
+            };
+            // This branch is constrained to length zero. No application output is computed
+            // outside the proof; only the hash of the fixed empty byte string is constant.
+            let digest = crate::syscall::keccak256(&[]);
+            for (i, bytes) in digest.chunks_exact(4).enumerate() {
+                self.l.scratch.clear();
+                let value = self.tmp(Some(u32::from_le_bytes(bytes.try_into().unwrap())))?;
+                self.l.reveal(value, 32 + i * 4);
+            }
+            self.l.emit(Instruction {
+                opcode: SystemOpcode::TERMINATE.global_opcode(),
+                ..Default::default()
+            });
+            if let Some(at) = nonempty {
+                self.l.patch_branch(at, self.l.exe.program.len())?;
+                self.l.scratch.clear();
+                // The empty branch's scratch registers are not initialized on this path.
+                let len = self.absolute_load(f.control.base)?;
+                return self.finish_dynamic_output(len);
+            }
+            return Ok(());
+        }
+        self.finish_dynamic_output(len)
+    }
+
+    fn finish_dynamic_output(&mut self, len: u32) -> Result<()> {
+        let f = self.layout.fluent.clone().unwrap();
         let src = self.tmp(Some(f.output.base))?;
         let dst = self.tmp(Some(f.crypto.base + 640))?;
         self.keccak_hash(src, len, dst)?;

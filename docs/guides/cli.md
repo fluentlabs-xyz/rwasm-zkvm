@@ -5,10 +5,10 @@ CLI. `make install` installs the same executable as `rwasm-openvm`.
 
 ```text
 rwasm-openvm demo [output-directory]
-rwasm-openvm prove [--limits limits.json] <wasm-or-wat> <entrypoint> <fuel> <receipt.bin> [u32-inputs...]
-rwasm-openvm verify [--limits limits.json] <wasm-or-wat> <entrypoint> <fuel> <receipt.bin> [u32-inputs...]
-rwasm-openvm prove-fluent [--limits limits.json] <wasm-or-wat> <entrypoint> <fuel> <context.json> <receipt.bin> [u32-inputs...]
-rwasm-openvm verify-fluent [--limits limits.json] <wasm-or-wat> <entrypoint> <fuel> <context.json> <receipt.bin> [u32-inputs...]
+rwasm-openvm prove [--no-fuel] [--limits limits.json] <wasm-or-wat> <entrypoint> <fuel> <receipt.bin> [u32-inputs...]
+rwasm-openvm verify [--no-fuel] [--limits limits.json] <wasm-or-wat> <entrypoint> <fuel> <receipt.bin> [u32-inputs...]
+rwasm-openvm prove-fluent [--no-fuel] [--limits limits.json] <wasm-or-wat> <entrypoint> <fuel> <context.json> <receipt.bin> [u32-inputs...]
+rwasm-openvm verify-fluent [--no-fuel] [--limits limits.json] <wasm-or-wat> <entrypoint> <fuel> <context.json> <receipt.bin> [u32-inputs...]
 ```
 
 Create the receipt's parent directory before proving. Inputs are unsigned i32 bit
@@ -23,9 +23,24 @@ cargo run --release --locked -- verify fixtures/add.wat main 1000 artifacts/add.
 
 Verification takes the expected invocation again. It reconstructs the executable,
 initial memory and verifier configuration; it does not trust a receipt-provided key.
-Changed code, inputs, fuel, resource policy or output claims invalidate a receipt.
+Changed code, inputs, metered fuel, resource/compiler policy or output claims invalidate a receipt.
 
-`--limits` must immediately follow the command. See the [resource policy](../reference/limits.md)
+Flags must precede positional arguments. Use `--no-fuel` for trusted programs on
+both proving and verification:
+
+```sh
+cargo run --release --locked -- prove --no-fuel fixtures/add.wat main 0 artifacts/add-unmetered.bin 17 25
+cargo run --release --locked -- verify --no-fuel fixtures/add.wat main 0 artifacts/add-unmetered.bin 17 25
+```
+
+Fuel stays enabled by default. With `--no-fuel`, the positional fuel argument is
+ignored, fuel outcome fields are zero, and fuel-query/manual-charge imports are
+rejected. Memory checks and the separate execution budget remain enforced. See
+[compiler options and optimizations](../architecture/optimizations.md).
+For reproducible ablations, `--compiler-options options.json` selects the complete
+verifier policy; unknown fields are rejected.
+
+`--limits` accepts a separate resource-policy file. See the [resource policy](../reference/limits.md)
 for defaults and supported bounds.
 
 The framed commands accept JSON containing `input`, `return_data`, `state` and

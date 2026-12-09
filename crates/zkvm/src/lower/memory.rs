@@ -60,6 +60,12 @@ pub(super) fn initialize(lowerer: &mut Lowerer, program: &RwasmProgram) {
 
 impl Lowerer {
     pub(super) fn memory_instruction(&mut self, opcode: Mem, value: u32, base: u32, offset: u32) {
+        if matches!(
+            opcode,
+            Mem::LOADW | Mem::LOADH | Mem::LOADHU | Mem::LOADB | Mem::LOADBU
+        ) {
+            self.invalidate(value);
+        }
         debug_assert!(offset <= 0xffff, "load/store displacement exceeds 16 bits");
         self.emit(Instruction::from_usize(
             opcode.global_opcode(),
@@ -70,6 +76,12 @@ impl Lowerer {
     /// Load or store with a signed displacement. The adapter takes a 16-bit immediate plus a
     /// sign flag that extends it with ones, so the range is `-65536..=65535`.
     pub(super) fn memory_signed(&mut self, opcode: Mem, value: u32, base: u32, offset: i32) {
+        if matches!(
+            opcode,
+            Mem::LOADW | Mem::LOADH | Mem::LOADHU | Mem::LOADB | Mem::LOADBU
+        ) {
+            self.invalidate(value);
+        }
         assert!(
             (-0x1_0000..=0xffff).contains(&offset),
             "load/store displacement exceeds the adapter range"
@@ -139,6 +151,10 @@ impl Lowerer {
         };
         let value = if store { self.pop()? } else { 0 };
         let address = self.pop()?;
+        let known = self
+            .memory_optimizations
+            .then(|| self.constant_value(address))
+            .flatten();
         self.scratch.extend([value, address]);
         let exit = self.trap_exit(TrapCode::MemoryOutOfBounds, consumed);
         let ptr = self.temporary(None)?;
@@ -149,13 +165,19 @@ impl Lowerer {
         //   memory_length >= offset + width   and   address <= memory_length - (offset + width)
         let required = u64::from(offset) + u64::from(width);
         let in_range = required <= self.limits.memory_bytes() as u64;
-        if in_range {
+        let static_bounds = known.is_some_and(|a| u64::from(a) + required <= self.minimum_memory);
+        let previous_bounds = self.memory_optimizations
+            && self
+                .checked_addresses
+                .get(&address)
+                .is_some_and(|&bound| bound >= required);
+        if in_range && !(static_bounds || previous_bounds) {
             self.memory_instruction(Mem::LOADW, work, 0, MEMORY_BYTES);
             self.compute_imm(Alu::SUB, ptr, work, required as u32)?;
             // `required` is positive, so the difference exceeds the length exactly when it wrapped.
             self.trap_branch(BranchLt::BLTU, work, ptr, exit);
             self.trap_branch(BranchLt::BLTU, ptr, address, exit);
-        } else {
+        } else if !in_range {
             self.trap_branch(Branch::BEQ, 0, 0, exit);
         }
         // A small constant offset stays in the access instruction's displacement.
@@ -173,9 +195,15 @@ impl Lowerer {
         // The guest base is word aligned, so the physical pointer has the guest's alignment.
         let aligned = width > 1 && displacement % width == 0;
         let mut done = None;
-        if aligned {
-            self.compute_imm(Alu::AND, work, ptr, width - 1)?;
-            let unaligned = self.branch(Branch::BNE, work, 0);
+        let known_alignment = known.map(|a| a.wrapping_add(offset) % width == 0);
+        if aligned && known_alignment != Some(false) {
+            let unaligned = if known_alignment == Some(true) {
+                None
+            } else {
+                self.compute_imm(Alu::AND, work, ptr, width - 1)?;
+                Some(self.branch(Branch::BNE, work, 0))
+            };
+
             let direct = match (store, width, signed) {
                 (true, 4, _) => Mem::STOREW,
                 (true, _, _) => Mem::STOREH,
@@ -189,8 +217,16 @@ impl Lowerer {
                 ptr,
                 displacement,
             );
-            done = Some(self.branch(Branch::BEQ, 0, 0));
-            self.patch_branch(unaligned, self.exe.program.len())?;
+            if let Some(unaligned) = unaligned {
+                done = Some(self.branch(Branch::BEQ, 0, 0));
+                self.patch_branch(unaligned, self.exe.program.len())?;
+            } else {
+                if !store {
+                    self.push(result)?;
+                }
+                self.checked_addresses.insert(address, required);
+                return Ok(());
+            }
         }
         if store {
             // The entire range was checked above, so a trapping store never writes a prefix.
@@ -221,6 +257,12 @@ impl Lowerer {
         }
         if !store {
             self.push(result)?;
+        }
+        if self.memory_optimizations && in_range {
+            self.checked_addresses
+                .entry(address)
+                .and_modify(|bound| *bound = (*bound).max(required))
+                .or_insert(required);
         }
         Ok(())
     }

@@ -60,3 +60,18 @@ General statements use `rwasm-openvm/statement/general/v3`. The initial memory b
 The default compiler profile permits at most 1,024 memory pages (64 MiB) and emits its normal growth guards for that bound. This matches canonical reference execution using the same compiler configuration. A separate execution budget bounds general control flow: 67,108,864 canonical instructions by default, selectable up to 2,147,483,647. A signed counter is decremented once per canonical instruction and checked at every control transfer and before an outcome is published; exhaustion terminates OpenVM with failure, which is rejected rather than published as an rWasm outcome. The budget is a service bound, not a canonical one: fuel does not bound the instruction count tightly, because the canonical i64 division snippets loop for thousands of instructions without charging. Final guest-memory snapshots are diagnostic APIs, not additional public proof claims. The new general backend and its lowering are unaudited.
 
 The native instruction budget defaults to 2^20, which fits OpenVM's production App parameters at trace height 2^20. A policy with a larger budget (up to 2^24) selects the taller App parameter profile, and with it a different verifying key, on both sides (`CpuProver::with_limits`). Checked, four-byte-aligned allocation reserves the complete configured guest capacity before allocating stacks, globals, tables, PC map, data, expanded u32 elements and drop flags. Each expanded section is sized independently. All region ends must fit the 29-bit OpenVM main address space; guest bounds never include these private regions. Branch offsets remain within the native PC range and the unambiguous half-field range. Native instruction budgets are checked while lowering and before returning an executable. See [capacity](../reference/limits.md).
+
+## Compiler policies
+
+The verifier selects `CompilerOptions`, including whether canonical fuel is part
+of the statement. The compiler options are bound into the code identity and
+expected initial-memory commitment. A proof from `--no-fuel` cannot satisfy the
+metered profile. Unmetered receipts make no fuel claim, and fuel-dependent imports
+are rejected. The service instruction budget and memory constraints still apply.
+
+Precomputed initialization is derived only from the expected program's constant
+prologue and committed as expected initial memory. It does not accept a
+prover-provided snapshot. Trapping or unsupported initializers retain proved
+execution; metered initialization is never skipped. Register caching and memory
+check elimination preserve the validated program's semantics. See
+[lowering optimizations](../architecture/optimizations.md).

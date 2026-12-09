@@ -2,7 +2,7 @@
 BENCH_THREADS ?= 8
 POWDR_CHECKOUT ?= artifacts/powdr-app/source
 BENCH_ARGS ?=
-.PHONY: help build clippy fmt check docs install test test-fast test-proofs check-test-groups fuzz demo bench bench-count bench-general bench-compare bench-app build-bench-app build-bench-openvm build-bench-powdr e2e e2e-full capacity crypto-full hello-world examples examples-full
+.PHONY: help build clippy fmt check docs install test test-fast test-proofs check-test-groups fuzz demo bench bench-count bench-general bench-compare bench-app build-bench-app build-bench-openvm build-bench-powdr build-bench-opt bench-opt e2e e2e-full capacity crypto-full hello-world examples examples-full
 
 help:
 	@echo "rWasm zkVM"
@@ -16,6 +16,7 @@ help:
 	@echo "  make bench          Repeated local CPU benchmark (no SP1 required)"
 	@echo "  make bench-count    General-path instruction counts"
 	@echo "  make bench-general  General-path proof measurements"
+	@echo "  make bench-opt      Chess optimization ablations, with fresh verification"
 	@echo "  make bench-app      Same chess app: rWasm, native OpenVM, SP1 and powdr-wasm"
 	@echo "  make bench-compare  Matched CPU comparison with the optional SP1 toolchain"
 	@echo "  make docs           Build the Rust API documentation"
@@ -51,7 +52,7 @@ FAST_TESTS := fuzz memory crypto_mixed
 test-fast:
 	cargo test --release --locked -p rwasm-openvm $(addprefix --test ,$(FAST_TESTS))
 
-PROOF_TESTS_core := proof integer differential control_flow invocation
+PROOF_TESTS_core := proof integer differential control_flow invocation optimizations
 PROOF_TESTS_state := store i64 capacity capacity_cli
 PROOF_TESTS_wasm := wasm_e2e wasm_cli_e2e
 PROOF_TESTS_syscalls := syscall syscall_cli hello_world
@@ -144,3 +145,10 @@ build-bench-openvm:
 build-bench-powdr:
 	RUSTFLAGS='-C link-arg=--export=BENCH_INPUT' cargo build --release --locked --target wasm32-unknown-unknown --manifest-path benchmarks/powdr-app/program/Cargo.toml
 	python3 benchmarks/powdr-app/prepare.py --checkout $(POWDR_CHECKOUT)
+
+build-bench-opt: build-bench-openvm
+	cargo build --release --locked -p rwasm-benchmarks -p rwasm-openvm-cli
+	python3 examples/apps/build.py --output-dir artifacts/app-comparison/build/wasm
+
+bench-opt: build-bench-opt
+	python3 benchmarks/scripts/optimize-app.py --threads $(BENCH_THREADS) $(BENCH_ARGS)

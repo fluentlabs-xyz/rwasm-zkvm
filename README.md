@@ -64,10 +64,52 @@ helper, proof runner and tests. Guest dependencies are isolated from the host
 prover. The standard suite executes 14 cases, generates five representative
 proofs, compares complete guest memory, and rejects changed code and claims.
 
+## Optional fuel and optimized lowering
+
+Fuel remains enabled by default. Add `--no-fuel` to both `prove` and `verify`
+(or their framed variants) for trusted programs. The verifier authenticates the
+selected compiler policy. Register/local caching, stack-pointer folding and safe
+memory optimizations are enabled by default; unmetered programs can also use
+precomputed constant initialization. Memory safety and the separate execution
+budget remain enforced. See [compiler options](docs/architecture/optimizations.md).
+
+```sh
+mkdir -p artifacts
+cargo run --release --locked -- prove --no-fuel fixtures/add.wat main 0 artifacts/add-unmetered.bin 17 25
+cargo run --release --locked -- verify --no-fuel fixtures/add.wat main 0 artifacts/add-unmetered.bin 17 25
+```
+
 ## Benchmarks
 
-### Same chess application across four backends
+### Current lowering measurements
 
+Recorded 2026-12-09, Apple M5 Max / 48 GiB / CPU / eight workers. Medians of three
+samples after warmup; all **40 real proofs** independently verified, with **27
+negative checks**. The Qf7 input uses the same Wasm/frame across these profiles.
+
+| Qf7 profile | Proving | Padded trace cells |
+|---|---:|---:|
+| Previous lowering, fuel on | 9.828 s | 92.4 M |
+| Fuel off only | 10.428 s | 112.0 M |
+| Optimized, `--no-fuel` | 4.215 s | 12.6 M |
+| Optimized, fuel on (default) | 9.616 s | 90.2 M |
+| Native Rust/OpenVM RV32 | 1.101 s | 5.6 M |
+
+The optimized unmetered path is **2.33× faster** than the previous lowering on
+Qf7; Qh4 proves in **4.090 s**. The largest win comes from precomputed
+initialization. Fuel removal alone does not improve this workload. Nonempty output
+keeps runtime hashing; empty output has a constrained fast path. Metered programs
+retain their initialization/fuel semantics and remain close to baseline.
+
+See the [full ablations, timing boundaries and raw samples](docs/benchmarks/2026-12-09-lowering-optimizations.md).
+
+```sh
+make bench-opt
+```
+
+### Baseline before lowering optimizations
+
+This historical comparison precedes the current lowering optimizations.
 All paths run the same Rust library: Solidity ABI decoding, FEN/SAN parsing,
 applying the move and checking checkmate. The native guests compile Rust directly
 to RISC-V. powdr-wasm uses its Wasm/crush extension, with autoprecompiles disabled.
@@ -95,6 +137,8 @@ memory. They omit rWasm fuel/bounds/trap instrumentation and the SDK wrapper.
 powdr-wasm uses a different OpenVM fork; SP1 is the pinned **v5.2.4 RV32 Core**
 release. These application-level results do not isolate stack versus register
 compilation or establish equal security across backends.
+The archived SP1 baseline includes full-frame serialization and unpatched software
+SHA-256; it is not an I/O-normalized prover-only comparison.
 See the [full results and raw samples](docs/benchmarks/2026-12-09-chess-four-backends.md).
 
 ```sh
@@ -145,6 +189,7 @@ include bulk copies, receipt sizes, instruction expansion and before/after resul
 Historical receipts must be regenerated after statement or compiler changes.
 
 ```sh
+make bench-opt      # optional fuel and lowering ablations
 make bench-app      # chess: rWasm, native OpenVM, SP1 RV32 and powdr-wasm
 make bench          # repeated local CPU measurements; no SP1 required
 make bench-count    # general-path instruction counts, without proving

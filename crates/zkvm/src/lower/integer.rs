@@ -53,6 +53,7 @@ impl Lowerer {
             dest, 0,
             "native arithmetic cannot overwrite the immutable zero register"
         );
+        self.invalidate(dest);
         self.emit(Instruction::from_usize(
             opcode.global_opcode(),
             [dest as usize, lhs as usize, rhs as usize, 1, 1],

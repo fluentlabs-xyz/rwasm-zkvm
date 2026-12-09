@@ -35,3 +35,5 @@ interface or implementation detail you need.
 - [Historical SP1 interpreter comparison](benchmarks/2026-12-04-openvm-sp1-cpu.md).
 - [Native rWasm SP1 fork assessment](benchmarks/2026-12-04-sp1-native.md).
 - [Measurement archive](benchmarks/README.md).
+
+See [compiler optimizations and optional fuel](architecture/optimizations.md) for trusted-program profiles and current [lowering ablations](benchmarks/2026-12-09-lowering-optimizations.md).

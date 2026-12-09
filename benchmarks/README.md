@@ -48,6 +48,26 @@ This measures the rWasm proving architecture. It is not a general ranking of Ope
 
 The separate [native rWasm SP1 fork diagnostic](sp1-native/README.md) tests the dedicated rWasm AIR implementation. It must not be confused with the interpreter baseline above, and its legacy public statement is not yet aligned with this comparison.
 
+## Optimization ablations
+
+`make bench-opt` compares the same chess app with fuel enabled/disabled, register
+caching, precomputed initialization and memory optimizations, plus native OpenVM.
+It uses one warmup and three measured fresh-process samples, authenticates the full
+input and checks canonical outcome and complete guest memory before proving.
+Each receipt is verified again by a separate process using the same compiler policy.
+It also requires changed input/code, trailing receipts and changed fuel-profile
+rejections. Artifacts and exact measured binaries are saved under
+`artifacts/optimization-comparison/` before subsequent builds can replace them.
+
+```sh
+make bench-opt BENCH_THREADS=8
+```
+
+Fuel is enabled by default. `--no-fuel` removes instrumentation; it is not an
+unlimited-fuel setting. Precomputed initialization is eligible only without fuel;
+the other optimizations also apply to metered programs. The separate proved
+execution budget remains active. See [optimization details](../docs/architecture/optimizations.md).
+
 ## Native CPU measurements
 
 The benchmark clients are a separate `rwasm-benchmarks` workspace crate. The
