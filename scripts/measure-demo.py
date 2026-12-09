@@ -29,7 +29,7 @@ if sys.platform == "linux":
 
 fingerprint = hashlib.sha256()
 paths = [root / name for name in ("Cargo.toml", "Cargo.lock", "rust-toolchain.toml")]
-for pattern in ("src/*.rs", "fixtures/*.wat", "scripts/*.py"):
+for pattern in ("crates/**/*.rs", "crates/*/Cargo.toml", "fixtures/*.wat", "scripts/*.py"):
     paths.extend(root.glob(pattern))
 for path in sorted(paths):
     data = path.read_bytes()

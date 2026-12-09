@@ -44,7 +44,7 @@ jobs:
           rustup toolchain install 1.93.1 --profile minimal --component clippy --component rustfmt
           rustup target add wasm32-unknown-unknown --toolchain 1.93.1
       - name: Build, lint and format
-        run: make build clippy fmt check-test-groups
+        run: make check
       - name: Differential fuzz and execution-only tests
         run: make test-fast
       - name: Save diverging fuzz cases
@@ -64,7 +64,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [core, state, wasm, fluent, crypto, apps]
+        group: [core, state, wasm, syscalls, crypto, apps]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4

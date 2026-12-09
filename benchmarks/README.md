@@ -1,4 +1,4 @@
-# Local zkVM comparison
+# Benchmarks
 
 The first comparison measures two ways to prove the same canonical rWasm programs:
 
@@ -13,18 +13,35 @@ This measures the rWasm proving architecture. It is not a general ranking of Ope
 
 The separate [native rWasm SP1 fork diagnostic](sp1-native/README.md) tests the dedicated rWasm AIR implementation. It must not be confused with the interpreter baseline above, and its legacy public statement is not yet aligned with this comparison.
 
-## Build and run
+## Native CPU measurements
 
-Requires the existing Rust prerequisites, Python 3.7+ on macOS/Linux, and `cargo-prove`/the `succinct` Rust toolchain compatible with SP1 v6.0.2. The SP1 host and guest have separate manifests and committed lockfiles so they do not add SP1 to normal prototype builds.
+The benchmark clients are a separate `rwasm-benchmarks` workspace crate. The
+normal CLI/library build does not require the optional SP1 SDK or toolchain.
 
 ```sh
-cargo build --release --locked --bin rwasm-native-bench
-python3 scripts/prepare-sp1-bench.py
+make bench          # serial fresh-process runs, one warmup and three repetitions
+make bench-count    # loop/memory/i64/call/bulk-copy instruction counts only
+make bench-general  # the same workloads with real proofs
+```
+
+`make bench` saves individual samples, verified receipts, binary/source fingerprints,
+min/median/max timings and per-process peak RSS under `artifacts/comparison/`.
+`make bench-count` and `make bench-general` emit CSV; redirect it to retain samples.
+Build first and run measurements without simultaneous compilation or proof suites.
+
+## Optional SP1 comparison
+
+
+Requires the existing Rust prerequisites, Python 3.7+ on macOS/Linux, and `cargo-prove`/the `succinct` Rust toolchain compatible with SP1 v6.0.2. The SP1 host and guest have separate manifests and committed lockfiles so they do not add SP1 to normal workspace builds.
+
+```sh
+cargo build --release --locked -p rwasm-benchmarks --bin rwasm-native-bench
+python3 benchmarks/scripts/prepare-sp1-bench.py
 cd benchmarks/sp1/program
 cargo prove build --locked --output-directory ../../../artifacts/sp1 --elf-name rwasm-interpreter.elf
 cd ../../..
 cargo build --release --locked --manifest-path benchmarks/sp1/host/Cargo.toml
-python3 scripts/compare-zkvms.py \
+python3 benchmarks/scripts/compare-zkvms.py \
   --counts 1 32 256 512 --repetitions 3 --warmups 1 --threads 8 \
   --sp1-binary benchmarks/sp1/host/target/release/rwasm-sp1-bench \
   --sp1-elf artifacts/sp1/rwasm-interpreter.elf
@@ -50,7 +67,7 @@ The summary includes min/median/max and every raw sample, including discarded wa
 
 ## Statement binding and limitations
 
-The native verifier recompiles and lowers the expected canonical invocation, then checks its executable and initial-memory commitments. The SP1 guest hashes the supplied canonical module using the same code-identity domain and pinned runtime revision. It checks that hash against known validated compiler outputs embedded in its ELF **before** executing the raw rWasm artifact. It then commits its code identity, inputs, fuel limit and output, and the host verifies these public values against its expected canonical compiler artifact. Neither backend accepts an unauthenticated host-computed result.
+The native verifier recompiles and lowers the expected canonical invocation, then checks its program and initial-memory commitments. The SP1 guest hashes the supplied canonical module and looks it up in a frozen mapping of module hashes to canonical code identities embedded in its ELF **before** decoding or executing raw rWasm. The build helper derives that mapping from the current native compiler and default resource policy, avoiding a duplicated identity algorithm or runtime pin in the guest. The guest requires the allowlisted entrypoint `main`, commits the matched identity, inputs, fuel and outcome, and the host verifies those public values against its expected compiler artifact. Neither backend accepts an unauthenticated host-computed result.
 
 The pre-execution check matters: rWasm's raw artifact decoder checks encoding, not instruction-target structure. Checking the hash only after executing arbitrary decoded bytecode would expose a trusted-artifact API to an untrusted prover. This SP1 guest is deliberately a benchmark for a fixed set of compiler outputs, not a general-purpose rWasm proving service.
 
@@ -59,3 +76,15 @@ SP1's additional guest work includes decoding/hashing canonical rWasm bytes and 
 Upstream default proof parameters and assumptions differ. OpenVM uses its production App parameter constructor targeting 100-bit security; SP1 uses its pinned default Core configuration. No testing/mock parameters, recursive aggregation, EVM wrappers, paid network prover, or GPU are used. This comparison is not a proof of equal security or an audit of either integration.
 
 The workload remains small and arithmetic-only, and the native path supports a much narrower language. It does not predict performance for dynamic memory, indirect/nested calls, cryptography, authenticated host state, or Fluent blocks. Further useful baselines are interpreter-on-OpenVM (to isolate the instruction architecture), powdr-wasm, and a current SP1 version on the same production GPU host.
+
+## Saved samples and host metadata
+
+The runner writes `run.json` with its source/binary fingerprints and configuration
+before proving. CPU model and physical memory are optional metadata; restricted
+hardware queries do not invalidate completed measurements. Supply `--host-cpu`
+and `--host-memory-bytes` when those facts have been measured separately.
+
+`--summarize-only` rebuilds the aggregate from saved per-run reports without
+rerunning proofs. Use the same counts, backends, repetitions, warmups and thread
+settings as `run.json`. It checks sample identities, workload hashes and canonical
+outcomes. Keep the raw reports and receipts when archiving or transferring a run.

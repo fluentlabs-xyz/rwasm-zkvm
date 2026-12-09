@@ -17,7 +17,7 @@ cargo +1.93.1 build --release --locked \
   --manifest-path /tmp/rwasm-sp1-native/Cargo.toml \
   -p rwasm-machine --no-default-features \
   --example native_bench --example upstream_smoke
-python3 scripts/compare-sp1-native.py \
+python3 benchmarks/scripts/compare-sp1-native.py \
   --checkout /tmp/rwasm-sp1-native \
   --counts 1 32 256 512 --threads 8 --repetitions 1 --warmups 0
 ```

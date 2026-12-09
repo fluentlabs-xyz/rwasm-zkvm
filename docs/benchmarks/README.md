@@ -1,8 +1,26 @@
-# Initial CPU smoke measurement
+# Measurement archive
+
+Use the dated records below with their recorded source snapshot. Historical
+receipts and timing ratios are not automatically compatible with the current
+compiler, statement domains or resource profile.
+
+| Record | Scope |
+|---|---|
+| [Current SP1 interpreter comparison](2026-12-09-openvm-sp1-cpu.md) | Verified 1/512-addition runs; three samples after warmup |
+| [General-path CPU](2026-12-08-general-path-macos-arm64.md) | Loops, memory, i64, calls, bulk copies; single verified samples |
+| [SP1 interpreter comparison](2026-12-04-openvm-sp1-cpu.md) | Matched addition chains; one warmup and three measured runs per backend |
+| [Native rWasm SP1 assessment](2026-12-04-sp1-native.md) | Dedicated AIR fork diagnostics; no valid matched add-chain timing |
+| [Application validation](2026-12-08-fluentbase-apps-macos-arm64.json) | Historical chess/hash conformance run, not isolated performance |
+| [Capacity validation](2026-12-07-capacity-macos-arm64.json) | Resource-boundary proof checks |
+| [Crypto validation](2026-12-07-crypto-macos-arm64.json) | Crypto import proof checks |
+
+See [methodology and reproduction](../../benchmarks/README.md) for current commands.
+
+## Initial CPU smoke measurement
 
 `2026-12-04-add-macos-arm64.json` records a single local run of `make demo` on macOS/aarch64 with 18 available hardware threads. It is not a hardware-normalized comparison or a throughput forecast.
 
-This is the historical `f0c0559` smoke result. The current lowerer reuses physical RV32 registers and loads constants from committed main memory, changing executable commitments and instruction counts. Use the [newer matched comparison](2026-12-04-openvm-sp1-cpu.md) for current measurements; regenerate receipts with the current code.
+This is the historical `f0c0559` smoke result. The current lowerer reuses physical RV32 registers and loads constants from committed main memory, changing executable commitments and instruction counts. Use the [newer matched comparison](2026-12-04-openvm-sp1-cpu.md) for the later historical comparison; regenerate receipts with the current code.
 
 The workload has two i32 parameters and one addition. It returned 42, consumed 4 of 1,000 fuel, and matched the canonical interpreter. The native lowering produced 10 OpenVM instructions, including eight output stores and termination; the canonical module contains 12 rWasm opcodes including initialization.
 

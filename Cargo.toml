@@ -1,20 +1,19 @@
 [workspace]
-members = [".", "examples/apps"]
-exclude = ["examples/apps/guests", "examples/hello-world"]
+members = ["crates/zkvm", "crates/cli", "benchmarks/native", "examples/apps"]
+default-members = ["crates/zkvm", "crates/cli"]
+exclude = ["examples/apps/guests", "examples/hello-world", "benchmarks/sp1/program", "benchmarks/sp1/host"]
 resolver = "2"
 
-[package]
-name = "rwasm-openvm"
+[workspace.package]
 version = "0.1.0"
 edition = "2021"
 rust-version = "1.93"
 license = "Apache-2.0"
-description = "Experimental proof-oriented rWasm lowering to OpenVM"
 repository = "https://github.com/fluentlabs-xyz/rwasm-zkvm"
 publish = false
-default-run = "rwasm-openvm"
 
-[dependencies]
+[workspace.dependencies]
+rwasm-openvm = { path = "crates/zkvm" }
 fluentbase-types = { git = "https://github.com/fluentlabs-xyz/fluentbase.git", rev = "2a0687b2a5ea09a086e9e04d910b8425174630ab", default-features = false, features = ["std"] }
 anyhow = "1.0"
 postcard = { version = "1.1", features = ["alloc"] }
@@ -37,8 +36,6 @@ amcl = { package = "snowbridge-amcl", version = "=1.0.2", default-features = fal
 tiny-keccak = { version = "=2.0.2", features = ["keccak"] }
 wasmparser = "0.248.0"
 wat = "1.248.0"
-
-[dev-dependencies]
 arbitrary = "=1.5.0"
 tempfile = "=3.27.0"
 wasm-smith = { version = "=0.248.0", default-features = false, features = ["wasmparser"] }
@@ -47,6 +44,6 @@ wast = { version = "=264.0.0", default-features = false, features = ["wasm-modul
 [profile.release]
 debug = "line-tables-only"
 
-# Share the canonical ISA types with Fluentbase without changing our pinned rWasm.
+# Every host crate uses the same canonical ISA and dependency graph.
 [patch.crates-io]
 rwasm = { git = "https://github.com/fluentlabs-xyz/rwasm.git", rev = "70629413bb4c155945d1010194a24e42c78db7c4" }

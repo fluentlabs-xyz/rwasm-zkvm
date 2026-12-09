@@ -9,7 +9,11 @@ publish = false
 [dependencies]
 anyhow = "1.0"
 sp1-sdk = { git = "https://github.com/succinctlabs/sp1.git", tag = "v6.0.2", default-features = false }
-rwasm-openvm = { path = "../../.." }
+rwasm-openvm = { path = "../../../crates/zkvm" }
 serde_json = "1.0"
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 wat = "1.248.0"
+
+# Patches belong to the root workspace of this optional host build, too.
+[patch.crates-io]
+rwasm = { git = "https://github.com/fluentlabs-xyz/rwasm.git", rev = "70629413bb4c155945d1010194a24e42c78db7c4" }

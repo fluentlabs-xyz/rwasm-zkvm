@@ -19,19 +19,16 @@ pub fn main() {
     let fuel_limit = sp1_zkvm::io::read::<u64>();
     assert!(inputs.len() <= 16 && module_bytes.len() <= 2 * 1024 * 1024);
 
-    // Same canonical code identity as the native verifier. The host checks this commitment
-    // against its validated compiler artifact; arbitrary decoded modules are not trusted.
-    let mut hash = Sha256::new();
-    hash.update(b"rwasm-openvm/code/v1\0");
-    hash.update(b"70629413bb4c155945d1010194a24e42c78db7c4");
-    hash.update((entrypoint.len() as u64).to_le_bytes());
-    hash.update(entrypoint.as_bytes());
-    hash.update(&module_bytes);
-    let code_hash: [u8; 32] = hash.finalize().into();
-    // Raw rWasm decoding does not structurally validate instruction targets. Authenticate to
-    // these known compiler outputs BEFORE executing, rather than exposing the interpreter's
-    // trusted-artifact API to arbitrary prover-supplied bytecode.
-    assert!(allowed_codes::ALLOWED_CODE_HASHES.contains(&code_hash));
+    // The ELF freezes module hashes paired with identities from the current canonical
+    // compiler. Authenticate raw bytes BEFORE calling the trusted-artifact decoder.
+    // This benchmark proves only these prevalidated programs with the default policy.
+    assert_eq!(entrypoint, "main");
+    let module_hash: [u8; 32] = Sha256::digest(&module_bytes).into();
+    let code_hash = allowed_codes::ALLOWED_MODULES
+        .iter()
+        .find(|(expected, _)| *expected == module_hash)
+        .expect("module is not an allowlisted canonical compiler output")
+        .1;
 
     let module = RwasmModule::new_checked_exact(&module_bytes).unwrap();
     let linker = Arc::new(ImportLinker::default());

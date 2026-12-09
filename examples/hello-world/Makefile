@@ -7,7 +7,7 @@ prove:
 	python3 ../../scripts/prove-hello-world.py
 
 test:
-	cargo test --release --locked --manifest-path ../../Cargo.toml -p rwasm-openvm --test hello_world
+	cargo test --release --locked --manifest-path ../../Cargo.toml -p rwasm-openvm-cli --test hello_world
 
 fmt:
 	cargo fmt --check

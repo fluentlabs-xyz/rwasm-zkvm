@@ -3863,6 +3863,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "rwasm-benchmarks"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "rwasm-openvm",
+ "serde_json",
+ "sha2",
+ "wat",
+]
+
+[[package]]
 name = "rwasm-fuel-policy"
 version = "0.0.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3900,6 +3911,21 @@ dependencies = [
  "wasm-smith",
  "wasmparser 0.248.0",
  "wast",
+ "wat",
+]
+
+[[package]]
+name = "rwasm-openvm-cli"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "rwasm",
+ "rwasm-openvm",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "wasmparser 0.248.0",
  "wat",
 ]
 

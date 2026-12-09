@@ -1,0 +1,27 @@
+[package]
+name = "rwasm-benchmarks"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+description = "Reproducible CPU benchmark runners for the rWasm zkVM"
+default-run = "rwasm-native-bench"
+
+[[bin]]
+name = "rwasm-native-bench"
+path = "src/main.rs"
+doc = false
+
+[[bin]]
+name = "rwasm-general-bench"
+path = "src/bin/general.rs"
+doc = false
+
+[dependencies]
+anyhow = { workspace = true }
+rwasm-openvm = { workspace = true }
+serde_json = { workspace = true }
+wat = { workspace = true }
+sha2 = { workspace = true }

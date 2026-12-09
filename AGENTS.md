@@ -1,6 +1,13 @@
 # rwasm-zkvm
 
-Standalone native rWasm proving experiments on OpenVM for FLU-1824.
+Native rWasm proving and verification on OpenVM.
+
+- `crates/zkvm` owns compiler/lowering/prover semantics and library tests.
+- `crates/cli` owns the CLI and fresh-process integration tests.
+- `benchmarks/native` owns native benchmark runners; optional SP1 integrations stay isolated.
+- `examples` owns real guest crates and their Makefiles.
+- `docs` groups guides, architecture, references, security and measured results.
+- Host dependencies inherit root workspace pins. Keep guest lockfiles separate.
 
 - Use Conventional Commit messages and PR titles.
 - Protect unrelated local changes; check `git status --short` before editing and reporting.

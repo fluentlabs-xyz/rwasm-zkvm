@@ -4,7 +4,7 @@ This crate builds local Rust applications into Wasm, compares their execution
 against the canonical interpreter, and generates real CPU STARK proofs with
 OpenVM. Each serialized receipt is verified again in a fresh CLI process.
 
-The guest sources live in [`guests/`](guests/):
+The guest sources live in [`guests/`](guests):
 
 - `chess` parses a FEN position and SAN move using Shakmaty, applies the move and
   succeeds only on checkmate. Invalid input and non-mating moves revert.
@@ -51,7 +51,7 @@ The chess ABI is `(string fen, string san)`. These apps use the shared entrypoin
 the runner prefixes application input with an opaque zeroed context header of the
 size required by the SDK. The apps only use input, output and crypto operations;
 these proofs make no claim about authenticated chain state. See the separate
-[`hello-world`](../hello-world/) crate for a stateless entrypoint with raw input.
+[`hello-world`](../hello-world) crate for a stateless entrypoint with raw input.
 
 Artifacts are written under `artifacts/apps/`: `wasm/` for a build, `demo/`,
 `chess/` or `hashes/` for a run, and `standard/` or `full/` for tests. Reports

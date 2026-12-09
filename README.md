@@ -1,136 +1,175 @@
-# rWasm on OpenVM
+# rWasm zkVM
 
-Local research prototype for [FLU-1824](https://linear.app/fluentlabs-xyz/issue/FLU-1824/implement-native-rwasm-zkvm-using-openvm).
+[![CI](https://github.com/fluentlabs-xyz/rwasm-zkvm/actions/workflows/test.yml/badge.svg?branch=devel)](https://github.com/fluentlabs-xyz/rwasm-zkvm/actions/workflows/test.yml)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 
-This is a standalone implementation, not a fork of powdr-wasm. It compiles validated Wasm with the canonical rWasm compiler, deterministically lowers pure rWasm to OpenVM instructions, and generates and verifies real CPU STARK proofs with OpenVM v2.1.0.
+**Prove WebAssembly execution with native rWasm lowering and OpenVM.**
 
-**Current milestone:** a bounded, native instruction-lowering baseline. There are no custom rWasm stack AIRs yet. This does not execute a Rust rWasm interpreter inside a RISC-V guest. OpenVM directly proves the lowered arithmetic and authenticated memory operations.
+Compile Wasm into deterministic rWasm, lower it directly to OpenVM instructions,
+and generate CPU STARK proofs of the result, traps, fuel and public input/output.
+The verifier reconstructs the expected program and invocation locally. Applications
+run as native proved instructions, without a guest rWasm interpreter.
 
-```text
-Validated Wasm
-    │ canonical compiler, pinned rWasm revision
-    ▼
-Canonical rWasm module
-    │ deterministic lowering, recomputed by the verifier
-    ▼
-OpenVM instructions + committed invocation memory
-    │ existing ALU, multiplication, memory, program and connector AIRs
-    ▼
-CPU STARK segment proofs + authenticated public outputs
-```
+- **Integer WebAssembly:** control flow, recursion, indirect and tail calls, i32/i64,
+  mutable globals, tables, linear memory and bulk operations.
+- **Application syscalls:** input/output, context access and 33 crypto imports with
+  proved implementations and canonical error/fuel behavior.
+- **Reusable programs:** invocation-independent program commitments; inputs and fuel
+  are authenticated through committed memory.
+- **Real proof validation:** interpreter differential tests, complete memory checks,
+  adversarial receipt tests, differential fuzzing and separate CLI verification.
+- **Working applications:** Rust guest crates for hello world, chess, SHA-256 and
+  Keccak, each with a reproducible build and proof workflow.
 
-## Run locally
+## Quick start
 
-Requires Rust 1.93.1 with Clippy and rustfmt. `make test` and the hello-world example also require its `wasm32-unknown-unknown` target. `make demo` also uses Python 3 on macOS/Linux to measure peak process RSS. No guest toolchain, GPU, Solidity tooling, or API keys are required. The first Cargo build downloads pinned git dependencies and their submodules.
+Requires Rust **1.93.1**, Python 3 and a C/C++ build environment with Clang and
+pkg-config. On Linux, install `clang libclang-dev pkg-config`. The first build
+fetches pinned dependencies; normal proving needs no GPU, API key or external prover.
 
 ```sh
-make build
-make clippy
-make test
+rustup toolchain install 1.93.1 --profile minimal --component clippy --component rustfmt
+rustup target add wasm32-unknown-unknown --toolchain 1.93.1
 make demo
 ```
 
-The demo proves `17 + 25 = 42`, verifies a serialized receipt, compares it to the canonical interpreter, and writes `artifacts/demo/receipt.bin` and `artifacts/demo/report.json`. The report separates compilation, key generation, program preparation, proving, and verification; it includes per-AIR padded trace cells, serialized receipt size, process peak RSS and a source fingerprint. Cargo build time is excluded from process measurements. It is one workload, not an end-to-end performance comparison.
+This proves `17 + 25 = 42`, verifies the serialized receipt, checks the canonical
+interpreter result, and writes `artifacts/demo/{receipt.bin,report.json}`. The
+report separates compilation, key generation, proving, verification, proof size
+and process memory.
 
-For the Rust-only demo without RSS measurement, use `cargo run --release --locked -- demo`.
+Prove and verify your own `.wasm` or `.wat` module:
 
 ```sh
+mkdir -p artifacts
 cargo run --release --locked -- prove fixtures/add.wat main 1000 artifacts/add.bin 17 25
 cargo run --release --locked -- verify fixtures/add.wat main 1000 artifacts/add.bin 17 25
 ```
 
-Create the receipt's parent directory first. Inputs are unsigned 32-bit bit patterns; for example, use `4294967295` for the i32 value `-1`. Both `.wat` and `.wasm` files are accepted. Verification reconstructs the expected program and invocation; it does not accept a verifying key or executable commitment from the receipt.
+Use `make install` to install the `rwasm-openvm` CLI, or depend on the
+[`rwasm-openvm` library](crates/zkvm/README.md) from Rust. See the
+[CLI guide](docs/guides/cli.md) and [Rust API guide](docs/guides/rust-api.md).
 
-## Application examples
-
-The [`examples/apps`](examples/apps/README.md) crate contains local chess, SHA-256
-and Keccak applications, a proof runner, an integration suite and its own Makefile.
+## Applications
 
 ```sh
-make -C examples/apps build
-make -C examples/apps chess
-make -C examples/apps hashes
-make -C examples/apps test-full
+make -C examples/hello-world prove   # stateless Hello, World!
+make -C examples/apps chess         # FEN/SAN checkmate validation
+make -C examples/apps hashes        # SHA-256 and Keccak
+make -C examples/apps test-full     # prove and verify all 14 application scenarios
 ```
 
-The standard suite executes 14 scenarios and generates five real STARK receipts,
-verified in fresh processes. It checks complete guest memory against the canonical
-interpreter and rejects changed input, output, exit codes and chess code. It is
-included in `make test`; the full target proves all 14 scenarios.
+The [application crate](examples/apps/README.md) owns its guest sources, build
+helper, proof runner and tests. Guest dependencies are isolated from the host
+prover. The standard suite executes 14 cases, generates five representative
+proofs, compares complete guest memory, and rejects changed code and claims.
 
-The separate [`hello-world`](examples/hello-world/README.md) crate demonstrates a
-stateless SDK application with raw input/output. Run `make -C examples/hello-world prove`
-to prove its `Hello, World!` output. All examples require Rust's
-`wasm32-unknown-unknown` target.
+## Benchmarks
 
-## Supported execution
+### OpenVM native lowering versus SP1 interpreter
 
-The native backend implements all **92 non-host opcodes in the pinned default rWasm ISA**. The separate [Fluentbase frame profile](docs/fluentbase-imports.md) also lowers `Call`/`ReturnCall` for all 13 basic and 33 crypto imports. `exec`/`resume` remain rejected. The pure profile continues to reject host calls. See [the opcode inventory](docs/opcode-coverage.md) for the exact scope and tests. This is implementation coverage, not a claim of full Wasm conformance or exhaustive test coverage.
+Recorded **2026-12-09**, Apple M5 Max / 48 GiB / macOS arm64, CPU only, eight
+requested worker threads. Each cell is the median of three measured runs after
+one warmup; every generated proof verified and matched canonical result/status/fuel.
+OpenVM **v2.1.0 App** and SP1 **v6.0.2 Core** are unaggregated proof configurations.
 
-- Multiple internal functions, branches, loops, branch tables, ordinary/tail calls, recursion and indirect calls with authenticated tables and signature checks.
-- All i32 operations, including division/remainder and their traps; canonical i64 snippets, widened limb operations and 128-bit arithmetic.
-- Mutable globals and tables, growth/fill/copy/init/drop, active and passive segments.
-- One memory32 up to 1,024 pages (64 MiB), growth, unaligned narrow/wide accesses, bulk operations and bounds traps.
-- Exact u64 fuel accounting, including runtime stack charges, fuel underflow and high/low-word borrowing.
-- Public invocation ABI: up to 16 i32 parameters and exactly one i32 result. Internal functions may use i64 values. Start functions remain rejected.
+| Workload | Native OpenVM proving | SP1 interpreter proving | Proving ratio |
+|---|---:|---:|---:|
+| 1 i32 addition | 0.855 s | 10.695 s | 12.5× |
+| 512 i32 additions | 0.802 s | 14.831 s | 18.5× |
 
-The pinned **default** rWasm build disables floating-point execution. Its compiler emits `IllegalOpcode` traps for floating-point operations. The optional 70-opcode FPU extension is not enabled or implemented here; this backend does not claim floating-point support.
+At 512 additions, native verification was **163 ms** versus **53 ms** for SP1;
+peak process RSS was **1.48 GB** versus **13.51 GB**, and receipts were **0.527 MB**
+versus **2.802 MB**. Proving excludes key generation and preparation.
 
-The straight-line path retains register-alias optimization. General control flow uses a proved operand stack, call stack and mutable store in isolated OpenVM main-memory regions. It executes the canonical initializer as native instructions and binds its data/elements and PC map through the executable commitment. Register/constant-pool pressure in the fast path selects this same native backend with a memory-backed operand stack.
+These are **straight-line microbenchmarks**, comparing direct lowering
+with an interpreter inside SP1. Interpreter decoding, module authentication and initialization
+are included in SP1 execution. The ratios do not establish a general OpenVM/SP1
+ranking or predict performance on loops, crypto or applications. Versions, security
+assumptions and proof formats differ. The dedicated native rWasm SP1 fork is a
+[separate assessment](docs/benchmarks/2026-12-04-sp1-native.md); its add-chain probes
+did not produce verified proofs, so no timing ratio is reported for it.
 
-The default [resource profile](docs/capacity.md) permits 16 MiB input Wasm, 65,536 canonical instructions, 1,048,576 native instructions and 64 MiB guest memory. General execution defaults to a budget of 67,108,864 canonical instructions. Larger code and native budgets are selectable; a native budget above the default selects a taller proof parameter profile. The first exhausted budget rejects the job; these maxima do not imply all maximum workloads have the same proving cost. Private regions are allocated after the entire configured guest-memory capacity using checked, aligned arithmetic. Exceeding a service budget fails OpenVM execution and produces no valid receipt; it never substitutes an rWasm trap. These limits and all compilation settings are reconstructed by the verifier.
+[Methodology and raw samples](docs/benchmarks/2026-12-09-openvm-sp1-cpu.md)
+record the exact source snapshots and measurement boundaries.
 
-The lowered program does not depend on the invocation. Inputs, the fuel limit and a Fluentbase frame are read from committed initial memory, so every invocation of a module proves the same program commitment (`CpuProver::program_commitment`).
+### General execution
 
-See [integer lowering](docs/integer-lowering.md), [store state](docs/store-state.md), and [general lowering](docs/general-lowering.md). Straight-line statements use domain `v5`; general statements use `general/v3`, and code identity uses `code/v2`. Resource policies are authenticated. Earlier receipts must be regenerated. Executable reconstruction determines compatibility; old benchmark receipts retain their historical source snapshots.
+Recorded **2026-12-08** on the same machine with eight Rayon threads, OpenVM CPU
+App proofs. These are single verified samples, without a competing backend.
 
-The library offers `RwasmProgram::compile_with_limits` with `ResourceLimits`. CLI users can pass `--limits limits.json` after `prove` or `verify`; omitted fields use the default profile. Both sides must use the same limits. See [capacity and examples](docs/capacity.md).
+| Workload | Iterations | Canonical instructions executed | Native instructions executed | Proving | Verification |
+|---|---:|---:|---:|---:|---:|
+| Arithmetic loop | 40,000 | 560,013 | 3,320,099 | 20.8 s | 2.3 s |
+| Memory loop | 40,000 | 880,025 | 6,000,195 | 39.0 s | 2.3 s |
+| i64 arithmetic | 40,000 | 1,960,033 | 12,080,210 | 69.3 s | 2.4 s |
+| Internal calls | 40,000 | 920,013 | 5,040,099 | 32.4 s | 2.3 s |
 
-## Proof statement and trust boundary
+[General-path measurements](docs/benchmarks/2026-12-08-general-path-macos-arm64.md)
+include bulk copies, receipt sizes, instruction expansion and before/after results.
+Historical receipts must be regenerated after statement or compiler changes.
 
-See [docs/soundness.md](docs/soundness.md) for the exact statement and limitations.
+```sh
+make bench          # repeated local CPU measurements; no SP1 required
+make bench-count    # general-path instruction counts, without proving
+make bench-general  # general-path execution and proof measurements
+make bench-compare  # matched comparison; requires the optional pinned SP1 toolchain
+```
 
-The verifier reconstructs canonical compilation and lowering from the expected Wasm, entrypoint, inputs and fuel limit. It checks the resulting executable commitment, STARK segments, successful completion of the OpenVM program, the Merkle authentication of public outputs to final memory, and the claimed result/status/fuel.
+See [benchmarks/](benchmarks/README.md) for setup, timing definitions and reproduction.
 
-OpenVM's production App parameter constructor is used, targeting its documented 100-bit proof-system security. This prototype and the semantic lowering have not been audited. There is no recursive aggregation, settlement wrapper, authenticated Fluent state transition, or whole-chain post-quantum security claim.
+## Workspace
 
-## Validation
+```text
+crates/
+  zkvm/                 Compiler, native lowering, syscalls, prover and verifier
+  cli/                  rwasm-openvm CLI and fresh-process integration tests
+examples/
+  hello-world/          Stateless Rust guest and Makefile
+  apps/                 Chess/hash guests, proof runner and Makefile
+benchmarks/
+  native/               Native and general-path benchmark runners
+  sp1/                  Optional interpreter baseline, isolated host/guest lockfiles
+  sp1-native/           Dedicated rWasm AIR fork diagnostics
+  scripts/              Workload generation, comparison and measurement tools
+e2e/                    Pinned upstream corpus, binary fixtures and suite support
+fixtures/               Small programs and invocation/resource-policy fixtures
+docs/                   Guides, architecture, references, security and measured results
+scripts/                Repository checks and example/demo helpers
+```
 
-`make capacity` runs exact input/code/native/memory boundary tests and real proofs for large memory, expanded data/elements, runtime isolation and long native branches.
+## Development
 
-`make test` runs release-mode tests including canonical-interpreter differential execution, integer edge cases, complete memory snapshots, unaligned/boundary accesses, atomic trapping stores, fuel, signature-latch behavior, real proof round trips, and rejection of changed code, initial state, inputs, fuel, output claims, and public values.
+```sh
+make check                 # build, Clippy, formatting, docs links and CI test coverage
+make test-fast             # execution-only differential and fuzz checks
+make test                  # complete standard suite, including real STARK proofs
+make test-proofs GROUP=core # individual CI proof shard
+make docs                  # Rust API documentation
+```
 
-`tests/differential.rs` executes the OpenVM instructions without proving so it can cover many cases quickly. `tests/proof.rs` produces cryptographic proofs; it does not substitute a mock constraint check.
+Proof suites can take substantial time and several GB of memory. CI runs fast
+checks and six proof shards. Larger opt-in suites cover all official i32 proof
+vectors, all crypto imports and long fuzzing campaigns. See
+[CONTRIBUTING.md](CONTRIBUTING.md) for the workflow and [documentation](docs/README.md)
+for the full index.
 
-`tests/fuzz.rs` generates random validated Wasm modules and compares result, trap, fuel and the complete guest memory of the lowered program with the canonical interpreter. `make test-fast` runs a fixed sample with the other execution-only tests in seconds; `make fuzz` runs a long sample and proves some of its cases. CI runs `make test-fast` first and the proof-generating tests as parallel shards (`make test-proofs GROUP=...`).
+## Execution and security scope
 
-`make e2e` runs the [Wasm end-to-end suite](e2e/README.md): pinned official i32 assertions, real proofs for every supported export, and binary Wasm scenarios proved and verified in separate CLI processes. `make e2e-full` proves all 374 upstream i32 invocations. Standard e2e coverage is included in `make test`; unsupported cases are counted explicitly.
+All **92 pure opcodes** of the pinned default rWasm ISA are lowered; the separate
+syscall profile supports 13 basic and 33 crypto imports. Floating-point operations,
+start functions, storage, nested host execution and resumption are outside this
+profile. Unsupported operations are rejected explicitly. See the exact
+[opcode inventory](docs/reference/opcodes.md) and [syscall reference](docs/reference/syscalls.md).
 
-## Performance comparison
+Defaults allow 16 MiB input Wasm, 64 MiB guest memory, 65,536 canonical instructions,
+1,048,576 emitted native instructions and 67,108,864 general-path execution steps.
+[Resource policies](docs/reference/limits.md) are configurable and authenticated.
 
-The [general-path measurements](docs/benchmarks/2026-12-08-general-path-macos-arm64.md) give native instructions per canonical instruction and proving time for loops, memory access, i64 arithmetic, calls and bulk copies. They are the numbers to use for real programs.
+The implementation generates and verifies real CPU proofs using production OpenVM
+App parameters. The semantic lowering has **not been audited**. Recursive
+aggregation, settlement proofs and authenticated chain-state execution remain
+separate integration work. See the [security model](SECURITY.md) and
+[exact proof statement](docs/security/soundness.md).
 
-The [measured CPU comparison](docs/benchmarks/2026-12-04-openvm-sp1-cpu.md) and [benchmark methodology](benchmarks/README.md) cover matched native OpenVM versus SP1-interpreter runs of straight-line addition chains only. Its 13.6–19.4× ratios do not carry over to programs with control flow: that workload runs on the register-aliased straight-line path, and the SP1 guest decodes and hashes the module in every run, which dominates such short executions. The SP1 integration is optional and has separate dependency lockfiles.
-
-The [native rWasm SP1 fork assessment](docs/benchmarks/2026-12-04-sp1-native.md) covers the dedicated rWasm AIR fork separately, including reproducible bring-up failures and the statement differences that prevent a matched timing comparison.
-
-Historical measurements use their recorded source snapshots. The historical `v3` store-state layout changed native receipts and traces; its [memory smoke record](docs/benchmarks/2026-12-04-memory-macos-arm64.json) is a correctness sample rather than an updated cross-backend benchmark.
-
-## Next milestones
-
-1. Add matched rWasm-interpreter-on-OpenVM, current SP1, and powdr-wasm benchmarks with pinned hardware, revisions, proof parameters, raw data and total costs.
-2. Implement custom stack/control/fuel instruction adapters only where measured traces justify them; compare against this direct-lowering baseline.
-3. Optimize the proved crypto software with compatible OpenVM chips, preserving the frozen ABI's accepted inputs, errors and mutation order. FPU remains out of scope.
-4. Add CPU/GPU trace generation and aggregation measurements, including RAM/VRAM and verifier cost.
-5. Integrate authenticated Fluent host/state witnesses, dynamic code, nested calls and rollback semantics, then demonstrate a block/state transition proof.
-
-The 2–5× target remains an untested hypothesis. Production deployment and settlement migration are separate milestones.
-
-## Dependency pins
-
-- rWasm 0.7.3 with the `return_call_indirect` stack reservation fix: `70629413bb4c155945d1010194a24e42c78db7c4` (canonical `devel` snapshot).
-- Fluentbase types: `2a0687b2a5ea09a086e9e04d910b8425174630ab` (shared syscall ABI; patched to the same rWasm pin).
-- OpenVM v2.1.0: `05f3b73e7294fbb6d38155abafc98f1fe2bcfb73`.
-- OpenVM STARK backend v2.1.0: resolved commit recorded in `Cargo.lock`.
-
-Commit `Cargo.lock` and use `--locked` for reproducible builds. Changes to the compiler, lowering, memory layout, parameter configuration or statement domain are verifier changes and need explicit compatibility review.
+Licensed under [Apache-2.0](LICENSE).

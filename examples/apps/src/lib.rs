@@ -4,7 +4,7 @@ use codec::{
     bytes::{Bytes, BytesMut},
     SolidityABI,
 };
-use runtime_types::ExitCode;
+use fluentbase_types::ExitCode;
 use rwasm::TrapCode;
 use rwasm_openvm::{FluentContext, FluentOutcome, FluentProver, FluentReceipt, RwasmProgram};
 use serde_json::{json, Value};

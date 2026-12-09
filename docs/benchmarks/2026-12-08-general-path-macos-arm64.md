@@ -66,6 +66,6 @@ The chess application of `examples/apps` (22,225 canonical instructions, 750 KiB
 ## Reproduce
 
 ```sh
-cargo run --release --locked --example general_bench            # counts and proofs
-cargo run --release --locked --example general_bench -- count   # instruction counts only
+cargo run --release --locked -p rwasm-benchmarks --bin rwasm-general-bench            # counts and proofs
+cargo run --release --locked -p rwasm-benchmarks --bin rwasm-general-bench -- count   # instruction counts only
 ```

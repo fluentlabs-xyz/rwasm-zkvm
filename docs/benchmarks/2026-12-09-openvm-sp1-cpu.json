@@ -1,0 +1,759 @@
+{
+  "schema": "rwasm-zkvm/comparison/v1",
+  "host": {
+    "os": "darwin",
+    "arch": "arm64",
+    "cpu": "Apple M5 Max",
+    "memory_bytes": 51539607552
+  },
+  "measured_at_utc": "2026-12-09T07:15:48.343880+00:00",
+  "threads_requested": 8,
+  "repetitions": 3,
+  "warmups": 1,
+  "proof_stage": "unaggregated CPU execution proofs; no recursion or settlement wrapper",
+  "parameter_policy": "pinned upstream default configurations; assumptions and parameters differ",
+  "rows": [
+    {
+      "backend": "openvm-native",
+      "guest_additions": 1,
+      "outcome": {
+        "during_initialization": false,
+        "fuel_consumed": 8,
+        "fuel_remaining": 999992,
+        "result": 42,
+        "trap": null
+      },
+      "proving_ms": {
+        "min": 784.837625,
+        "median": 855.306167,
+        "max": 873.2875409999999
+      },
+      "verification_ms": {
+        "min": 154.776083,
+        "median": 160.589833,
+        "max": 162.14283400000002
+      },
+      "online_ms": {
+        "min": 1055.033749,
+        "median": 1130.535501,
+        "max": 1145.561082
+      },
+      "receipt_bytes": {
+        "min": 526826,
+        "median": 526929,
+        "max": 526979
+      },
+      "peak_rss_bytes": {
+        "min": 1478131712,
+        "median": 1478770688,
+        "max": 1480228864
+      },
+      "wall_ms": {
+        "min": 1087.913457999999,
+        "median": 1162.6825420000132,
+        "max": 1179.8638750000023
+      }
+    },
+    {
+      "backend": "sp1-interpreter",
+      "guest_additions": 1,
+      "outcome": {
+        "during_initialization": false,
+        "fuel_consumed": 8,
+        "fuel_remaining": 999992,
+        "result": 42,
+        "trap": null
+      },
+      "proving_ms": {
+        "min": 10576.361917,
+        "median": 10694.9535,
+        "max": 10723.64475
+      },
+      "verification_ms": {
+        "min": 49.898917000000004,
+        "median": 49.912042,
+        "max": 55.807207999999996
+      },
+      "online_ms": {
+        "min": 10626.260834,
+        "median": 10744.865542,
+        "max": 10779.451958
+      },
+      "receipt_bytes": {
+        "min": 2791829,
+        "median": 2791829,
+        "max": 2791829
+      },
+      "peak_rss_bytes": {
+        "min": 11162304512,
+        "median": 11177508864,
+        "max": 11192598528
+      },
+      "wall_ms": {
+        "min": 21803.790584000002,
+        "median": 22120.14975000001,
+        "max": 22192.619709
+      }
+    },
+    {
+      "backend": "openvm-native",
+      "guest_additions": 512,
+      "outcome": {
+        "during_initialization": false,
+        "fuel_consumed": 2052,
+        "fuel_remaining": 997948,
+        "result": 12817,
+        "trap": null
+      },
+      "proving_ms": {
+        "min": 797.209041,
+        "median": 801.736042,
+        "max": 806.694791
+      },
+      "verification_ms": {
+        "min": 161.220209,
+        "median": 163.117459,
+        "max": 164.997709
+      },
+      "online_ms": {
+        "min": 1080.999876,
+        "median": 1084.129001,
+        "max": 1094.40975
+      },
+      "receipt_bytes": {
+        "min": 526525,
+        "median": 526541,
+        "max": 526600
+      },
+      "peak_rss_bytes": {
+        "min": 1480802304,
+        "median": 1481326592,
+        "max": 1482620928
+      },
+      "wall_ms": {
+        "min": 1116.494959000022,
+        "median": 1126.0383329999968,
+        "max": 1142.9655830000058
+      }
+    },
+    {
+      "backend": "sp1-interpreter",
+      "guest_additions": 512,
+      "outcome": {
+        "during_initialization": false,
+        "fuel_consumed": 2052,
+        "fuel_remaining": 997948,
+        "result": 12817,
+        "trap": null
+      },
+      "proving_ms": {
+        "min": 14764.574541,
+        "median": 14831.252333,
+        "max": 14864.357
+      },
+      "verification_ms": {
+        "min": 50.332,
+        "median": 52.912,
+        "max": 53.277375
+      },
+      "online_ms": {
+        "min": 14817.851916,
+        "median": 14881.584333,
+        "max": 14917.269
+      },
+      "receipt_bytes": {
+        "min": 2802205,
+        "median": 2802205,
+        "max": 2802205
+      },
+      "peak_rss_bytes": {
+        "min": 13508476928,
+        "median": 13509984256,
+        "max": 13513310208
+      },
+      "wall_ms": {
+        "min": 26382.341540999987,
+        "median": 26390.450875,
+        "max": 26499.716041
+      }
+    }
+  ],
+  "samples": [
+    {
+      "backend": "openvm-native",
+      "canonical_reference_matches": true,
+      "compilation_ms": 1.75675,
+      "device": "cpu",
+      "execution_ms": 0.110959,
+      "includes": "direct lowered instructions, authenticated invocation memory and result/fuel/status outputs",
+      "keygen_ms": 17.691208,
+      "lowering": {
+        "canonical_opcodes": 14,
+        "openvm_instructions": 61,
+        "peak_stack_slots": 4,
+        "visited_opcodes": 12
+      },
+      "outcome": {
+        "during_initialization": false,
+        "fuel_consumed": 8,
+        "fuel_remaining": 999992,
+        "result": 42,
+        "trap": null
+      },
+      "padded_trace_cells": 3850453,
+      "preparation_ms": 126.37900100000002,
+      "proof_type": "app-unaggregated",
+      "proving_ms": 822.487084,
+      "receipt_bytes": 526681,
+      "schema": "rwasm-zkvm/backend-benchmark/v1",
+      "verification_ms": 153.315625,
+      "version": "v2.1.0",
+      "workload": "add-chain-1",
+      "workload_sha256": "91033235a4cd91e0785761395878dc7d11df53dae345ba54fed8f1606d26205d",
+      "guest_additions": 1,
+      "repetition": -1,
+      "warmup": true,
+      "threads_requested": 8,
+      "wall_ms": 1648.2962080000002,
+      "peak_rss_bytes": 1482244096,
+      "online_ms": 1102.18171
+    },
+    {
+      "backend": "sp1-interpreter",
+      "canonical_reference_matches": true,
+      "device": "cpu",
+      "execution_ms": 2.353541,
+      "includes": "canonical rWasm decode, code hashing, interpreter execution, fuel/status and public-output commitments",
+      "initialization_ms": 9134.582833999999,
+      "keygen_ms": 823.721458,
+      "outcome": {
+        "during_initialization": false,
+        "fuel_consumed": 8,
+        "fuel_remaining": 999992,
+        "result": 42,
+        "trap": null
+      },
+      "proof_type": "core-unaggregated",
+      "proving_ms": 10424.852584,
+      "receipt_bytes": 2791829,
+      "riscv_instructions": 30896,
+      "schema": "rwasm-zkvm/backend-benchmark/v1",
+      "verification_ms": 49.690833,
+      "version": "v6.0.2",
+      "workload": "add-chain-1",
+      "workload_sha256": "91033235a4cd91e0785761395878dc7d11df53dae345ba54fed8f1606d26205d",
+      "guest_additions": 1,
+      "repetition": -1,
+      "warmup": true,
+      "threads_requested": 8,
+      "wall_ms": 21347.093375,
+      "peak_rss_bytes": 11172380672,
+      "online_ms": 10474.543417
+    },
+    {
+      "backend": "openvm-native",
+      "canonical_reference_matches": true,
+      "compilation_ms": 0.126625,
+      "device": "cpu",
+      "execution_ms": 0.048,
+      "includes": "direct lowered instructions, authenticated invocation memory and result/fuel/status outputs",
+      "keygen_ms": 8.777666,
+      "lowering": {
+        "canonical_opcodes": 14,
+        "openvm_instructions": 61,
+        "peak_stack_slots": 4,
+        "visited_opcodes": 12
+      },
+      "outcome": {
+        "during_initialization": false,
+        "fuel_consumed": 8,
+        "fuel_remaining": 999992,
+        "result": 42,
+        "trap": null
+      },
+      "padded_trace_cells": 3850453,
+      "preparation_ms": 115.420041,
+      "proof_type": "app-unaggregated",
+      "proving_ms": 784.837625,
+      "receipt_bytes": 526979,
+      "schema": "rwasm-zkvm/backend-benchmark/v1",
+      "verification_ms": 154.776083,
+      "version": "v2.1.0",
+      "workload": "add-chain-1",
+      "workload_sha256": "91033235a4cd91e0785761395878dc7d11df53dae345ba54fed8f1606d26205d",
+      "guest_additions": 1,
+      "repetition": 0,
+      "warmup": false,
+      "threads_requested": 8,
+      "wall_ms": 1087.913457999999,
+      "peak_rss_bytes": 1478770688,
+      "online_ms": 1055.033749
+    },
+    {
+      "backend": "sp1-interpreter",
+      "canonical_reference_matches": true,
+      "device": "cpu",
+      "execution_ms": 3.3307919999999998,
+      "includes": "canonical rWasm decode, code hashing, interpreter execution, fuel/status and public-output commitments",
+      "initialization_ms": 9421.198083,
+      "keygen_ms": 849.0849999999999,
+      "outcome": {
+        "during_initialization": false,
+        "fuel_consumed": 8,
+        "fuel_remaining": 999992,
+        "result": 42,
+        "trap": null
+      },
+      "proof_type": "core-unaggregated",
+      "proving_ms": 10576.361917,
+      "receipt_bytes": 2791829,
+      "riscv_instructions": 30896,
+      "schema": "rwasm-zkvm/backend-benchmark/v1",
+      "verification_ms": 49.898917000000004,
+      "version": "v6.0.2",
+      "workload": "add-chain-1",
+      "workload_sha256": "91033235a4cd91e0785761395878dc7d11df53dae345ba54fed8f1606d26205d",
+      "guest_additions": 1,
+      "repetition": 0,
+      "warmup": false,
+      "threads_requested": 8,
+      "wall_ms": 21803.790584000002,
+      "peak_rss_bytes": 11162304512,
+      "online_ms": 10626.260834
+    },
+    {
+      "backend": "openvm-native",
+      "canonical_reference_matches": true,
+      "compilation_ms": 0.133042,
+      "device": "cpu",
+      "execution_ms": 0.043417000000000004,
+      "includes": "direct lowered instructions, authenticated invocation memory and result/fuel/status outputs",
+      "keygen_ms": 8.760957999999999,
+      "lowering": {
+        "canonical_opcodes": 14,
+        "openvm_instructions": 61,
+        "peak_stack_slots": 4,
+        "visited_opcodes": 12
+      },
+      "outcome": {
+        "during_initialization": false,
+        "fuel_consumed": 8,
+        "fuel_remaining": 999992,
+        "result": 42,
+        "trap": null
+      },
+      "padded_trace_cells": 3850453,
+      "preparation_ms": 111.683708,
+      "proof_type": "app-unaggregated",
+      "proving_ms": 873.2875409999999,
+      "receipt_bytes": 526826,
+      "schema": "rwasm-zkvm/backend-benchmark/v1",
+      "verification_ms": 160.589833,
+      "version": "v2.1.0",
+      "workload": "add-chain-1",
+      "workload_sha256": "91033235a4cd91e0785761395878dc7d11df53dae345ba54fed8f1606d26205d",
+      "guest_additions": 1,
+      "repetition": 1,
+      "warmup": false,
+      "threads_requested": 8,
+      "wall_ms": 1179.8638750000023,
+      "peak_rss_bytes": 1478131712,
+      "online_ms": 1145.561082
+    },
+    {
+      "backend": "sp1-interpreter",
+      "canonical_reference_matches": true,
+      "device": "cpu",
+      "execution_ms": 2.291458,
+      "includes": "canonical rWasm decode, code hashing, interpreter execution, fuel/status and public-output commitments",
+      "initialization_ms": 9585.611792,
+      "keygen_ms": 866.322208,
+      "outcome": {
+        "during_initialization": false,
+        "fuel_consumed": 8,
+        "fuel_remaining": 999992,
+        "result": 42,
+        "trap": null
+      },
+      "proof_type": "core-unaggregated",
+      "proving_ms": 10694.9535,
+      "receipt_bytes": 2791829,
+      "riscv_instructions": 30896,
+      "schema": "rwasm-zkvm/backend-benchmark/v1",
+      "verification_ms": 49.912042,
+      "version": "v6.0.2",
+      "workload": "add-chain-1",
+      "workload_sha256": "91033235a4cd91e0785761395878dc7d11df53dae345ba54fed8f1606d26205d",
+      "guest_additions": 1,
+      "repetition": 1,
+      "warmup": false,
+      "threads_requested": 8,
+      "wall_ms": 22120.14975000001,
+      "peak_rss_bytes": 11177508864,
+      "online_ms": 10744.865542
+    },
+    {
+      "backend": "openvm-native",
+      "canonical_reference_matches": true,
+      "compilation_ms": 0.130625,
+      "device": "cpu",
+      "execution_ms": 0.061500000000000006,
+      "includes": "direct lowered instructions, authenticated invocation memory and result/fuel/status outputs",
+      "keygen_ms": 8.438334000000001,
+      "lowering": {
+        "canonical_opcodes": 14,
+        "openvm_instructions": 61,
+        "peak_stack_slots": 4,
+        "visited_opcodes": 12
+      },
+      "outcome": {
+        "during_initialization": false,
+        "fuel_consumed": 8,
+        "fuel_remaining": 999992,
+        "result": 42,
+        "trap": null
+      },
+      "padded_trace_cells": 3850453,
+      "preparation_ms": 113.0865,
+      "proof_type": "app-unaggregated",
+      "proving_ms": 855.306167,
+      "receipt_bytes": 526929,
+      "schema": "rwasm-zkvm/backend-benchmark/v1",
+      "verification_ms": 162.14283400000002,
+      "version": "v2.1.0",
+      "workload": "add-chain-1",
+      "workload_sha256": "91033235a4cd91e0785761395878dc7d11df53dae345ba54fed8f1606d26205d",
+      "guest_additions": 1,
+      "repetition": 2,
+      "warmup": false,
+      "threads_requested": 8,
+      "wall_ms": 1162.6825420000132,
+      "peak_rss_bytes": 1480228864,
+      "online_ms": 1130.535501
+    },
+    {
+      "backend": "sp1-interpreter",
+      "canonical_reference_matches": true,
+      "device": "cpu",
+      "execution_ms": 3.417042,
+      "includes": "canonical rWasm decode, code hashing, interpreter execution, fuel/status and public-output commitments",
+      "initialization_ms": 9616.938291,
+      "keygen_ms": 863.173958,
+      "outcome": {
+        "during_initialization": false,
+        "fuel_consumed": 8,
+        "fuel_remaining": 999992,
+        "result": 42,
+        "trap": null
+      },
+      "proof_type": "core-unaggregated",
+      "proving_ms": 10723.64475,
+      "receipt_bytes": 2791829,
+      "riscv_instructions": 30896,
+      "schema": "rwasm-zkvm/backend-benchmark/v1",
+      "verification_ms": 55.807207999999996,
+      "version": "v6.0.2",
+      "workload": "add-chain-1",
+      "workload_sha256": "91033235a4cd91e0785761395878dc7d11df53dae345ba54fed8f1606d26205d",
+      "guest_additions": 1,
+      "repetition": 2,
+      "warmup": false,
+      "threads_requested": 8,
+      "wall_ms": 22192.619709,
+      "peak_rss_bytes": 11192598528,
+      "online_ms": 10779.451958
+    },
+    {
+      "backend": "openvm-native",
+      "canonical_reference_matches": true,
+      "compilation_ms": 0.35375,
+      "device": "cpu",
+      "execution_ms": 0.100166,
+      "includes": "direct lowered instructions, authenticated invocation memory and result/fuel/status outputs",
+      "keygen_ms": 8.532207999999999,
+      "lowering": {
+        "canonical_opcodes": 2058,
+        "openvm_instructions": 572,
+        "peak_stack_slots": 4,
+        "visited_opcodes": 2056
+      },
+      "outcome": {
+        "during_initialization": false,
+        "fuel_consumed": 2052,
+        "fuel_remaining": 997948,
+        "result": 12817,
+        "trap": null
+      },
+      "padded_trace_cells": 3898549,
+      "preparation_ms": 114.676708,
+      "proof_type": "app-unaggregated",
+      "proving_ms": 745.2658749999999,
+      "receipt_bytes": 526495,
+      "schema": "rwasm-zkvm/backend-benchmark/v1",
+      "verification_ms": 164.210708,
+      "version": "v2.1.0",
+      "workload": "add-chain-512",
+      "workload_sha256": "43b2f875c2fde7afa697b2a7744cd7b0d6bcc19863b5a6be20d3973ca892d3e6",
+      "guest_additions": 512,
+      "repetition": -1,
+      "warmup": true,
+      "threads_requested": 8,
+      "wall_ms": 1056.621082999996,
+      "peak_rss_bytes": 1480622080,
+      "online_ms": 1024.1532909999999
+    },
+    {
+      "backend": "sp1-interpreter",
+      "canonical_reference_matches": true,
+      "device": "cpu",
+      "execution_ms": 14.801625000000001,
+      "includes": "canonical rWasm decode, code hashing, interpreter execution, fuel/status and public-output commitments",
+      "initialization_ms": 9646.647959,
+      "keygen_ms": 872.249417,
+      "outcome": {
+        "during_initialization": false,
+        "fuel_consumed": 2052,
+        "fuel_remaining": 997948,
+        "result": 12817,
+        "trap": null
+      },
+      "proof_type": "core-unaggregated",
+      "proving_ms": 14770.739542,
+      "receipt_bytes": 2802205,
+      "riscv_instructions": 642295,
+      "schema": "rwasm-zkvm/backend-benchmark/v1",
+      "verification_ms": 50.231375,
+      "version": "v6.0.2",
+      "workload": "add-chain-512",
+      "workload_sha256": "43b2f875c2fde7afa697b2a7744cd7b0d6bcc19863b5a6be20d3973ca892d3e6",
+      "guest_additions": 512,
+      "repetition": -1,
+      "warmup": true,
+      "threads_requested": 8,
+      "wall_ms": 26342.64016600001,
+      "peak_rss_bytes": 13546831872,
+      "online_ms": 14820.970916999999
+    },
+    {
+      "backend": "openvm-native",
+      "canonical_reference_matches": true,
+      "compilation_ms": 5.056541999999999,
+      "device": "cpu",
+      "execution_ms": 0.128834,
+      "includes": "direct lowered instructions, authenticated invocation memory and result/fuel/status outputs",
+      "keygen_ms": 12.462124999999999,
+      "lowering": {
+        "canonical_opcodes": 2058,
+        "openvm_instructions": 572,
+        "peak_stack_slots": 4,
+        "visited_opcodes": 2056
+      },
+      "outcome": {
+        "during_initialization": false,
+        "fuel_consumed": 2052,
+        "fuel_remaining": 997948,
+        "result": 12817,
+        "trap": null
+      },
+      "padded_trace_cells": 3898549,
+      "preparation_ms": 122.570626,
+      "proof_type": "app-unaggregated",
+      "proving_ms": 797.209041,
+      "receipt_bytes": 526541,
+      "schema": "rwasm-zkvm/backend-benchmark/v1",
+      "verification_ms": 161.220209,
+      "version": "v2.1.0",
+      "workload": "add-chain-512",
+      "workload_sha256": "43b2f875c2fde7afa697b2a7744cd7b0d6bcc19863b5a6be20d3973ca892d3e6",
+      "guest_additions": 512,
+      "repetition": 0,
+      "warmup": false,
+      "threads_requested": 8,
+      "wall_ms": 1126.0383329999968,
+      "peak_rss_bytes": 1482620928,
+      "online_ms": 1080.999876
+    },
+    {
+      "backend": "sp1-interpreter",
+      "canonical_reference_matches": true,
+      "device": "cpu",
+      "execution_ms": 14.757375,
+      "includes": "canonical rWasm decode, code hashing, interpreter execution, fuel/status and public-output commitments",
+      "initialization_ms": 9681.842708,
+      "keygen_ms": 870.023,
+      "outcome": {
+        "during_initialization": false,
+        "fuel_consumed": 2052,
+        "fuel_remaining": 997948,
+        "result": 12817,
+        "trap": null
+      },
+      "proof_type": "core-unaggregated",
+      "proving_ms": 14831.252333,
+      "receipt_bytes": 2802205,
+      "riscv_instructions": 642295,
+      "schema": "rwasm-zkvm/backend-benchmark/v1",
+      "verification_ms": 50.332,
+      "version": "v6.0.2",
+      "workload": "add-chain-512",
+      "workload_sha256": "43b2f875c2fde7afa697b2a7744cd7b0d6bcc19863b5a6be20d3973ca892d3e6",
+      "guest_additions": 512,
+      "repetition": 0,
+      "warmup": false,
+      "threads_requested": 8,
+      "wall_ms": 26390.450875,
+      "peak_rss_bytes": 13508476928,
+      "online_ms": 14881.584333
+    },
+    {
+      "backend": "openvm-native",
+      "canonical_reference_matches": true,
+      "compilation_ms": 0.35783400000000004,
+      "device": "cpu",
+      "execution_ms": 0.10212500000000001,
+      "includes": "direct lowered instructions, authenticated invocation memory and result/fuel/status outputs",
+      "keygen_ms": 8.734292,
+      "lowering": {
+        "canonical_opcodes": 2058,
+        "openvm_instructions": 572,
+        "peak_stack_slots": 4,
+        "visited_opcodes": 2056
+      },
+      "outcome": {
+        "during_initialization": false,
+        "fuel_consumed": 2052,
+        "fuel_remaining": 997948,
+        "result": 12817,
+        "trap": null
+      },
+      "padded_trace_cells": 3898549,
+      "preparation_ms": 119.27550000000001,
+      "proof_type": "app-unaggregated",
+      "proving_ms": 801.736042,
+      "receipt_bytes": 526525,
+      "schema": "rwasm-zkvm/backend-benchmark/v1",
+      "verification_ms": 163.117459,
+      "version": "v2.1.0",
+      "workload": "add-chain-512",
+      "workload_sha256": "43b2f875c2fde7afa697b2a7744cd7b0d6bcc19863b5a6be20d3973ca892d3e6",
+      "guest_additions": 512,
+      "repetition": 1,
+      "warmup": false,
+      "threads_requested": 8,
+      "wall_ms": 1116.494959000022,
+      "peak_rss_bytes": 1481326592,
+      "online_ms": 1084.129001
+    },
+    {
+      "backend": "sp1-interpreter",
+      "canonical_reference_matches": true,
+      "device": "cpu",
+      "execution_ms": 14.961291999999998,
+      "includes": "canonical rWasm decode, code hashing, interpreter execution, fuel/status and public-output commitments",
+      "initialization_ms": 9746.779790999999,
+      "keygen_ms": 872.774209,
+      "outcome": {
+        "during_initialization": false,
+        "fuel_consumed": 2052,
+        "fuel_remaining": 997948,
+        "result": 12817,
+        "trap": null
+      },
+      "proof_type": "core-unaggregated",
+      "proving_ms": 14764.574541,
+      "receipt_bytes": 2802205,
+      "riscv_instructions": 642295,
+      "schema": "rwasm-zkvm/backend-benchmark/v1",
+      "verification_ms": 53.277375,
+      "version": "v6.0.2",
+      "workload": "add-chain-512",
+      "workload_sha256": "43b2f875c2fde7afa697b2a7744cd7b0d6bcc19863b5a6be20d3973ca892d3e6",
+      "guest_additions": 512,
+      "repetition": 1,
+      "warmup": false,
+      "threads_requested": 8,
+      "wall_ms": 26382.341540999987,
+      "peak_rss_bytes": 13509984256,
+      "online_ms": 14817.851916
+    },
+    {
+      "backend": "openvm-native",
+      "canonical_reference_matches": true,
+      "compilation_ms": 5.827084,
+      "device": "cpu",
+      "execution_ms": 0.11670799999999999,
+      "includes": "direct lowered instructions, authenticated invocation memory and result/fuel/status outputs",
+      "keygen_ms": 13.165292,
+      "lowering": {
+        "canonical_opcodes": 2058,
+        "openvm_instructions": 572,
+        "peak_stack_slots": 4,
+        "visited_opcodes": 2056
+      },
+      "outcome": {
+        "during_initialization": false,
+        "fuel_consumed": 2052,
+        "fuel_remaining": 997948,
+        "result": 12817,
+        "trap": null
+      },
+      "padded_trace_cells": 3898549,
+      "preparation_ms": 122.71725,
+      "proof_type": "app-unaggregated",
+      "proving_ms": 806.694791,
+      "receipt_bytes": 526600,
+      "schema": "rwasm-zkvm/backend-benchmark/v1",
+      "verification_ms": 164.997709,
+      "version": "v2.1.0",
+      "workload": "add-chain-512",
+      "workload_sha256": "43b2f875c2fde7afa697b2a7744cd7b0d6bcc19863b5a6be20d3973ca892d3e6",
+      "guest_additions": 512,
+      "repetition": 2,
+      "warmup": false,
+      "threads_requested": 8,
+      "wall_ms": 1142.9655830000058,
+      "peak_rss_bytes": 1480802304,
+      "online_ms": 1094.40975
+    },
+    {
+      "backend": "sp1-interpreter",
+      "canonical_reference_matches": true,
+      "device": "cpu",
+      "execution_ms": 14.771542,
+      "includes": "canonical rWasm decode, code hashing, interpreter execution, fuel/status and public-output commitments",
+      "initialization_ms": 9761.260042,
+      "keygen_ms": 876.613167,
+      "outcome": {
+        "during_initialization": false,
+        "fuel_consumed": 2052,
+        "fuel_remaining": 997948,
+        "result": 12817,
+        "trap": null
+      },
+      "proof_type": "core-unaggregated",
+      "proving_ms": 14864.357,
+      "receipt_bytes": 2802205,
+      "riscv_instructions": 642295,
+      "schema": "rwasm-zkvm/backend-benchmark/v1",
+      "verification_ms": 52.912,
+      "version": "v6.0.2",
+      "workload": "add-chain-512",
+      "workload_sha256": "43b2f875c2fde7afa697b2a7744cd7b0d6bcc19863b5a6be20d3973ca892d3e6",
+      "guest_additions": 512,
+      "repetition": 2,
+      "warmup": false,
+      "threads_requested": 8,
+      "wall_ms": 26499.716041,
+      "peak_rss_bytes": 13513310208,
+      "online_ms": 14917.269
+    }
+  ],
+  "source_sha256": "78da6c0ed608bf867774094e8a63de037fbd2ecedc72aaf38c8ddeb39ade20f8",
+  "artifacts_sha256": {
+    "target/release/rwasm-native-bench": "26d4fbbda755d71790a2fb0540b5f8e8a89f43ff6e507b94ab28bfcca9aeb2c5",
+    "benchmarks/sp1/host/target/release/rwasm-sp1-bench": "98e4846de8c43788c90c32de0c0d5f61779dd14b2d85bd633ce061714ca91e0e",
+    "artifacts/sp1/rwasm-interpreter.elf": "ad0741e7f2d0f2ccb18e944177430691f7d8ef2c7d5873ff26fe11122df600b5"
+  },
+  "aggregation_source_sha256": "e05007148da09d0bfd43d74d0a245bc90c8c4df611f8bf25a7087d69ae69ddf7",
+  "summary_regenerated": true
+}

@@ -3,3 +3,4 @@
 /benchmarks/sp1/*/target/
 /scripts/__pycache__/
 /.idea
+/benchmarks/scripts/__pycache__/
