@@ -1,0 +1,1334 @@
+{
+  "environment": {
+    "source_files_sha256": "71188aa844a50e16f0e027e49f64b04852e0c0910accdd377d17b76954a647e5",
+    "source_commit": "7260914b8abca3905c60cd1de1f7b36b76cf2540",
+    "source_diff_sha256": "9d1a888fc88bca6a42659e902fe2ac1694946b5b8af05cddfce52362b2359275",
+    "source_dirty": true,
+    "logical_cores": 18,
+    "rustc": "rustc 1.93.1 (01f6ddf75 2026-02-11)",
+    "rayon_num_threads": 8,
+    "samples_per_mode": 3,
+    "execution": "sequential fresh processes; prove API excludes constructor/keygen; no concurrent prover",
+    "started_utc": "2026-12-09T21:31:30.995293+00:00",
+    "binary_sha256": "4a2a093ed708ed8eb8914c7697188889ebd6eb3f877bfae50bf0ff5de703d9d3",
+    "kernel_sha256": {
+      "kernel.elf": "3fc665827b37da7e1a2353236c9cd106bc1a3f722805f00cc9b4f0cef06b1ab2",
+      "continuation.elf": "767133e4b426d769a90a1fd8a8725ecd876df9a5a75cf71f7990d773c808b691"
+    },
+    "workload": "shared-storage A -> B -> C; C reverts; state/output 4; 8 storage and 2 app interruptions; fuel enabled; production 100-bit parameters",
+    "cpu": "Apple M5 Max",
+    "memory_bytes": 51539607552,
+    "physical_cores": 18,
+    "driver_architecture": "x86_64",
+    "driver_platform": "Darwin-25.5.0-x86_64-i386-64bit",
+    "rustc_host": "aarch64-apple-darwin",
+    "benchmark_binary_format": "Mach-O 64-bit executable arm64",
+    "implementation_commit": "286a1a57ff35c38b37c2bfe80474c803a99c3a42",
+    "implementation_tree": "5539b3b90f9421c9c098e75ff7c5119c54c3a904",
+    "source_note": "Measured working tree exactly matches implementation commit tree; source_commit is its parent and source.patch records the complete implementation delta. Metadata labels were clarified after measurement to distinguish the Python driver from the native Rust binary."
+  },
+  "summary": {
+    "whole": {
+      "prove_api_s": [
+        96.475992167,
+        94.996834375,
+        94.692348583
+      ],
+      "median_prove_api_s": 94.996834375,
+      "median_verify_api_s": 13.929104084,
+      "receipt_bytes": [
+        274657,
+        274657,
+        274657
+      ],
+      "median_setup_s": 5.474179834
+    },
+    "continuation": {
+      "prove_api_s": [
+        120.200682792,
+        118.191433,
+        119.68198449999998
+      ],
+      "median_prove_api_s": 119.68198449999998,
+      "median_verify_api_s": 0.441582542,
+      "receipt_bytes": [
+        279542,
+        279542,
+        279542
+      ],
+      "median_setup_s": 4.414669334
+    },
+    "continuation_vs_whole_ratio": 1.2598523444218714
+  },
+  "same_requests_calls_outcomes_fuel_and_final_state": true,
+  "samples": [
+    {
+      "index": 1,
+      "whole": {
+        "setup_ms": 5429.979291000001,
+        "prove_api_ms": 96475.992167,
+        "process_wall_ms": 102567.37087500001,
+        "verify_api_ms": 13838.183791000001,
+        "verify_setup_ms": 5632.702958000001,
+        "verify_process_wall_ms": 19555.494082999998,
+        "receipt_bytes": 274657,
+        "proof_sha256": "a27da6dfea44101202026a9fa43c84e6dac717b07a36be6e18fb121eedd556a9",
+        "metrics": {
+          "application_aggregation_ms": 22631.255416,
+          "applications": [
+            {
+              "airs": [
+                {
+                  "cells": 786432,
+                  "columns": 12,
+                  "name": "ProgramAir",
+                  "rows": 65536
+                },
+                {
+                  "cells": 12,
+                  "columns": 6,
+                  "name": "VmConnectorAir",
+                  "rows": 2
+                },
+                {
+                  "cells": 10752,
+                  "columns": 21,
+                  "name": "PersistentBoundaryAir<8>",
+                  "rows": 512
+                },
+                {
+                  "cells": 33792,
+                  "columns": 33,
+                  "name": "MemoryMerkleAir<8>",
+                  "rows": 1024
+                },
+                {
+                  "cells": 944,
+                  "columns": 59,
+                  "name": "VmAirWrapper<Rv32MultAdapterAir, DivRemCoreAir<4, 8>",
+                  "rows": 16
+                },
+                {
+                  "cells": 496,
+                  "columns": 31,
+                  "name": "VmAirWrapper<Rv32MultAdapterAir, MultiplicationCoreAir<4, 8>",
+                  "rows": 16
+                },
+                {
+                  "cells": 1572864,
+                  "columns": 3,
+                  "name": "RangeTupleCheckerAir<2>",
+                  "rows": 524288
+                },
+                {
+                  "cells": 448,
+                  "columns": 28,
+                  "name": "VmAirWrapper<Rv32JalrAdapterAir, Rv32JalrCoreAir>",
+                  "rows": 16
+                },
+                {
+                  "cells": 294912,
+                  "columns": 18,
+                  "name": "VmAirWrapper<Rv32CondRdWriteAdapterAir, Rv32JalLuiCoreAir>",
+                  "rows": 16384
+                },
+                {
+                  "cells": 8192,
+                  "columns": 32,
+                  "name": "VmAirWrapper<Rv32BranchAdapterAir, BranchLessThanCoreAir<4, 8>",
+                  "rows": 256
+                },
+                {
+                  "cells": 26624,
+                  "columns": 26,
+                  "name": "VmAirWrapper<Rv32BranchAdapterAir, BranchEqualCoreAir<4>",
+                  "rows": 1024
+                },
+                {
+                  "cells": 671744,
+                  "columns": 41,
+                  "name": "VmAirWrapper<Rv32LoadStoreAdapterAir, LoadStoreCoreAir<4>",
+                  "rows": 16384
+                },
+                {
+                  "cells": 217088,
+                  "columns": 53,
+                  "name": "VmAirWrapper<Rv32BaseAluAdapterAir, ShiftCoreAir<4, 8>",
+                  "rows": 4096
+                },
+                {
+                  "cells": 2368,
+                  "columns": 37,
+                  "name": "VmAirWrapper<Rv32BaseAluAdapterAir, LessThanCoreAir<4, 8>",
+                  "rows": 64
+                },
+                {
+                  "cells": 589824,
+                  "columns": 36,
+                  "name": "VmAirWrapper<Rv32BaseAluAdapterAir, BaseAluCoreAir<4, 8>",
+                  "rows": 16384
+                },
+                {
+                  "cells": 1179648,
+                  "columns": 18,
+                  "name": "BitwiseOperationLookupAir<8>",
+                  "rows": 65536
+                },
+                {
+                  "cells": 307200,
+                  "columns": 300,
+                  "name": "Poseidon2PeripheryAir<BabyBearParameters>, 1>",
+                  "rows": 1024
+                },
+                {
+                  "cells": 1048576,
+                  "columns": 4,
+                  "name": "VariableRangeCheckerAir",
+                  "rows": 262144
+                }
+              ],
+              "lowering": {
+                "canonical_opcodes": 205,
+                "openvm_instructions": 36275,
+                "peak_stack_slots": 8205,
+                "register_ir_nodes": 0,
+                "register_ir_regions": 0,
+                "visited_opcodes": 205
+              },
+              "padded_trace_cells": 6751916,
+              "preparation_ms": 119.668375,
+              "proving_ms": 6203.0551669999995,
+              "receipt_bytes": 562970,
+              "segments": 1
+            },
+            {
+              "airs": [
+                {
+                  "cells": 786432,
+                  "columns": 12,
+                  "name": "ProgramAir",
+                  "rows": 65536
+                },
+                {
+                  "cells": 12,
+                  "columns": 6,
+                  "name": "VmConnectorAir",
+                  "rows": 2
+                },
+                {
+                  "cells": 10752,
+                  "columns": 21,
+                  "name": "PersistentBoundaryAir<8>",
+                  "rows": 512
+                },
+                {
+                  "cells": 33792,
+                  "columns": 33,
+                  "name": "MemoryMerkleAir<8>",
+                  "rows": 1024
+                },
+                {
+                  "cells": 1888,
+                  "columns": 59,
+                  "name": "VmAirWrapper<Rv32MultAdapterAir, DivRemCoreAir<4, 8>",
+                  "rows": 32
+                },
+                {
+                  "cells": 992,
+                  "columns": 31,
+                  "name": "VmAirWrapper<Rv32MultAdapterAir, MultiplicationCoreAir<4, 8>",
+                  "rows": 32
+                },
+                {
+                  "cells": 1572864,
+                  "columns": 3,
+                  "name": "RangeTupleCheckerAir<2>",
+                  "rows": 524288
+                },
+                {
+                  "cells": 448,
+                  "columns": 28,
+                  "name": "VmAirWrapper<Rv32JalrAdapterAir, Rv32JalrCoreAir>",
+                  "rows": 16
+                },
+                {
+                  "cells": 9216,
+                  "columns": 18,
+                  "name": "VmAirWrapper<Rv32CondRdWriteAdapterAir, Rv32JalLuiCoreAir>",
+                  "rows": 512
+                },
+                {
+                  "cells": 16384,
+                  "columns": 32,
+                  "name": "VmAirWrapper<Rv32BranchAdapterAir, BranchLessThanCoreAir<4, 8>",
+                  "rows": 512
+                },
+                {
+                  "cells": 26624,
+                  "columns": 26,
+                  "name": "VmAirWrapper<Rv32BranchAdapterAir, BranchEqualCoreAir<4>",
+                  "rows": 1024
+                },
+                {
+                  "cells": 83968,
+                  "columns": 41,
+                  "name": "VmAirWrapper<Rv32LoadStoreAdapterAir, LoadStoreCoreAir<4>",
+                  "rows": 2048
+                },
+                {
+                  "cells": 212,
+                  "columns": 53,
+                  "name": "VmAirWrapper<Rv32BaseAluAdapterAir, ShiftCoreAir<4, 8>",
+                  "rows": 4
+                },
+                {
+                  "cells": 4736,
+                  "columns": 37,
+                  "name": "VmAirWrapper<Rv32BaseAluAdapterAir, LessThanCoreAir<4, 8>",
+                  "rows": 128
+                },
+                {
+                  "cells": 147456,
+                  "columns": 36,
+                  "name": "VmAirWrapper<Rv32BaseAluAdapterAir, BaseAluCoreAir<4, 8>",
+                  "rows": 4096
+                },
+                {
+                  "cells": 1179648,
+                  "columns": 18,
+                  "name": "BitwiseOperationLookupAir<8>",
+                  "rows": 65536
+                },
+                {
+                  "cells": 153600,
+                  "columns": 300,
+                  "name": "Poseidon2PeripheryAir<BabyBearParameters>, 1>",
+                  "rows": 512
+                },
+                {
+                  "cells": 1048576,
+                  "columns": 4,
+                  "name": "VariableRangeCheckerAir",
+                  "rows": 262144
+                }
+              ],
+              "lowering": {
+                "canonical_opcodes": 225,
+                "openvm_instructions": 36391,
+                "peak_stack_slots": 8205,
+                "register_ir_nodes": 0,
+                "register_ir_regions": 0,
+                "visited_opcodes": 225
+              },
+              "padded_trace_cells": 5077600,
+              "preparation_ms": 108.82591599999999,
+              "proving_ms": 6316.363542,
+              "receipt_bytes": 547365,
+              "segments": 1
+            },
+            {
+              "airs": [
+                {
+                  "cells": 786432,
+                  "columns": 12,
+                  "name": "ProgramAir",
+                  "rows": 65536
+                },
+                {
+                  "cells": 12,
+                  "columns": 6,
+                  "name": "VmConnectorAir",
+                  "rows": 2
+                },
+                {
+                  "cells": 10752,
+                  "columns": 21,
+                  "name": "PersistentBoundaryAir<8>",
+                  "rows": 512
+                },
+                {
+                  "cells": 33792,
+                  "columns": 33,
+                  "name": "MemoryMerkleAir<8>",
+                  "rows": 1024
+                },
+                {
+                  "cells": 944,
+                  "columns": 59,
+                  "name": "VmAirWrapper<Rv32MultAdapterAir, DivRemCoreAir<4, 8>",
+                  "rows": 16
+                },
+                {
+                  "cells": 496,
+                  "columns": 31,
+                  "name": "VmAirWrapper<Rv32MultAdapterAir, MultiplicationCoreAir<4, 8>",
+                  "rows": 16
+                },
+                {
+                  "cells": 1572864,
+                  "columns": 3,
+                  "name": "RangeTupleCheckerAir<2>",
+                  "rows": 524288
+                },
+                {
+                  "cells": 224,
+                  "columns": 28,
+                  "name": "VmAirWrapper<Rv32JalrAdapterAir, Rv32JalrCoreAir>",
+                  "rows": 8
+                },
+                {
+                  "cells": 294912,
+                  "columns": 18,
+                  "name": "VmAirWrapper<Rv32CondRdWriteAdapterAir, Rv32JalLuiCoreAir>",
+                  "rows": 16384
+                },
+                {
+                  "cells": 8192,
+                  "columns": 32,
+                  "name": "VmAirWrapper<Rv32BranchAdapterAir, BranchLessThanCoreAir<4, 8>",
+                  "rows": 256
+                },
+                {
+                  "cells": 26624,
+                  "columns": 26,
+                  "name": "VmAirWrapper<Rv32BranchAdapterAir, BranchEqualCoreAir<4>",
+                  "rows": 1024
+                },
+                {
+                  "cells": 671744,
+                  "columns": 41,
+                  "name": "VmAirWrapper<Rv32LoadStoreAdapterAir, LoadStoreCoreAir<4>",
+                  "rows": 16384
+                },
+                {
+                  "cells": 217088,
+                  "columns": 53,
+                  "name": "VmAirWrapper<Rv32BaseAluAdapterAir, ShiftCoreAir<4, 8>",
+                  "rows": 4096
+                },
+                {
+                  "cells": 2368,
+                  "columns": 37,
+                  "name": "VmAirWrapper<Rv32BaseAluAdapterAir, LessThanCoreAir<4, 8>",
+                  "rows": 64
+                },
+                {
+                  "cells": 589824,
+                  "columns": 36,
+                  "name": "VmAirWrapper<Rv32BaseAluAdapterAir, BaseAluCoreAir<4, 8>",
+                  "rows": 16384
+                },
+                {
+                  "cells": 1179648,
+                  "columns": 18,
+                  "name": "BitwiseOperationLookupAir<8>",
+                  "rows": 65536
+                },
+                {
+                  "cells": 307200,
+                  "columns": 300,
+                  "name": "Poseidon2PeripheryAir<BabyBearParameters>, 1>",
+                  "rows": 1024
+                },
+                {
+                  "cells": 1048576,
+                  "columns": 4,
+                  "name": "VariableRangeCheckerAir",
+                  "rows": 262144
+                }
+              ],
+              "lowering": {
+                "canonical_opcodes": 193,
+                "openvm_instructions": 36207,
+                "peak_stack_slots": 8205,
+                "register_ir_nodes": 0,
+                "register_ir_regions": 0,
+                "visited_opcodes": 193
+              },
+              "padded_trace_cells": 6751692,
+              "preparation_ms": 109.89675,
+              "proving_ms": 6317.951583,
+              "receipt_bytes": 563053,
+              "segments": 1
+            }
+          ],
+          "native_witness_ms": 15.019375,
+          "receipt_bytes": 274657,
+          "recursive_transition_ms": 40402.748875
+        }
+      },
+      "continuation": {
+        "setup_ms": 4315.589291,
+        "prove_api_ms": 120200.68279199999,
+        "process_wall_ms": 124643.319375,
+        "verify_api_ms": 456.486208,
+        "verify_setup_ms": 4861.024584,
+        "verify_process_wall_ms": 5349.206207999998,
+        "receipt_bytes": 279542,
+        "proof_sha256": "0eff97ff6f832d3f4b8fc7df325bebc1ed1a5210d0656253d52eba4af050887b",
+        "metrics": {
+          "aggregation_ms": 312.1195,
+          "application_ms": 10982.707041,
+          "fragments": 13,
+          "frames": 3,
+          "native_segments": 13,
+          "receipt_bytes": 279542,
+          "recursive_ms": 108890.25825
+        }
+      }
+    },
+    {
+      "index": 2,
+      "whole": {
+        "setup_ms": 5474.1798340000005,
+        "prove_api_ms": 94996.834375,
+        "process_wall_ms": 100547.23991700001,
+        "verify_api_ms": 13934.097417,
+        "verify_setup_ms": 5627.757708,
+        "verify_process_wall_ms": 19682.970166000017,
+        "receipt_bytes": 274657,
+        "proof_sha256": "12d3ac57b67f7d914bc61af88916208f955fda0d19910146ba93f3721b540589",
+        "metrics": {
+          "application_aggregation_ms": 22188.047584,
+          "applications": [
+            {
+              "airs": [
+                {
+                  "cells": 786432,
+                  "columns": 12,
+                  "name": "ProgramAir",
+                  "rows": 65536
+                },
+                {
+                  "cells": 12,
+                  "columns": 6,
+                  "name": "VmConnectorAir",
+                  "rows": 2
+                },
+                {
+                  "cells": 10752,
+                  "columns": 21,
+                  "name": "PersistentBoundaryAir<8>",
+                  "rows": 512
+                },
+                {
+                  "cells": 33792,
+                  "columns": 33,
+                  "name": "MemoryMerkleAir<8>",
+                  "rows": 1024
+                },
+                {
+                  "cells": 944,
+                  "columns": 59,
+                  "name": "VmAirWrapper<Rv32MultAdapterAir, DivRemCoreAir<4, 8>",
+                  "rows": 16
+                },
+                {
+                  "cells": 496,
+                  "columns": 31,
+                  "name": "VmAirWrapper<Rv32MultAdapterAir, MultiplicationCoreAir<4, 8>",
+                  "rows": 16
+                },
+                {
+                  "cells": 1572864,
+                  "columns": 3,
+                  "name": "RangeTupleCheckerAir<2>",
+                  "rows": 524288
+                },
+                {
+                  "cells": 448,
+                  "columns": 28,
+                  "name": "VmAirWrapper<Rv32JalrAdapterAir, Rv32JalrCoreAir>",
+                  "rows": 16
+                },
+                {
+                  "cells": 294912,
+                  "columns": 18,
+                  "name": "VmAirWrapper<Rv32CondRdWriteAdapterAir, Rv32JalLuiCoreAir>",
+                  "rows": 16384
+                },
+                {
+                  "cells": 8192,
+                  "columns": 32,
+                  "name": "VmAirWrapper<Rv32BranchAdapterAir, BranchLessThanCoreAir<4, 8>",
+                  "rows": 256
+                },
+                {
+                  "cells": 26624,
+                  "columns": 26,
+                  "name": "VmAirWrapper<Rv32BranchAdapterAir, BranchEqualCoreAir<4>",
+                  "rows": 1024
+                },
+                {
+                  "cells": 671744,
+                  "columns": 41,
+                  "name": "VmAirWrapper<Rv32LoadStoreAdapterAir, LoadStoreCoreAir<4>",
+                  "rows": 16384
+                },
+                {
+                  "cells": 217088,
+                  "columns": 53,
+                  "name": "VmAirWrapper<Rv32BaseAluAdapterAir, ShiftCoreAir<4, 8>",
+                  "rows": 4096
+                },
+                {
+                  "cells": 2368,
+                  "columns": 37,
+                  "name": "VmAirWrapper<Rv32BaseAluAdapterAir, LessThanCoreAir<4, 8>",
+                  "rows": 64
+                },
+                {
+                  "cells": 589824,
+                  "columns": 36,
+                  "name": "VmAirWrapper<Rv32BaseAluAdapterAir, BaseAluCoreAir<4, 8>",
+                  "rows": 16384
+                },
+                {
+                  "cells": 1179648,
+                  "columns": 18,
+                  "name": "BitwiseOperationLookupAir<8>",
+                  "rows": 65536
+                },
+                {
+                  "cells": 307200,
+                  "columns": 300,
+                  "name": "Poseidon2PeripheryAir<BabyBearParameters>, 1>",
+                  "rows": 1024
+                },
+                {
+                  "cells": 1048576,
+                  "columns": 4,
+                  "name": "VariableRangeCheckerAir",
+                  "rows": 262144
+                }
+              ],
+              "lowering": {
+                "canonical_opcodes": 205,
+                "openvm_instructions": 36275,
+                "peak_stack_slots": 8205,
+                "register_ir_nodes": 0,
+                "register_ir_regions": 0,
+                "visited_opcodes": 205
+              },
+              "padded_trace_cells": 6751916,
+              "preparation_ms": 116.39066600000001,
+              "proving_ms": 6316.8480420000005,
+              "receipt_bytes": 562772,
+              "segments": 1
+            },
+            {
+              "airs": [
+                {
+                  "cells": 786432,
+                  "columns": 12,
+                  "name": "ProgramAir",
+                  "rows": 65536
+                },
+                {
+                  "cells": 12,
+                  "columns": 6,
+                  "name": "VmConnectorAir",
+                  "rows": 2
+                },
+                {
+                  "cells": 10752,
+                  "columns": 21,
+                  "name": "PersistentBoundaryAir<8>",
+                  "rows": 512
+                },
+                {
+                  "cells": 33792,
+                  "columns": 33,
+                  "name": "MemoryMerkleAir<8>",
+                  "rows": 1024
+                },
+                {
+                  "cells": 1888,
+                  "columns": 59,
+                  "name": "VmAirWrapper<Rv32MultAdapterAir, DivRemCoreAir<4, 8>",
+                  "rows": 32
+                },
+                {
+                  "cells": 992,
+                  "columns": 31,
+                  "name": "VmAirWrapper<Rv32MultAdapterAir, MultiplicationCoreAir<4, 8>",
+                  "rows": 32
+                },
+                {
+                  "cells": 1572864,
+                  "columns": 3,
+                  "name": "RangeTupleCheckerAir<2>",
+                  "rows": 524288
+                },
+                {
+                  "cells": 448,
+                  "columns": 28,
+                  "name": "VmAirWrapper<Rv32JalrAdapterAir, Rv32JalrCoreAir>",
+                  "rows": 16
+                },
+                {
+                  "cells": 9216,
+                  "columns": 18,
+                  "name": "VmAirWrapper<Rv32CondRdWriteAdapterAir, Rv32JalLuiCoreAir>",
+                  "rows": 512
+                },
+                {
+                  "cells": 16384,
+                  "columns": 32,
+                  "name": "VmAirWrapper<Rv32BranchAdapterAir, BranchLessThanCoreAir<4, 8>",
+                  "rows": 512
+                },
+                {
+                  "cells": 26624,
+                  "columns": 26,
+                  "name": "VmAirWrapper<Rv32BranchAdapterAir, BranchEqualCoreAir<4>",
+                  "rows": 1024
+                },
+                {
+                  "cells": 83968,
+                  "columns": 41,
+                  "name": "VmAirWrapper<Rv32LoadStoreAdapterAir, LoadStoreCoreAir<4>",
+                  "rows": 2048
+                },
+                {
+                  "cells": 212,
+                  "columns": 53,
+                  "name": "VmAirWrapper<Rv32BaseAluAdapterAir, ShiftCoreAir<4, 8>",
+                  "rows": 4
+                },
+                {
+                  "cells": 4736,
+                  "columns": 37,
+                  "name": "VmAirWrapper<Rv32BaseAluAdapterAir, LessThanCoreAir<4, 8>",
+                  "rows": 128
+                },
+                {
+                  "cells": 147456,
+                  "columns": 36,
+                  "name": "VmAirWrapper<Rv32BaseAluAdapterAir, BaseAluCoreAir<4, 8>",
+                  "rows": 4096
+                },
+                {
+                  "cells": 1179648,
+                  "columns": 18,
+                  "name": "BitwiseOperationLookupAir<8>",
+                  "rows": 65536
+                },
+                {
+                  "cells": 153600,
+                  "columns": 300,
+                  "name": "Poseidon2PeripheryAir<BabyBearParameters>, 1>",
+                  "rows": 512
+                },
+                {
+                  "cells": 1048576,
+                  "columns": 4,
+                  "name": "VariableRangeCheckerAir",
+                  "rows": 262144
+                }
+              ],
+              "lowering": {
+                "canonical_opcodes": 225,
+                "openvm_instructions": 36391,
+                "peak_stack_slots": 8205,
+                "register_ir_nodes": 0,
+                "register_ir_regions": 0,
+                "visited_opcodes": 225
+              },
+              "padded_trace_cells": 5077600,
+              "preparation_ms": 108.732625,
+              "proving_ms": 6264.847624999999,
+              "receipt_bytes": 547700,
+              "segments": 1
+            },
+            {
+              "airs": [
+                {
+                  "cells": 786432,
+                  "columns": 12,
+                  "name": "ProgramAir",
+                  "rows": 65536
+                },
+                {
+                  "cells": 12,
+                  "columns": 6,
+                  "name": "VmConnectorAir",
+                  "rows": 2
+                },
+                {
+                  "cells": 10752,
+                  "columns": 21,
+                  "name": "PersistentBoundaryAir<8>",
+                  "rows": 512
+                },
+                {
+                  "cells": 33792,
+                  "columns": 33,
+                  "name": "MemoryMerkleAir<8>",
+                  "rows": 1024
+                },
+                {
+                  "cells": 944,
+                  "columns": 59,
+                  "name": "VmAirWrapper<Rv32MultAdapterAir, DivRemCoreAir<4, 8>",
+                  "rows": 16
+                },
+                {
+                  "cells": 496,
+                  "columns": 31,
+                  "name": "VmAirWrapper<Rv32MultAdapterAir, MultiplicationCoreAir<4, 8>",
+                  "rows": 16
+                },
+                {
+                  "cells": 1572864,
+                  "columns": 3,
+                  "name": "RangeTupleCheckerAir<2>",
+                  "rows": 524288
+                },
+                {
+                  "cells": 224,
+                  "columns": 28,
+                  "name": "VmAirWrapper<Rv32JalrAdapterAir, Rv32JalrCoreAir>",
+                  "rows": 8
+                },
+                {
+                  "cells": 294912,
+                  "columns": 18,
+                  "name": "VmAirWrapper<Rv32CondRdWriteAdapterAir, Rv32JalLuiCoreAir>",
+                  "rows": 16384
+                },
+                {
+                  "cells": 8192,
+                  "columns": 32,
+                  "name": "VmAirWrapper<Rv32BranchAdapterAir, BranchLessThanCoreAir<4, 8>",
+                  "rows": 256
+                },
+                {
+                  "cells": 26624,
+                  "columns": 26,
+                  "name": "VmAirWrapper<Rv32BranchAdapterAir, BranchEqualCoreAir<4>",
+                  "rows": 1024
+                },
+                {
+                  "cells": 671744,
+                  "columns": 41,
+                  "name": "VmAirWrapper<Rv32LoadStoreAdapterAir, LoadStoreCoreAir<4>",
+                  "rows": 16384
+                },
+                {
+                  "cells": 217088,
+                  "columns": 53,
+                  "name": "VmAirWrapper<Rv32BaseAluAdapterAir, ShiftCoreAir<4, 8>",
+                  "rows": 4096
+                },
+                {
+                  "cells": 2368,
+                  "columns": 37,
+                  "name": "VmAirWrapper<Rv32BaseAluAdapterAir, LessThanCoreAir<4, 8>",
+                  "rows": 64
+                },
+                {
+                  "cells": 589824,
+                  "columns": 36,
+                  "name": "VmAirWrapper<Rv32BaseAluAdapterAir, BaseAluCoreAir<4, 8>",
+                  "rows": 16384
+                },
+                {
+                  "cells": 1179648,
+                  "columns": 18,
+                  "name": "BitwiseOperationLookupAir<8>",
+                  "rows": 65536
+                },
+                {
+                  "cells": 307200,
+                  "columns": 300,
+                  "name": "Poseidon2PeripheryAir<BabyBearParameters>, 1>",
+                  "rows": 1024
+                },
+                {
+                  "cells": 1048576,
+                  "columns": 4,
+                  "name": "VariableRangeCheckerAir",
+                  "rows": 262144
+                }
+              ],
+              "lowering": {
+                "canonical_opcodes": 193,
+                "openvm_instructions": 36207,
+                "peak_stack_slots": 8205,
+                "register_ir_nodes": 0,
+                "register_ir_regions": 0,
+                "visited_opcodes": 193
+              },
+              "padded_trace_cells": 6751692,
+              "preparation_ms": 109.01962499999999,
+              "proving_ms": 6277.905959,
+              "receipt_bytes": 563283,
+              "segments": 1
+            }
+          ],
+          "native_witness_ms": 14.658334,
+          "receipt_bytes": 274657,
+          "recursive_transition_ms": 39488.843292
+        }
+      },
+      "continuation": {
+        "setup_ms": 4563.876209,
+        "prove_api_ms": 118191.433,
+        "process_wall_ms": 122841.00725,
+        "verify_api_ms": 441.58254200000005,
+        "verify_setup_ms": 4347.139916,
+        "verify_process_wall_ms": 4845.50483299995,
+        "receipt_bytes": 279542,
+        "proof_sha256": "d05c4cc25c92b9300fcffbed7513fda6a4b1aa6c7b0cec7526ec24690808d984",
+        "metrics": {
+          "aggregation_ms": 321.02524999999997,
+          "application_ms": 10898.339125,
+          "fragments": 13,
+          "frames": 3,
+          "native_segments": 13,
+          "receipt_bytes": 279542,
+          "recursive_ms": 106956.410417
+        }
+      }
+    },
+    {
+      "index": 3,
+      "whole": {
+        "setup_ms": 5754.5983750000005,
+        "prove_api_ms": 94692.348583,
+        "process_wall_ms": 100552.32708299997,
+        "verify_api_ms": 13929.104084,
+        "verify_setup_ms": 5684.444833,
+        "verify_process_wall_ms": 19738.958874999982,
+        "receipt_bytes": 274657,
+        "proof_sha256": "caec850d26dac899f22050bb6856e7ba435cb65dc6777ca0d0ff814b59d9abe3",
+        "metrics": {
+          "application_aggregation_ms": 22295.823874,
+          "applications": [
+            {
+              "airs": [
+                {
+                  "cells": 786432,
+                  "columns": 12,
+                  "name": "ProgramAir",
+                  "rows": 65536
+                },
+                {
+                  "cells": 12,
+                  "columns": 6,
+                  "name": "VmConnectorAir",
+                  "rows": 2
+                },
+                {
+                  "cells": 10752,
+                  "columns": 21,
+                  "name": "PersistentBoundaryAir<8>",
+                  "rows": 512
+                },
+                {
+                  "cells": 33792,
+                  "columns": 33,
+                  "name": "MemoryMerkleAir<8>",
+                  "rows": 1024
+                },
+                {
+                  "cells": 944,
+                  "columns": 59,
+                  "name": "VmAirWrapper<Rv32MultAdapterAir, DivRemCoreAir<4, 8>",
+                  "rows": 16
+                },
+                {
+                  "cells": 496,
+                  "columns": 31,
+                  "name": "VmAirWrapper<Rv32MultAdapterAir, MultiplicationCoreAir<4, 8>",
+                  "rows": 16
+                },
+                {
+                  "cells": 1572864,
+                  "columns": 3,
+                  "name": "RangeTupleCheckerAir<2>",
+                  "rows": 524288
+                },
+                {
+                  "cells": 448,
+                  "columns": 28,
+                  "name": "VmAirWrapper<Rv32JalrAdapterAir, Rv32JalrCoreAir>",
+                  "rows": 16
+                },
+                {
+                  "cells": 294912,
+                  "columns": 18,
+                  "name": "VmAirWrapper<Rv32CondRdWriteAdapterAir, Rv32JalLuiCoreAir>",
+                  "rows": 16384
+                },
+                {
+                  "cells": 8192,
+                  "columns": 32,
+                  "name": "VmAirWrapper<Rv32BranchAdapterAir, BranchLessThanCoreAir<4, 8>",
+                  "rows": 256
+                },
+                {
+                  "cells": 26624,
+                  "columns": 26,
+                  "name": "VmAirWrapper<Rv32BranchAdapterAir, BranchEqualCoreAir<4>",
+                  "rows": 1024
+                },
+                {
+                  "cells": 671744,
+                  "columns": 41,
+                  "name": "VmAirWrapper<Rv32LoadStoreAdapterAir, LoadStoreCoreAir<4>",
+                  "rows": 16384
+                },
+                {
+                  "cells": 217088,
+                  "columns": 53,
+                  "name": "VmAirWrapper<Rv32BaseAluAdapterAir, ShiftCoreAir<4, 8>",
+                  "rows": 4096
+                },
+                {
+                  "cells": 2368,
+                  "columns": 37,
+                  "name": "VmAirWrapper<Rv32BaseAluAdapterAir, LessThanCoreAir<4, 8>",
+                  "rows": 64
+                },
+                {
+                  "cells": 589824,
+                  "columns": 36,
+                  "name": "VmAirWrapper<Rv32BaseAluAdapterAir, BaseAluCoreAir<4, 8>",
+                  "rows": 16384
+                },
+                {
+                  "cells": 1179648,
+                  "columns": 18,
+                  "name": "BitwiseOperationLookupAir<8>",
+                  "rows": 65536
+                },
+                {
+                  "cells": 307200,
+                  "columns": 300,
+                  "name": "Poseidon2PeripheryAir<BabyBearParameters>, 1>",
+                  "rows": 1024
+                },
+                {
+                  "cells": 1048576,
+                  "columns": 4,
+                  "name": "VariableRangeCheckerAir",
+                  "rows": 262144
+                }
+              ],
+              "lowering": {
+                "canonical_opcodes": 205,
+                "openvm_instructions": 36275,
+                "peak_stack_slots": 8205,
+                "register_ir_nodes": 0,
+                "register_ir_regions": 0,
+                "visited_opcodes": 205
+              },
+              "padded_trace_cells": 6751916,
+              "preparation_ms": 124.381833,
+              "proving_ms": 6369.466,
+              "receipt_bytes": 562959,
+              "segments": 1
+            },
+            {
+              "airs": [
+                {
+                  "cells": 786432,
+                  "columns": 12,
+                  "name": "ProgramAir",
+                  "rows": 65536
+                },
+                {
+                  "cells": 12,
+                  "columns": 6,
+                  "name": "VmConnectorAir",
+                  "rows": 2
+                },
+                {
+                  "cells": 10752,
+                  "columns": 21,
+                  "name": "PersistentBoundaryAir<8>",
+                  "rows": 512
+                },
+                {
+                  "cells": 33792,
+                  "columns": 33,
+                  "name": "MemoryMerkleAir<8>",
+                  "rows": 1024
+                },
+                {
+                  "cells": 1888,
+                  "columns": 59,
+                  "name": "VmAirWrapper<Rv32MultAdapterAir, DivRemCoreAir<4, 8>",
+                  "rows": 32
+                },
+                {
+                  "cells": 992,
+                  "columns": 31,
+                  "name": "VmAirWrapper<Rv32MultAdapterAir, MultiplicationCoreAir<4, 8>",
+                  "rows": 32
+                },
+                {
+                  "cells": 1572864,
+                  "columns": 3,
+                  "name": "RangeTupleCheckerAir<2>",
+                  "rows": 524288
+                },
+                {
+                  "cells": 448,
+                  "columns": 28,
+                  "name": "VmAirWrapper<Rv32JalrAdapterAir, Rv32JalrCoreAir>",
+                  "rows": 16
+                },
+                {
+                  "cells": 9216,
+                  "columns": 18,
+                  "name": "VmAirWrapper<Rv32CondRdWriteAdapterAir, Rv32JalLuiCoreAir>",
+                  "rows": 512
+                },
+                {
+                  "cells": 16384,
+                  "columns": 32,
+                  "name": "VmAirWrapper<Rv32BranchAdapterAir, BranchLessThanCoreAir<4, 8>",
+                  "rows": 512
+                },
+                {
+                  "cells": 26624,
+                  "columns": 26,
+                  "name": "VmAirWrapper<Rv32BranchAdapterAir, BranchEqualCoreAir<4>",
+                  "rows": 1024
+                },
+                {
+                  "cells": 83968,
+                  "columns": 41,
+                  "name": "VmAirWrapper<Rv32LoadStoreAdapterAir, LoadStoreCoreAir<4>",
+                  "rows": 2048
+                },
+                {
+                  "cells": 212,
+                  "columns": 53,
+                  "name": "VmAirWrapper<Rv32BaseAluAdapterAir, ShiftCoreAir<4, 8>",
+                  "rows": 4
+                },
+                {
+                  "cells": 4736,
+                  "columns": 37,
+                  "name": "VmAirWrapper<Rv32BaseAluAdapterAir, LessThanCoreAir<4, 8>",
+                  "rows": 128
+                },
+                {
+                  "cells": 147456,
+                  "columns": 36,
+                  "name": "VmAirWrapper<Rv32BaseAluAdapterAir, BaseAluCoreAir<4, 8>",
+                  "rows": 4096
+                },
+                {
+                  "cells": 1179648,
+                  "columns": 18,
+                  "name": "BitwiseOperationLookupAir<8>",
+                  "rows": 65536
+                },
+                {
+                  "cells": 153600,
+                  "columns": 300,
+                  "name": "Poseidon2PeripheryAir<BabyBearParameters>, 1>",
+                  "rows": 512
+                },
+                {
+                  "cells": 1048576,
+                  "columns": 4,
+                  "name": "VariableRangeCheckerAir",
+                  "rows": 262144
+                }
+              ],
+              "lowering": {
+                "canonical_opcodes": 225,
+                "openvm_instructions": 36391,
+                "peak_stack_slots": 8205,
+                "register_ir_nodes": 0,
+                "register_ir_regions": 0,
+                "visited_opcodes": 225
+              },
+              "padded_trace_cells": 5077600,
+              "preparation_ms": 108.6575,
+              "proving_ms": 6224.877292,
+              "receipt_bytes": 547516,
+              "segments": 1
+            },
+            {
+              "airs": [
+                {
+                  "cells": 786432,
+                  "columns": 12,
+                  "name": "ProgramAir",
+                  "rows": 65536
+                },
+                {
+                  "cells": 12,
+                  "columns": 6,
+                  "name": "VmConnectorAir",
+                  "rows": 2
+                },
+                {
+                  "cells": 10752,
+                  "columns": 21,
+                  "name": "PersistentBoundaryAir<8>",
+                  "rows": 512
+                },
+                {
+                  "cells": 33792,
+                  "columns": 33,
+                  "name": "MemoryMerkleAir<8>",
+                  "rows": 1024
+                },
+                {
+                  "cells": 944,
+                  "columns": 59,
+                  "name": "VmAirWrapper<Rv32MultAdapterAir, DivRemCoreAir<4, 8>",
+                  "rows": 16
+                },
+                {
+                  "cells": 496,
+                  "columns": 31,
+                  "name": "VmAirWrapper<Rv32MultAdapterAir, MultiplicationCoreAir<4, 8>",
+                  "rows": 16
+                },
+                {
+                  "cells": 1572864,
+                  "columns": 3,
+                  "name": "RangeTupleCheckerAir<2>",
+                  "rows": 524288
+                },
+                {
+                  "cells": 224,
+                  "columns": 28,
+                  "name": "VmAirWrapper<Rv32JalrAdapterAir, Rv32JalrCoreAir>",
+                  "rows": 8
+                },
+                {
+                  "cells": 294912,
+                  "columns": 18,
+                  "name": "VmAirWrapper<Rv32CondRdWriteAdapterAir, Rv32JalLuiCoreAir>",
+                  "rows": 16384
+                },
+                {
+                  "cells": 8192,
+                  "columns": 32,
+                  "name": "VmAirWrapper<Rv32BranchAdapterAir, BranchLessThanCoreAir<4, 8>",
+                  "rows": 256
+                },
+                {
+                  "cells": 26624,
+                  "columns": 26,
+                  "name": "VmAirWrapper<Rv32BranchAdapterAir, BranchEqualCoreAir<4>",
+                  "rows": 1024
+                },
+                {
+                  "cells": 671744,
+                  "columns": 41,
+                  "name": "VmAirWrapper<Rv32LoadStoreAdapterAir, LoadStoreCoreAir<4>",
+                  "rows": 16384
+                },
+                {
+                  "cells": 217088,
+                  "columns": 53,
+                  "name": "VmAirWrapper<Rv32BaseAluAdapterAir, ShiftCoreAir<4, 8>",
+                  "rows": 4096
+                },
+                {
+                  "cells": 2368,
+                  "columns": 37,
+                  "name": "VmAirWrapper<Rv32BaseAluAdapterAir, LessThanCoreAir<4, 8>",
+                  "rows": 64
+                },
+                {
+                  "cells": 589824,
+                  "columns": 36,
+                  "name": "VmAirWrapper<Rv32BaseAluAdapterAir, BaseAluCoreAir<4, 8>",
+                  "rows": 16384
+                },
+                {
+                  "cells": 1179648,
+                  "columns": 18,
+                  "name": "BitwiseOperationLookupAir<8>",
+                  "rows": 65536
+                },
+                {
+                  "cells": 307200,
+                  "columns": 300,
+                  "name": "Poseidon2PeripheryAir<BabyBearParameters>, 1>",
+                  "rows": 1024
+                },
+                {
+                  "cells": 1048576,
+                  "columns": 4,
+                  "name": "VariableRangeCheckerAir",
+                  "rows": 262144
+                }
+              ],
+              "lowering": {
+                "canonical_opcodes": 193,
+                "openvm_instructions": 36207,
+                "peak_stack_slots": 8205,
+                "register_ir_nodes": 0,
+                "register_ir_regions": 0,
+                "visited_opcodes": 193
+              },
+              "padded_trace_cells": 6751692,
+              "preparation_ms": 109.589291,
+              "proving_ms": 6173.208167000001,
+              "receipt_bytes": 562689,
+              "segments": 1
+            }
+          ],
+          "native_witness_ms": 14.85725,
+          "receipt_bytes": 274657,
+          "recursive_transition_ms": 39223.594124999996
+        }
+      },
+      "continuation": {
+        "setup_ms": 4414.669334,
+        "prove_api_ms": 119681.98449999999,
+        "process_wall_ms": 124200.80474999998,
+        "verify_api_ms": 424.815875,
+        "verify_setup_ms": 4366.967875,
+        "verify_process_wall_ms": 4827.6869590000615,
+        "receipt_bytes": 279542,
+        "proof_sha256": "84b6475997909f25ac35018397ed02801260e0997d2835db56243386b97aebab",
+        "metrics": {
+          "aggregation_ms": 326.226458,
+          "application_ms": 11234.650625,
+          "fragments": 13,
+          "frames": 3,
+          "native_segments": 13,
+          "receipt_bytes": 279542,
+          "recursive_ms": 108105.136625
+        }
+      }
+    }
+  ],
+  "previous_single_sample": {
+    "source_commit": "7260914",
+    "whole_prove_api_s": 97.432511792,
+    "continuation_prove_api_s": 315.52442325,
+    "continuation_metrics": {
+      "aggregation_ms": 114600.739167,
+      "application_ms": 104908.93466599999,
+      "fragments": 13,
+      "frames": 3,
+      "native_segments": 13,
+      "receipt_bytes": 281213,
+      "recursive_ms": 95999.2425
+    },
+    "continuation_verify_api_s": 14.474842833
+  },
+  "validation": {
+    "standard_tests_passed": 120,
+    "standard_tests_failed": 0,
+    "standard_tests_ignored": 4,
+    "final_targeted_continuation_tests_passed": 5,
+    "strict_checks_passed": true,
+    "rustdocs_passed": true
+  }
+}

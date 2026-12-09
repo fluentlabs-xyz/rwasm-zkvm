@@ -293,6 +293,16 @@ a reverted child write and a committed parent result across three apps. Its nati
 STF guest contains no application interpreter. The [kernel guide](docs/guides/stf.md)
 describes code binding, state commitments and the remaining chain integration.
 
+### Continuation proving performance
+
+For the same shared-storage A → B → C application (ten calls, C reverts), the matched
+CPU medians are **119.7 s** for continuations and
+**95.0 s** for whole-frame proving. Continuations are
+**26% slower**, reduced from the previous 3.24× gap, while preserving all thirteen
+fragments and root-only resume. Three fresh-process samples per mode, eight workers,
+fuel enabled, production 100-bit parameters; setup/keygen excluded. All six receipts
+verified independently. See [measurements and reproduction](docs/benchmarks/2026-12-10-continuations.md).
+
 ## Execution and security scope
 
 All **92 pure opcodes** of the pinned default rWasm ISA are lowered; the separate
