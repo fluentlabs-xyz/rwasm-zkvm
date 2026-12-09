@@ -110,8 +110,8 @@ pub struct ExecutionCounts {
 /// A fixed, locally constructed circuit configuration and its canonical verifying key.
 /// Uses OpenVM's production App parameter constructor, rather than testing parameters.
 pub struct CpuProver {
-    vm: Option<Vm>,
-    vk: MultiStarkVerifyingKey<Config>,
+    pub(crate) vm: Option<Vm>,
+    pub(crate) vk: MultiStarkVerifyingKey<Config>,
     /// Trace height (log2) of the selected parameter profile.
     log_trace_height: usize,
     pub keygen_ms: f64,
@@ -131,7 +131,7 @@ impl CpuProver {
         Self::new_with_public_values(PUBLIC_VALUES, limits.log_trace_height())
     }
 
-    fn supports(&self, program: &RwasmProgram) -> Result<()> {
+    pub(crate) fn supports(&self, program: &RwasmProgram) -> Result<()> {
         ensure!(
             program.limits.log_trace_height() <= self.log_trace_height,
             "the program's resource policy admits native programs up to 2^{}, beyond this \
@@ -324,7 +324,7 @@ impl CpuProver {
         Ok((receipt, metrics))
     }
 
-    fn prove_lowered(
+    pub(crate) fn prove_lowered(
         &mut self,
         lowered: crate::lower::LoweredProgram,
     ) -> Result<(Receipt, ProofMetrics)> {
@@ -486,7 +486,7 @@ impl FluentReceipt {
 
 /// Separate fixed circuit profile: 64 public bytes, including the constrained output digest.
 pub struct FluentProver {
-    inner: CpuProver,
+    pub(crate) inner: CpuProver,
 }
 impl FluentProver {
     pub fn new() -> Result<Self> {
@@ -634,7 +634,7 @@ impl FluentProver {
     }
 }
 
-fn decode_fluent(values: &[F], output: Vec<u8>) -> Result<crate::FluentOutcome> {
+pub(crate) fn decode_fluent(values: &[F], output: Vec<u8>) -> Result<crate::FluentOutcome> {
     use openvm_stark_backend::p3_field::PrimeField32;
     ensure!(
         values.len() == crate::syscall::PUBLIC_VALUES,

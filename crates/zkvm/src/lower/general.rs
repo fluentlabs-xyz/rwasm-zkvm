@@ -133,6 +133,7 @@ struct General {
     successes: Vec<usize>,
     initialized: Vec<usize>,
     budget_exits: Vec<usize>,
+    exec_yields: Vec<(usize, usize)>,
     layout: MemoryLayout,
     result_count: usize,
     fluent_finishes: Vec<usize>,
@@ -663,6 +664,7 @@ pub(super) fn lower(
         successes: Vec::new(),
         initialized: Vec::new(),
         budget_exits: Vec::new(),
+        exec_yields: Vec::new(),
         layout: program.layout.clone(),
         result_count: program.result_count,
         fluent_finishes: Vec::new(),
@@ -1139,6 +1141,7 @@ pub(super) fn lower(
         peak_stack_slots: STACK_SLOTS,
     };
     Ok(LoweredProgram {
+        exec_yields: g.exec_yields,
         exe: g.l.exe,
         stats,
         general: true,

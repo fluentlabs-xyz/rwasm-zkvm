@@ -33,8 +33,9 @@ of minutes. Use `RAYON_NUM_THREADS` and `RUST_TEST_THREADS` to bound concurrency
 | `syscalls` | Application imports, CLI contexts and stateless hello world |
 | `crypto` | Crypto correctness, error behavior and representative real proofs |
 | `apps` | Chess and hash application executions and proofs |
+| `stf` | Native frame resumption, shared storage, rollback and recursive app-proof verification |
 
-Run one with `make test-proofs GROUP=state`. CI runs fast checks and these six
+Run one with `make test-proofs GROUP=state`. CI runs fast checks and these seven
 proof shards. `make check-test-groups` rejects missing or unassigned test files.
 
 Opt-in suites:
@@ -54,3 +55,6 @@ Changes to semantics require canonical differential tests and adversarial proof
 checks. Changes to dependencies, lowering, layout or statement domains require an
 explicit receipt-compatibility review. Preserve unrelated working changes and use
 Conventional Commits. See [CONTRIBUTING.md](../../CONTRIBUTING.md).
+
+The `stf` shard builds the native verification kernel and covers shared storage,
+rollback, native resumption and recursive app-proof verification.

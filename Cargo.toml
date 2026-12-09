@@ -1,7 +1,7 @@
 [workspace]
-members = ["crates/zkvm", "crates/cli", "benchmarks/native", "examples/apps", "examples/nested-exec"]
+members = ["crates/zkvm", "crates/cli", "benchmarks/native", "examples/apps", "examples/nested-exec", "crates/stf-types", "crates/stf", "examples/shared-state"]
 default-members = ["crates/zkvm", "crates/cli"]
-exclude = ["examples/apps/guests", "examples/hello-world", "benchmarks/sp1/program", "benchmarks/sp1/host", "benchmarks/sp1-app/host", "benchmarks/sp1-app/program", "benchmarks/openvm-app/program", "benchmarks/powdr-app/program", "benchmarks/fib32/openvm"]
+exclude = ["crates/stf/guest", "examples/apps/guests", "examples/hello-world", "benchmarks/sp1/program", "benchmarks/sp1/host", "benchmarks/sp1-app/host", "benchmarks/sp1-app/program", "benchmarks/openvm-app/program", "benchmarks/powdr-app/program", "benchmarks/fib32/openvm"]
 resolver = "2"
 
 [workspace.package]
@@ -15,6 +15,9 @@ publish = false
 [workspace.dependencies]
 codec = { package = "fluentbase-codec", git = "https://github.com/fluentlabs-xyz/fluentbase.git", rev = "ed76f418dfe3dafc77403e3e7a7132627aac2ae7", default-features = false }
 rwasm-openvm = { path = "crates/zkvm" }
+rwasm-stf-types = { path = "crates/stf-types", default-features = false }
+rwasm-stf = { path = "crates/stf" }
+fluentbase-sdk = { git = "https://github.com/fluentlabs-xyz/fluentbase.git", rev = "2a0687b2a5ea09a086e9e04d910b8425174630ab", default-features = false, features = ["std"] }
 fluentbase-types = { git = "https://github.com/fluentlabs-xyz/fluentbase.git", rev = "2a0687b2a5ea09a086e9e04d910b8425174630ab", default-features = false, features = ["std"] }
 anyhow = "1.0"
 postcard = { version = "1.1", features = ["alloc"] }
@@ -26,10 +29,17 @@ openvm-transpiler = { git = "https://github.com/openvm-org/openvm.git", rev = "0
 openvm-rv32im-transpiler = { git = "https://github.com/openvm-org/openvm.git", rev = "05f3b73e7294fbb6d38155abafc98f1fe2bcfb73", default-features = false }
 openvm-stark-backend = { git = "https://github.com/openvm-org/stark-backend.git", tag = "v2.1.0", default-features = false, features = ["parallel"] }
 openvm-stark-sdk = { git = "https://github.com/openvm-org/stark-backend.git", tag = "v2.1.0", default-features = false, features = ["cpu-backend", "parallel"] }
+openvm-sdk = { git = "https://github.com/openvm-org/openvm.git", rev = "05f3b73e7294fbb6d38155abafc98f1fe2bcfb73", default-features = false }
+openvm-sdk-config = { git = "https://github.com/openvm-org/openvm.git", rev = "05f3b73e7294fbb6d38155abafc98f1fe2bcfb73", default-features = false }
+openvm-continuations = { git = "https://github.com/openvm-org/openvm.git", rev = "05f3b73e7294fbb6d38155abafc98f1fe2bcfb73", default-features = false }
+openvm-recursion-circuit = { git = "https://github.com/openvm-org/openvm.git", rev = "05f3b73e7294fbb6d38155abafc98f1fe2bcfb73", default-features = false }
+openvm-deferral-circuit = { git = "https://github.com/openvm-org/openvm.git", rev = "05f3b73e7294fbb6d38155abafc98f1fe2bcfb73", default-features = false }
+openvm-verify-stark-circuit = { git = "https://github.com/openvm-org/openvm.git", rev = "05f3b73e7294fbb6d38155abafc98f1fe2bcfb73", default-features = false }
+openvm-verify-stark-host = { git = "https://github.com/openvm-org/openvm.git", rev = "05f3b73e7294fbb6d38155abafc98f1fe2bcfb73", default-features = false }
 rwasm = { git = "https://github.com/fluentlabs-xyz/rwasm.git", rev = "70629413bb4c155945d1010194a24e42c78db7c4", default-features = false, features = ["std"] }
-serde = { version = "1.0", features = ["derive"] }
+serde = { version = "1.0", default-features = false, features = ["derive", "alloc"] }
 serde_json = "1.0"
-sha2 = "0.10"
+sha2 = { version = "0.10", default-features = false }
 blake3 = "=1.8.3"
 num-bigint = "=0.4.8"
 num-traits = "0.2"

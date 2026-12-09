@@ -10,6 +10,9 @@ The [nested-exec example](../../examples/nested-exec/README.md) includes a runna
 Rust host crate, three Wasm modules and a Makefile. It generates real proofs for
 A → B → C and verifies the serialized bundle in a separate process.
 
+For shared storage and in-proof app verification, use the separate
+[recursive STF kernel](stf.md). The stateless bundle below retains its existing semantics.
+
 ## API
 
 ```rust,no_run

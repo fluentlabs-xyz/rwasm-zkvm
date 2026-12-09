@@ -59,6 +59,27 @@ parent proof without verified children is not an authenticated nested execution.
 The profile establishes synchronous stateless completion only; node interruption
 routing, `_resume`, storage and rollback remain outside its statement.
 
+## Recursive storage-transition kernel
+
+The [STF kernel](../guides/stf.md) recursively verifies native application proofs
+using OpenVM's pinned deferred STARK-verification circuit. A trusted verifier-selected
+native kernel ELF checks every frame's executable/VM commitment and complete public
+journal, ordered call linkage, storage operations and nested rollback. Final proof
+verification authenticates a domain-separated SHA-256 transition statement containing
+the root invocation/context, policy, initial/final snapshot roots, manifest and outcome.
+
+The host derives expected per-frame executable commitments from its own approved
+catalog and the untrusted invocation/tape descriptions; their manifest hash is bound
+into the final statement. The receipt cannot choose code or keys. The host does no
+app execution or state replay during verification. Native execution-only yield programs
+are distinct from the canonical executables accepted by proof verification.
+
+Storage roots commit a canonical bounded full snapshot, not an Ethereum MPT. Host
+witness execution is untrusted; native application proofs plus the proved scheduler
+and journal establish the accepted transition. Full chain transaction validation,
+account/value-transfer semantics and the chain-state backend remain outside this
+component. The trusted ELF, compiler/lowerer and pinned circuits remain assumptions.
+
 ## Scope limits
 
 The Fluentbase frame profile additionally binds a frozen ABI/fuel revision and the complete caller-selected input/return-data/state/capacity context. It lowers only allowlisted typed imports and proves output length, signed host exit and Ethereum Keccak-256 of output bytes. The verifier checks receipt-carried output bytes against that proved digest. Keccak absorption, permutation, padding and writes are constrained RV32 software, not host hints. This adds reliance on Keccak collision resistance for output-byte authentication. Its fixed 64-byte circuit profile and verifying key are locally constructed, independently of the pure 32-byte profile.

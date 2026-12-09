@@ -1,6 +1,7 @@
 #![doc = include_str!("../README.md")]
 
 mod exec;
+mod frame;
 mod layout;
 mod limits;
 mod lower;
@@ -19,6 +20,8 @@ pub use proof::{
 pub use syscall::{FluentContext, FluentOutcome, FLUENTBASE_REVISION};
 
 pub use exec::{
-    ModuleCatalog, StatelessFrameReceipt, StatelessLimits, StatelessProver, StatelessReceipt,
-    StatelessRequest,
+    FrameCall, ModuleCatalog, StatelessFrameReceipt, StatelessLimits, StatelessProver,
+    StatelessReceipt, StatelessRequest,
 };
+
+pub use frame::{ConditionalFrame, FrameProver, NativeFrame, NativeFrameEvent};

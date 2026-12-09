@@ -55,6 +55,7 @@ Use `make install` to install the `rwasm-openvm` CLI, or depend on the
 ```sh
 make -C examples/hello-world prove   # stateless Hello, World!
 make -C examples/nested-exec prove   # A → B → C, three real proofs and fresh verification
+make -C examples/shared-state prove  # shared storage, nested rollback, recursive STF proof
 make -C examples/apps chess         # FEN/SAN checkmate validation
 make -C examples/apps hashes        # SHA-256 and Keccak
 make -C examples/apps test-full     # prove and verify all 14 application scenarios
@@ -271,18 +272,34 @@ make docs                  # Rust API documentation
 ```
 
 Proof suites can take substantial time and several GB of memory. CI runs fast
-checks and six proof shards. Larger opt-in suites cover all official i32 proof
+checks and seven proof shards. Larger opt-in suites cover all official i32 proof
 vectors, all crypto imports and long fuzzing campaigns. See
 [CONTRIBUTING.md](CONTRIBUTING.md) for the workflow and [documentation](docs/README.md)
 for the full index.
+
+## Application and STF profiles
+
+| API | Nested calls | Shared state | Proof acceptance |
+|---|---|---|---|
+| `FluentProver` | Rejected | Caller-supplied frame data only | One frame proof |
+| `StatelessProver` | Completed `_exec` calls | None | Host verifies every app proof and links the bundle |
+| `StfProver` | Native yield/resume across approved modules | Account-scoped storage snapshot and rollback journal | Native STF kernel recursively verifies app proofs and checks the transition |
+
+The [shared-state example](examples/shared-state/README.md) proves live reads,
+a reverted child write and a committed parent result across three apps. Its native
+STF guest contains no application interpreter. The [kernel guide](docs/guides/stf.md)
+describes code binding, state commitments and the remaining chain integration.
 
 ## Execution and security scope
 
 All **92 pure opcodes** of the pinned default rWasm ISA are lowered; the separate
 syscall profile supports 13 basic and 33 crypto imports. Floating-point operations,
-start functions, storage and resumption are outside this
+start functions, storage and resumption are outside the fresh-frame
 profile. A separate [stateless `_exec` bundle API](docs/guides/stateless-exec.md)
-supports authenticated nested calls across a verifier-selected module catalog. Unsupported operations are rejected explicitly. See the exact
+supports authenticated nested calls across a verifier-selected module catalog. The
+[recursive STF storage kernel](docs/guides/stf.md) verifies native app proofs inside
+a proved scheduler and checks shared storage and nested rollback.
+Unsupported operations are rejected explicitly. See the exact
 [opcode inventory](docs/reference/opcodes.md) and [syscall reference](docs/reference/syscalls.md).
 
 Defaults allow 16 MiB input Wasm, 64 MiB guest memory, 65,536 canonical instructions,
@@ -290,9 +307,9 @@ Defaults allow 16 MiB input Wasm, 64 MiB guest memory, 65,536 canonical instruct
 [Resource policies](docs/reference/limits.md) are configurable and authenticated.
 
 The implementation generates and verifies real CPU proofs using production OpenVM
-App parameters. The semantic lowering has **not been audited**. Recursive
-aggregation, settlement proofs and authenticated chain-state execution remain
-separate integration work. See the [security model](SECURITY.md) and
+App parameters. The semantic lowering and STF kernel have **not been audited**.
+The STF kernel includes recursive app-proof verification; full block validity,
+settlement proofs and integration with the chain state backend remain separate work. See the [security model](SECURITY.md) and
 [exact proof statement](docs/security/soundness.md).
 
 Licensed under [Apache-2.0](LICENSE).

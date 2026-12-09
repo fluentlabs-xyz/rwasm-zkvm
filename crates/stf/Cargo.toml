@@ -1,0 +1,29 @@
+[package]
+name = "rwasm-stf"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+rwasm-openvm.workspace = true
+rwasm-stf-types.workspace = true
+serde.workspace = true
+postcard.workspace = true
+serde_json.workspace = true
+openvm-sdk = { workspace = true, features = ["parallel"] }
+openvm-sdk-config.workspace = true
+openvm-continuations.workspace = true
+openvm-recursion-circuit.workspace = true
+openvm-deferral-circuit.workspace = true
+openvm-verify-stark-circuit.workspace = true
+openvm-verify-stark-host.workspace = true
+openvm-circuit.workspace = true
+openvm-instructions.workspace = true
+openvm-rv32im-circuit.workspace = true
+openvm-stark-backend.workspace = true
+openvm-stark-sdk.workspace = true
+openvm-build.workspace = true
+
+[dev-dependencies]
+wat.workspace = true

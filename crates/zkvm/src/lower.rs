@@ -111,6 +111,7 @@ pub(crate) struct LoweredProgram {
     pub stats: LoweringStats,
     /// Lowered by the general path, which counts executed canonical instructions.
     pub general: bool,
+    pub exec_yields: Vec<(usize, usize)>,
 }
 
 /// Stack locations are resolved statically to physical RV32 registers, preserving live aliases.
@@ -632,6 +633,7 @@ fn lower_static(program: &RwasmProgram, inputs: &[u32], fuel_limit: u64) -> Resu
         peak_stack_slots: lowerer.peak,
     };
     Ok(LoweredProgram {
+        exec_yields: Vec::new(),
         exe: lowerer.exe,
         stats,
         general: false,

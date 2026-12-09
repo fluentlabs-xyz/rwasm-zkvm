@@ -100,10 +100,12 @@ impl General {
             self.guest_range(ptr, len)?;
         }
         self.l.scratch.clear();
+        let resume = self.l.exe.program.len();
         let cursor = self.absolute_load(c)?;
         let end = self.absolute_load(c + 4)?;
-        self.budget_exits
-            .push(self.l.branch(BranchLt::BGEU, cursor, end));
+        let pending = self.l.branch(BranchLt::BGEU, cursor, end);
+        self.budget_exits.push(pending);
+        self.exec_yields.push((pending, resume));
         // Check all request fields against verifier-reconstructed child invocations.
         self.exec_compare(c + 8, 0, None, 32)?;
         for (cell, offset) in [(c + 24, 32), (c + 16, 36), (c + 32, 40), (c + 36, 44)] {

@@ -56,7 +56,7 @@ impl ModuleCatalog {
         );
         Ok(hash)
     }
-    fn compile(
+    pub(crate) fn compile(
         &self,
         request: &Request,
         limits: StatelessLimits,
@@ -109,7 +109,7 @@ impl Default for StatelessLimits {
     }
 }
 impl StatelessLimits {
-    fn validate(self) -> Result<()> {
+    pub(crate) fn validate(self) -> Result<()> {
         self.frame.validate()?;
         ensure!(
             (1..=64).contains(&self.max_depth) && (1..=1024).contains(&self.max_frames),
@@ -158,12 +158,14 @@ impl Budget {
     }
 }
 
-#[derive(Debug, Clone)]
-pub(crate) struct Call {
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct FrameCall {
     pub request: Request,
     pub outcome: FluentOutcome,
 }
-impl Call {
+pub(crate) type Call = FrameCall;
+
+impl FrameCall {
     fn validate(&self) -> Result<()> {
         ensure!(
             self.outcome.execution.fuel_consumed <= self.request.fuel_limit,

@@ -19,3 +19,9 @@ For performance changes, retain raw samples, source fingerprints, versions,
 hardware, proof parameters and timing boundaries. Report verified proofs only and
 keep execution, proving, verification, setup and whole-process measurements distinct.
 Historical results must remain labeled with their measured source snapshot.
+
+The shared-state example and STF proof shard build a native RV32 kernel using
+OpenVM's pinned `nightly-2026-02-28` toolchain and `rust-src`. `make stf-kernel`
+checks the locked guest dependencies and builds the approved local artifact.
+Run `make test-proofs GROUP=stf` for native execution, journal and recursive-proof
+tests, or `make -C examples/shared-state prove` for the standalone demonstration.

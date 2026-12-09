@@ -2,7 +2,7 @@
 BENCH_THREADS ?= 8
 POWDR_CHECKOUT ?= artifacts/powdr-app/source
 BENCH_ARGS ?=
-.PHONY: help build clippy fmt check docs install test test-fast test-proofs check-test-groups fuzz demo bench bench-count bench-general bench-compare bench-app build-bench-app build-bench-openvm build-bench-powdr build-bench-opt bench-opt build-bench-fib32 bench-fib32 e2e e2e-full capacity crypto-full hello-world examples examples-full
+.PHONY: help build clippy fmt check docs install test test-fast test-proofs check-test-groups fuzz demo bench bench-count bench-general bench-compare bench-app build-bench-app build-bench-openvm build-bench-powdr build-bench-opt bench-opt build-bench-fib32 bench-fib32 e2e e2e-full capacity crypto-full hello-world examples examples-full shared-state stf-kernel
 
 help:
 	@echo "rWasm zkVM"
@@ -10,7 +10,7 @@ help:
 	@echo "  make check          Build, lint, format and check documentation/test groups"
 	@echo "  make test-fast      Canonical-interpreter differential tests"
 	@echo "  make test           Full standard execution and real-proof suite"
-	@echo "  make test-proofs GROUP=core|state|wasm|syscalls|crypto|apps"
+	@echo "  make test-proofs GROUP=core|state|wasm|syscalls|crypto|apps|stf"
 	@echo "  make demo           Prove and verify 17 + 25 = 42"
 	@echo "  make examples       Build and prove chess and hash applications"
 	@echo "  make bench          Repeated local CPU benchmark (no SP1 required)"
@@ -31,6 +31,7 @@ clippy:
 
 fmt:
 	cargo fmt --all --check
+	cargo fmt --manifest-path crates/stf/guest/Cargo.toml --check
 	cargo fmt --manifest-path examples/hello-world/Cargo.toml --check
 	cargo fmt --manifest-path examples/apps/guests/Cargo.toml --all --check
 	cargo fmt --manifest-path benchmarks/openvm-app/program/Cargo.toml --check
@@ -47,7 +48,7 @@ docs:
 install:
 	cargo install --locked --path crates/cli
 
-test:
+test: stf-kernel
 	cargo test --release --locked --workspace --all-targets
 
 FAST_TESTS := fuzz memory crypto_mixed
@@ -59,14 +60,16 @@ PROOF_TESTS_state := store i64 capacity capacity_cli
 PROOF_TESTS_wasm := wasm_e2e wasm_cli_e2e
 PROOF_TESTS_syscalls := syscall syscall_cli hello_world exec
 PROOF_TESTS_crypto := crypto
-PROOF_GROUPS := core state wasm syscalls crypto apps
+PROOF_TESTS_stf := stf_execution stf_proof
+PROOF_GROUPS := core state wasm syscalls crypto apps stf
 PROOF_PACKAGES_core := -p rwasm-openvm --lib
 PROOF_PACKAGES_state := -p rwasm-openvm -p rwasm-openvm-cli
 PROOF_PACKAGES_wasm := -p rwasm-openvm -p rwasm-openvm-cli
 PROOF_PACKAGES_syscalls := -p rwasm-openvm -p rwasm-openvm-cli
 PROOF_PACKAGES_crypto := -p rwasm-openvm
+PROOF_PACKAGES_stf := -p rwasm-stf -p rwasm-stf-types --lib
 
-test-proofs:
+test-proofs: $(if $(filter stf,$(GROUP)),stf-kernel,)
 ifeq ($(GROUP),apps)
 	$(MAKE) -C examples test
 else ifneq ($(filter $(GROUP),$(PROOF_GROUPS)),)
@@ -75,8 +78,8 @@ else
 	$(error GROUP must be one of: $(PROOF_GROUPS))
 endif
 
-GROUPED_TESTS := $(FAST_TESTS) $(PROOF_TESTS_core) $(PROOF_TESTS_state) $(PROOF_TESTS_wasm) $(PROOF_TESTS_syscalls) $(PROOF_TESTS_crypto)
-INTEGRATION_TESTS := $(basename $(notdir $(wildcard crates/zkvm/tests/*.rs crates/cli/tests/*.rs)))
+GROUPED_TESTS := $(FAST_TESTS) $(PROOF_TESTS_core) $(PROOF_TESTS_state) $(PROOF_TESTS_wasm) $(PROOF_TESTS_syscalls) $(PROOF_TESTS_crypto) $(PROOF_TESTS_stf)
+INTEGRATION_TESTS := $(basename $(notdir $(wildcard crates/zkvm/tests/*.rs crates/cli/tests/*.rs crates/stf/tests/*.rs)))
 UNGROUPED_TESTS := $(filter-out $(GROUPED_TESTS),$(INTEGRATION_TESTS))
 MISSING_TESTS := $(filter-out $(INTEGRATION_TESTS),$(GROUPED_TESTS))
 check-test-groups:
@@ -162,3 +165,10 @@ build-bench-fib32:
 
 bench-fib32: build-bench-fib32
 	python3 benchmarks/scripts/compare-fib32.py --threads $(BENCH_THREADS) $(BENCH_ARGS)
+
+stf-kernel:
+	cargo build --release --locked -p rwasm-stf --bin build-stf
+	target/release/build-stf
+
+shared-state:
+	$(MAKE) -C examples/shared-state prove

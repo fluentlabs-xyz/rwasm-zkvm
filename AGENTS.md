@@ -3,6 +3,8 @@
 Native rWasm proving and verification on OpenVM.
 
 - `crates/zkvm` owns compiler/lowering/prover semantics and library tests.
+- `crates/stf-types` owns the shared no-std storage-transition semantics and generated SDK ABI constants.
+- `crates/stf` owns native frame scheduling, the recursive proof bridge and the native verification guest.
 - `crates/cli` owns the CLI and fresh-process integration tests.
 - `benchmarks/native` owns native benchmark runners; optional SP1 integrations stay isolated.
 - `examples` owns real guest crates and their Makefiles.

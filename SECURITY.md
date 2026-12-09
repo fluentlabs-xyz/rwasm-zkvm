@@ -19,12 +19,14 @@ Compiler, dependency, layout, parameter and statement-domain changes are verifie
 changes. Keep exact pins and lockfiles; regenerate receipts when reconstruction
 changes. Historical benchmark receipts are not a compatibility guarantee.
 
-Recursive aggregation, settlement wrappers and authenticated chain-state execution
-are separate integration work. Floating point, storage and resumption are
-outside the current profile. [Stateless nested calls](docs/guides/stateless-exec.md)
+The [recursive STF storage kernel](docs/guides/stf.md) verifies app proofs and
+authenticated snapshot transitions inside a native scheduler proof. Settlement
+wrappers and integration with the chain state backend remain separate work. Floating
+point and the guest `_resume` import remain unsupported. Storage is available only
+through the explicit STF snapshot profile. [Stateless nested calls](docs/guides/stateless-exec.md)
 require verification of the entire proof bundle against an independently supplied
-module catalog; a conditional caller proof alone does not authenticate its children. Never substitute interpreter execution or a mock
-constraint check for successful cryptographic verification.
+module catalog; a conditional caller proof alone does not authenticate its children.
+Never substitute interpreter execution or a mock constraint check for successful cryptographic verification.
 
 Report suspected vulnerabilities privately to the repository maintainers through
 an existing private contact before sharing exploit details in public issues.

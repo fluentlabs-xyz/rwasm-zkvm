@@ -1,4 +1,4 @@
-.PHONY: build prove chess hashes hello-world nested-exec test test-full fmt clippy
+.PHONY: build prove chess hashes hello-world nested-exec shared-state test test-full fmt clippy
 
 build prove chess hashes test test-full fmt clippy:
 	$(MAKE) -C apps $@
@@ -8,3 +8,6 @@ hello-world:
 
 nested-exec:
 	$(MAKE) -C nested-exec prove
+
+shared-state:
+	$(MAKE) -C shared-state prove
