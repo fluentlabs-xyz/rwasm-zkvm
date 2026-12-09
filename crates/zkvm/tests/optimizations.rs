@@ -9,6 +9,7 @@ fn compile(wat: &str, fuel: bool, optimized: bool) -> Result<RwasmProgram> {
         CompilerOptions {
             fuel_metering: fuel,
             stack_cache: optimized,
+            register_ir: optimized,
             preinitialize: optimized,
             optimize_memory: optimized,
         },

@@ -37,3 +37,6 @@ interface or implementation detail you need.
 - [Measurement archive](benchmarks/README.md).
 
 See [compiler optimizations and optional fuel](architecture/optimizations.md) for trusted-program profiles and current [lowering ablations](benchmarks/2026-12-09-lowering-optimizations.md).
+
+[Control-flow register IR results](benchmarks/2026-12-09-register-ir.md) record the
+opt-in allocator comparison and its current performance limits.

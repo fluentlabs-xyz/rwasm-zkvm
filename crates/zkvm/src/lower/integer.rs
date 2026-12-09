@@ -65,6 +65,17 @@ impl Lowerer {
     }
 
     pub(super) fn integer(&mut self, opcode: Opcode, consumed: u64) -> Result<()> {
+        self.integer_into(opcode, consumed, None)
+    }
+
+    /// A CFG-allocated destination is safe for the simple binary arm: its operands are read
+    /// before the first write, and subsequent instructions only transform that result.
+    pub(super) fn integer_into(
+        &mut self,
+        opcode: Opcode,
+        consumed: u64,
+        destination: Option<u32>,
+    ) -> Result<()> {
         match opcode {
             Opcode::I32DivS | Opcode::I32DivU | Opcode::I32RemS | Opcode::I32RemU => {
                 let rhs = self.pop()?;
@@ -179,7 +190,12 @@ impl Lowerer {
                     self.push(result)?;
                     return Ok(());
                 }
-                let result = self.register(None)?;
+                let result = if let Some(dst) = destination {
+                    self.invalidate(dst);
+                    dst
+                } else {
+                    self.register(None)?
+                };
                 match opcode {
                     Opcode::I32Add => self.compute(Alu::ADD, result, lhs, rhs),
                     Opcode::I32Sub => self.compute(Alu::SUB, result, lhs, rhs),

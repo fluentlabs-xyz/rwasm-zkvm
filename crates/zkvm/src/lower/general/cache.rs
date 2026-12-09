@@ -99,6 +99,9 @@ impl General {
     }
 
     pub(super) fn cached_read(&mut self, depth: u32) -> Result<u32> {
+        if self.ir_active.is_some() {
+            return self.ir_read(self.sp_delta - depth as i32);
+        }
         let mut displacement = Self::local(depth)?;
         if self.cache_enabled
             && !(-0x1_0000..=0xffff).contains(&((self.sp_delta - depth as i32) * 4))
@@ -125,6 +128,10 @@ impl General {
     }
 
     pub(super) fn cached_write(&mut self, depth: u32, value: u32) -> Result<()> {
+        if self.ir_active.is_some() {
+            self.ir_write(self.sp_delta - depth as i32, value);
+            return Ok(());
+        }
         let displacement = Self::local(depth)?;
         if self.cache_enabled
             && !(-0x1_0000..=0xffff).contains(&((self.sp_delta - depth as i32) * 4))
@@ -168,6 +175,11 @@ impl General {
     }
 
     pub(super) fn cached_push(&mut self, value: u32) -> Result<()> {
+        if self.ir_active.is_some() {
+            self.ir_write(self.sp_delta, value);
+            self.sp_delta += 1;
+            return Ok(());
+        }
         if self.sp_delta >= STACK_SLOTS as i32 {
             self.flush_cache()?;
         }
@@ -178,6 +190,9 @@ impl General {
 
     pub(super) fn cached_drop(&mut self, n: u32) {
         self.sp_delta -= n as i32;
+        if self.ir_active.is_some() {
+            return;
+        }
         self.cache.retain(|entry| entry.slot < self.sp_delta);
         self.pins();
     }

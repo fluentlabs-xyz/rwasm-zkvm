@@ -51,16 +51,18 @@ The separate [native rWasm SP1 fork diagnostic](sp1-native/README.md) tests the 
 ## Optimization ablations
 
 `make bench-opt` compares the same chess app with fuel enabled/disabled, register
-caching, precomputed initialization and memory optimizations, plus native OpenVM.
+caching, control-flow register IR, precomputed initialization and memory optimizations, plus native OpenVM.
 It uses one warmup and three measured fresh-process samples, authenticates the full
 input and checks canonical outcome and complete guest memory before proving.
 Each receipt is verified again by a separate process using the same compiler policy.
 It also requires changed input/code, trailing receipts and changed fuel-profile
-rejections. Artifacts and exact measured binaries are saved under
+and changed register-IR-policy rejections. Artifacts and exact measured binaries are saved under
 `artifacts/optimization-comparison/` before subsequent builds can replace them.
 
 ```sh
 make bench-opt BENCH_THREADS=8
+# Compare the previous lowering, register IR, and native OpenVM on both inputs:
+make bench-opt BENCH_THREADS=8 BENCH_ARGS="--output artifacts/register-ir-comparison --profiles optimized,register-ir,metered-optimized,metered-register-ir,native-openvm"
 ```
 
 Fuel is enabled by default. `--no-fuel` removes instrumentation; it is not an

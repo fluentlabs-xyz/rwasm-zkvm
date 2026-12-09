@@ -48,3 +48,7 @@ The framed commands accept JSON containing `input`, `return_data`, `state` and
 [syscall reference](../reference/syscalls.md). Use the
 [application Makefiles](../../examples/apps/README.md) for complete guest build,
 context construction, proof and fresh-process verification examples.
+
+Control-flow register allocation is opt-in. To enable it,
+use `--compiler-options options.json` containing `{"register_ir": true}` on both
+prove and verify. See [compiler optimization policies](../architecture/optimizations.md).

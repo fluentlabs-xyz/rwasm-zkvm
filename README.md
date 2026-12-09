@@ -81,7 +81,20 @@ cargo run --release --locked -- verify --no-fuel fixtures/add.wat main 0 artifac
 
 ## Benchmarks
 
-### Current lowering measurements
+### Control-flow register IR
+
+An opt-in register IR now keeps selected stack/local values in registers across
+branches and loops, using liveness and interference coloring. rWasm bytecode and
+the canonical runtime remain unchanged. Enable `{"register_ir": true}` through
+`--compiler-options options.json` on both prove and verify; fuel remains independent.
+
+The controlled chess comparison did **not** show a useful proving improvement:
+unmetered Qf7 was 4.398 s versus 4.257 s, and Qh4 was 4.596 s versus 4.645 s.
+Trace cells fell about 1.2%, while the program table retained its padded height.
+The previous lowerer remains the default. All 40 proofs verified in fresh processes
+and all 23 rejection checks passed. See [measurements and raw samples](docs/benchmarks/2026-12-09-register-ir.md).
+
+### Earlier lowering measurements
 
 Recorded 2026-12-09, Apple M5 Max / 48 GiB / CPU / eight workers. Medians of three
 samples after warmup; all **40 real proofs** independently verified, with **27

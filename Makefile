@@ -52,7 +52,7 @@ FAST_TESTS := fuzz memory crypto_mixed
 test-fast:
 	cargo test --release --locked -p rwasm-openvm $(addprefix --test ,$(FAST_TESTS))
 
-PROOF_TESTS_core := proof integer differential control_flow invocation optimizations
+PROOF_TESTS_core := proof integer differential control_flow invocation optimizations register_ir
 PROOF_TESTS_state := store i64 capacity capacity_cli
 PROOF_TESTS_wasm := wasm_e2e wasm_cli_e2e
 PROOF_TESTS_syscalls := syscall syscall_cli hello_world

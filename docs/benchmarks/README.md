@@ -6,6 +6,7 @@ compiler, statement domains or resource profile.
 
 | Record | Scope |
 |---|---|
+| [Control-flow register IR](2026-12-09-register-ir.md) | Opt-in CFG allocation vs previous lowering and native OpenVM; 40 verified proofs, no useful chess proving gain |
 | [Lowering optimizations](2026-12-09-lowering-optimizations.md) | Optional fuel, register caching, initialization and memory/journal ablations; 40 verified proofs |
 | [Four-backend chess](2026-12-09-chess-four-backends.md) | Same chess app: rWasm, native OpenVM, SP1 RV32 and powdr-wasm; 32 independently verified proofs |
 | [Native SP1 RV32 chess](2026-12-09-native-sp1-chess.md) | Same application library, two successful inputs, repeated verified CPU runs |

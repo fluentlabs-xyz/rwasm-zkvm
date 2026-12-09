@@ -100,6 +100,10 @@ pub struct LoweringStats {
     pub visited_opcodes: usize,
     pub openvm_instructions: usize,
     pub peak_stack_slots: usize,
+    #[serde(default)]
+    pub register_ir_nodes: usize,
+    #[serde(default)]
+    pub register_ir_regions: usize,
 }
 
 pub(crate) struct LoweredProgram {
@@ -620,6 +624,8 @@ fn lower_static(program: &RwasmProgram, inputs: &[u32], fuel_limit: u64) -> Resu
     }
     lowerer.check_capacity()?;
     let stats = LoweringStats {
+        register_ir_nodes: 0,
+        register_ir_regions: 0,
         canonical_opcodes: program.module.code_section.len(),
         visited_opcodes: visited,
         openvm_instructions: lowerer.exe.program.len(),

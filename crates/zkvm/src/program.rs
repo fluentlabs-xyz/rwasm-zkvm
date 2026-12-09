@@ -363,7 +363,7 @@ impl RwasmProgram {
             );
         }
         let mut hash = Sha256::new();
-        hash.update(b"rwasm-openvm/code/v3\0");
+        hash.update(b"rwasm-openvm/code/v4\0");
         hash.update(options.identity());
         if fluent.is_some() {
             hash.update(crate::syscall::ABI);

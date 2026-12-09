@@ -28,6 +28,7 @@ mod fields;
 mod initialization;
 mod keccak;
 mod native;
+mod register_ir;
 mod sha256;
 mod syscall;
 mod uint;
@@ -112,6 +113,11 @@ fn transfers_control(op: Opcode) -> bool {
 
 struct General {
     l: Lowerer,
+    ir_plan: register_ir::Plan,
+    ir_active: Option<usize>,
+    ir_pcs: Vec<usize>,
+    ir_fixups: Vec<(usize, usize)>,
+    ir_edges: Vec<register_ir::Edge>,
     cache: Vec<cache::Entry>,
     sp_delta: i32,
     stack_high: i32,
@@ -183,7 +189,16 @@ impl General {
         if n as usize > STACK_SLOTS {
             self.trap_if(Branch::BEQ, 0, 0, TrapCode::StackOverflow);
         } else if n != 0 {
-            let limit = self.tmp(Some(self.layout.stack.base + (STACK_SLOTS as u32 - n) * 4))?;
+            let delta = if self.ir_active.is_some() {
+                self.sp_delta
+            } else {
+                0
+            };
+            let limit = self.tmp(Some(
+                (i64::from(self.layout.stack.base)
+                    + (STACK_SLOTS as i64 - i64::from(n) - i64::from(delta)) * 4)
+                    as u32,
+            ))?;
             self.trap_if(BranchLt::BLTU, limit, SP, TrapCode::StackOverflow);
             self.l.scratch.pop();
         }
@@ -245,11 +260,19 @@ impl General {
     }
     fn jump(&mut self, pc: usize) {
         let at = self.l.branch(Branch::BEQ, 0, 0);
-        self.fixups.push((at, pc));
+        if self.ir_active.is_some() {
+            self.ir_branch(at, pc);
+        } else {
+            self.fixups.push((at, pc));
+        }
     }
     fn jump_if(&mut self, op: Branch, a: u32, b: u32, pc: usize) {
         let at = self.l.branch(op, a, b);
-        self.fixups.push((at, pc));
+        if self.ir_active.is_some() {
+            self.ir_branch(at, pc);
+        } else {
+            self.fixups.push((at, pc));
+        }
     }
     fn jalr(&mut self, address: u32) {
         self.l.emit(Instruction::from_usize(
@@ -607,6 +630,11 @@ pub(super) fn lower(
     fuel_limit: u64,
 ) -> Result<LoweredProgram> {
     let mut g = General {
+        ir_plan: register_ir::Plan::build(program),
+        ir_active: None,
+        ir_pcs: vec![0; program.module.code_section.len()],
+        ir_fixups: vec![],
+        ir_edges: vec![],
         l: Lowerer {
             exe: VmExe::new(Program::new_empty(0)),
             limits: program.limits,
@@ -748,8 +776,13 @@ pub(super) fn lower(
         }
         g.l.stack.clear();
         g.l.scratch.clear();
-        if leaders[pc] || !cache::simple(opcode) {
+        let ir_node = g.ir_plan.nodes[pc]
+            .as_ref()
+            .map(|n| (n.region, n.height, n.entry, n.low, n.high));
+        if ir_node.is_some() || leaders[pc] || !cache::simple(opcode) {
             g.flush_cache()?;
+        }
+        if leaders[pc] || !cache::simple(opcode) || ir_node.is_some_and(|n| n.2) {
             g.l.forget_facts();
         }
         g.l.minimum_memory = if pc >= program.module.source_pc as usize {
@@ -757,8 +790,21 @@ pub(super) fn lower(
         } else {
             0
         };
-        g.cache_enabled = program.options.stack_cache && cache::simple(opcode);
         g.pcs[pc] = g.l.exe.program.len();
+        if let Some((region, height, entry, low, high)) = ir_node {
+            if entry {
+                g.ir_enter(pc)?;
+            }
+            g.ir_pcs[pc] = g.l.exe.program.len();
+            g.ir_active = Some(pc);
+            g.sp_delta = height;
+            g.stack_low = low;
+            g.stack_high = high;
+            g.l.reserved
+                .extend(g.ir_plan.regions[region].slots.values().copied());
+        }
+        g.cache_enabled =
+            ir_node.is_some() || (program.options.stack_cache && cache::simple(opcode));
         g.l.check_capacity()?;
         // One step per canonical instruction. The counter may run below zero until the next
         // control transfer or outcome, which is at most one pass over the code away.
@@ -825,12 +871,10 @@ pub(super) fn lower(
                 g.charge(None, charge)?;
             }
             Opcode::I32Const(value) => {
-                let reg = g.tmp(Some(value.to_bits()))?;
-                g.push(reg)?;
+                g.constant_push(value.to_bits())?;
             }
             Opcode::RefFunc(value) => {
-                let reg = g.tmp(Some(value))?;
-                g.push(reg)?;
+                g.constant_push(value)?;
             }
             Opcode::LocalGet(depth) => {
                 let reg = g.cached_read(depth)?;
@@ -852,16 +896,24 @@ pub(super) fn lower(
                 }
             }
             Opcode::BulkDrop(n) => {
-                g.imm(
-                    Alu::SUB,
-                    SP,
-                    SP,
-                    n.checked_mul(4).context("bulk drop overflow")?,
-                )?;
+                if g.ir_active.is_some() {
+                    g.cached_drop(n);
+                } else {
+                    g.imm(
+                        Alu::SUB,
+                        SP,
+                        SP,
+                        n.checked_mul(4).context("bulk drop overflow")?,
+                    )?;
+                }
             }
             Opcode::BulkConst(n) => {
                 g.reserve_stack(n)?;
-                if n <= 8 {
+                if g.ir_active.is_some() {
+                    for _ in 0..n {
+                        g.cached_push(0)?;
+                    }
+                } else if n <= 8 {
                     for i in 0..n {
                         g.l.memory_signed(Mem::STOREW, 0, SP, 4 * i as i32);
                     }
@@ -871,12 +923,14 @@ pub(super) fn lower(
                     g.op(Alu::ADD, ptr, SP, 0);
                     g.transfer(ptr, None, 0, count, true)?;
                 }
-                g.imm(
-                    Alu::ADD,
-                    SP,
-                    SP,
-                    n.checked_mul(4).context("bulk const overflow")?,
-                )?;
+                if g.ir_active.is_none() {
+                    g.imm(
+                        Alu::ADD,
+                        SP,
+                        SP,
+                        n.checked_mul(4).context("bulk const overflow")?,
+                    )?;
+                }
             }
             Opcode::GlobalGet(index) => {
                 let reg = g.absolute_load(g.layout.globals.base + index * 4)?;
@@ -914,7 +968,8 @@ pub(super) fn lower(
                 // The shared i32/memory lowerings work on register aliases.
                 g.l.stack = g.pop_n(arity)?;
                 if integer::supported(op) {
-                    g.l.integer(op, 0)?;
+                    let destination = g.ir_destination();
+                    g.l.integer_into(op, 0, destination)?;
                 } else {
                     g.l.memory(op, 0)?;
                 }
@@ -930,6 +985,30 @@ pub(super) fn lower(
                 }
             }
             _ => g.extended(program, pc, opcode)?,
+        }
+        if let Some((region, _, _, _, _)) = ir_node {
+            let after = g.ir_plan.nodes[pc].as_ref().unwrap().after;
+            ensure!(
+                g.sp_delta == after,
+                "register IR stack effect mismatch at {pc}: {opcode:?}"
+            );
+            if !matches!(opcode, Opcode::Br(_)) {
+                let next = g.ir_plan.nodes.get(pc + 1).and_then(Option::as_ref);
+                if next.is_some_and(|n| n.region == region) {
+                    if next.unwrap().entry {
+                        let at = g.l.branch(Branch::BEQ, 0, 0);
+                        g.ir_fixups.push((at, pc + 1));
+                    }
+                } else {
+                    g.ir_exit(region, after)?;
+                }
+            }
+            g.ir_active = None;
+            g.sp_delta = 0;
+            g.stack_high = 0;
+            g.stack_low = 0;
+            g.cache_enabled = false;
+            g.l.reserved.truncate(RESERVED.len());
         }
     }
     g.flush_cache()?;
@@ -991,6 +1070,15 @@ pub(super) fn lower(
         c: F::new(1),
         ..Default::default()
     });
+    for edge in std::mem::take(&mut g.ir_edges) {
+        g.l.patch_branch(edge.at, g.l.exe.program.len())?;
+        g.l.scratch.clear();
+        g.ir_exit(edge.region, edge.height)?;
+        g.jump(edge.target);
+    }
+    for (at, target) in std::mem::take(&mut g.ir_fixups) {
+        g.l.patch_branch(at, g.ir_pcs[target])?;
+    }
     for (at, target) in g.fixups {
         let target = *g.pcs.get(target).context("invalid canonical target")?;
         g.l.patch_branch(at, target)?;
@@ -1029,6 +1117,8 @@ pub(super) fn lower(
     }
     g.l.check_capacity()?;
     let stats = LoweringStats {
+        register_ir_nodes: g.ir_plan.nodes.iter().filter(|n| n.is_some()).count(),
+        register_ir_regions: g.ir_plan.regions.len(),
         canonical_opcodes: program.module.code_section.len(),
         visited_opcodes: program.module.code_section.len(),
         openvm_instructions: g.l.exe.program.len(),

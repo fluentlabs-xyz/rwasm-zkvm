@@ -22,6 +22,7 @@ parser.add_argument('--repetitions', type=int, default=3)
 parser.add_argument('--timeout', type=int, default=300)
 parser.add_argument('--host-cpu')
 parser.add_argument('--host-memory-bytes', type=int)
+parser.add_argument('--profiles', help='comma-separated profiles, applied to both chess cases')
 args = parser.parse_args()
 if min(args.threads, args.repetitions, args.timeout) < 1 or args.warmups < 0:
     parser.error('invalid worker/sample/timeout count')
@@ -74,16 +75,23 @@ run([code / 'rwasm-app-bench', 'prepare', ROOT / 'artifacts/app-comparison/build
 manifest = json.loads((out / 'inputs/cases.json').read_text())
 profiles = {}
 for name, switches in {
-    'baseline': (True, False, False, False),
-    'no-fuel': (False, False, False, False),
-    'register-cache': (False, True, False, False),
-    'preinitialized': (False, True, True, False),
-    'optimized': (False, True, True, True),
-    'metered-optimized': (True, True, True, True),
+    'baseline': (True, False, False, False, False),
+    'no-fuel': (False, False, False, False, False),
+    'register-cache': (False, True, False, False, False),
+    'preinitialized': (False, True, True, False, False),
+    'optimized': (False, True, True, True, False),
+    'metered-optimized': (True, True, True, True, False),
+    'register-ir': (False, True, True, True, True),
+    'metered-register-ir': (True, True, True, True, True),
 }.items():
-    profiles[name] = dict(zip(('fuel_metering', 'stack_cache', 'preinitialize', 'optimize_memory'), switches))
+    profiles[name] = dict(zip(('fuel_metering', 'stack_cache', 'preinitialize', 'optimize_memory', 'register_ir'), switches))
     write(out / (name + '-options.json'), profiles[name])
 profiles['native-openvm'] = None
+if args.profiles:
+    selected_profiles = args.profiles.split(',')
+    if len(set(selected_profiles)) != len(selected_profiles) or any(p not in profiles for p in selected_profiles):
+        parser.error('unknown or repeated profile')
+    profiles = {p: profiles[p] for p in selected_profiles}
 files = [ROOT / 'Cargo.toml', ROOT / 'Cargo.lock', ROOT / 'rust-toolchain.toml', ROOT / 'Makefile', Path(__file__).resolve()]
 for pattern in ('crates/**/*.rs', 'crates/*/Cargo.toml', 'benchmarks/native/**/*.rs', 'benchmarks/native/Cargo.toml', 'examples/apps/guests/**/*.rs', 'examples/apps/guests/**/*.toml', 'examples/apps/guests/Cargo.lock'):
     files.extend(p for p in ROOT.glob(pattern) if 'target' not in p.relative_to(ROOT).parts)
@@ -107,7 +115,7 @@ def verify_command(profile, context, receipt, guest=None, settings=None):
 
 samples = []
 for case in manifest['cases']:
-    selected = list(profiles) if case['name'] == 'chess-checkmate' else ['optimized', 'metered-optimized', 'native-openvm']
+    selected = list(profiles) if args.profiles or case['name'] == 'chess-checkmate' else ['optimized', 'metered-optimized', 'register-ir', 'metered-register-ir', 'native-openvm']
     context = out / 'inputs' / case['context']
     for repetition in range(-args.warmups, args.repetitions):
         for profile in selected:
@@ -172,8 +180,12 @@ for profile, options in profiles.items():
         settings = out / (profile + '-changed-options.json')
         write(settings, changed_options)
         run(verify_command(profile, context, receipt, settings=settings), profile + '-reject-fuel-mode', False)
+        changed_options = dict(options, register_ir=not options['register_ir'])
+        settings = out / (profile + '-changed-ir-options.json')
+        write(settings, changed_options)
+        run(verify_command(profile, context, receipt, settings=settings), profile + '-reject-register-ir-policy', False)
     checks[profile] = {'changed_input_rejected': True, 'trailing_receipt_rejected': True,
-                       'changed_code_rejected': True, **({'changed_fuel_mode_rejected': True} if options is not None else {})}
+                       'changed_code_rejected': True, **({'changed_fuel_mode_rejected': True, 'changed_register_ir_policy_rejected': True} if options is not None else {})}
 rows = []
 for case in manifest['cases']:
     for profile in profiles:
