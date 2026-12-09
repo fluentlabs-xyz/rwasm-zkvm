@@ -10,6 +10,7 @@ interface or implementation detail you need.
 - [Development](guides/development.md): workspace ownership, validation and CI proof shards.
 - [Application examples](../examples/apps/README.md): chess and hash proof suites.
 - [Recursive STF kernel](guides/stf.md): shared storage, native frames and recursive app-proof verification.
+- [Authenticated continuations](guides/continuations.md): interruption proofs and root-only resume handles.
 - [Stateless nested calls](guides/stateless-exec.md): `_exec`, A → B → C and real proof bundles.
 - [Hello world](../examples/hello-world/README.md): stateless guest build and proof.
 

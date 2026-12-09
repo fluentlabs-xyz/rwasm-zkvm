@@ -142,7 +142,10 @@ impl CpuProver {
         Ok(())
     }
 
-    fn new_with_public_values(public_values: usize, log_trace_height: usize) -> Result<Self> {
+    pub(crate) fn new_with_public_values(
+        public_values: usize,
+        log_trace_height: usize,
+    ) -> Result<Self> {
         let start = Instant::now();
         let mut config = Rv32ImConfig::with_public_values(public_values);
         // Keep the physical register window within the RV32 executors' operand encoding.

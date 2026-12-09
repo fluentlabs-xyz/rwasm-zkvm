@@ -8,6 +8,7 @@ publish = false
 resolver = "2"
 
 [dependencies]
+openvm-deferral-guest = { git = "https://github.com/openvm-org/openvm.git", rev = "05f3b73e7294fbb6d38155abafc98f1fe2bcfb73", default-features = false }
 openvm = { git = "https://github.com/openvm-org/openvm.git", rev = "05f3b73e7294fbb6d38155abafc98f1fe2bcfb73", default-features = false }
 openvm-verify-stark-guest = { git = "https://github.com/openvm-org/openvm.git", rev = "05f3b73e7294fbb6d38155abafc98f1fe2bcfb73", default-features = false }
 rwasm-stf-types = { path = "../../stf-types", default-features = false }

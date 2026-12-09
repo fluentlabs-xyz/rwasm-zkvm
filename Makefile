@@ -58,9 +58,9 @@ test-fast:
 PROOF_TESTS_core := proof integer differential control_flow invocation optimizations register_ir
 PROOF_TESTS_state := store i64 capacity capacity_cli
 PROOF_TESTS_wasm := wasm_e2e wasm_cli_e2e
-PROOF_TESTS_syscalls := syscall syscall_cli hello_world exec
+PROOF_TESTS_syscalls := syscall syscall_cli hello_world exec continuation
 PROOF_TESTS_crypto := crypto
-PROOF_TESTS_stf := stf_execution stf_proof
+PROOF_TESTS_stf := stf_execution stf_proof continuations
 PROOF_GROUPS := core state wasm syscalls crypto apps stf
 PROOF_PACKAGES_core := -p rwasm-openvm --lib
 PROOF_PACKAGES_state := -p rwasm-openvm -p rwasm-openvm-cli

@@ -2,7 +2,7 @@
 
 Tracking: [FLU-1830](https://linear.app/fluentlabs-xyz/issue/FLU-1830/integrate-fluentbase-syscalls-and-cryptographic-chips), with FLU-1848 through FLU-1855 covering basic ABI, hashes, fields, curves, integers, continuations, state and conformance.
 
-The fresh-frame profile implements 46 of the 48 active `fluentbase_v1preview` imports: all 13 basic imports and all 33 crypto imports. This fresh-frame profile rejects both suspension imports even if unreachable. The separate [stateless bundle profile](../guides/stateless-exec.md) additionally supports completed synchronous `_exec` calls with authenticated child proofs (47 of 48 imports); `_resume` stays rejected. No Rust rWasm interpreter runs in the proof, no host routine supplies an unchecked crypto result, and no custom AIR has been added.
+The fresh-frame profile implements 46 of the 48 active `fluentbase_v1preview` imports: all 13 basic imports and all 33 crypto imports. This fresh-frame profile rejects both suspension imports even if unreachable. The separate [stateless bundle profile](../guides/stateless-exec.md) additionally supports completed synchronous `_exec` calls with authenticated child proofs. The stateless and whole-frame profiles keep rejecting `_resume`. The [continuation profile](../guides/continuations.md) adds interruption proofs and root-owned resume handles; app `_resume` imports link to a deterministic `RootCallOnly` guard in that profile. No Rust rWasm interpreter runs in the proof and no host routine supplies an unchecked crypto result. Crypto uses stock RV32 chips; continuations adapt the deferred proof-verification circuit.
 
 ## Pins and compilation profile
 
@@ -28,7 +28,7 @@ Execution uses this repository's pinned rWasm 0.7.3 revision, not Fluentbase's 0
 | Curves | 11 Weierstrass and 2 Edwards imports | Proved RV32 software |
 | Integers | `_uint256_mul_mod`, `_uint256_x2048_mul` | Proved RV32 software |
 | Nested execution | `_exec` | Separate stateless bundle profile; rejected by fresh-frame API |
-| Resumption | `_resume` | Rejected; FLU-1853 |
+| Resumption | `_resume` | Root-owned continuation API; applications halt with `RootCallOnly` before pointer reads |
 
 `_poseidon` and `_write_fd` are not active imports in this snapshot. Historical aliases are outside this profile. Fp1/Fp2 are finite-field arithmetic; FPU remains excluded.
 

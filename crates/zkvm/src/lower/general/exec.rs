@@ -51,7 +51,7 @@ impl General {
         self.imm(Alu::ADD, ptr, ptr, offset)?;
         Ok(ptr)
     }
-    pub(super) fn exec_call(&mut self) -> Result<()> {
+    pub(super) fn exec_call(&mut self, continuation: bool) -> Result<()> {
         let e = self
             .layout
             .exec
@@ -100,12 +100,24 @@ impl General {
             self.guest_range(ptr, len)?;
         }
         self.l.scratch.clear();
-        let resume = self.l.exe.program.len();
-        let cursor = self.absolute_load(c)?;
-        let end = self.absolute_load(c + 4)?;
-        let pending = self.l.branch(BranchLt::BGEU, cursor, end);
-        self.budget_exits.push(pending);
-        self.exec_yields.push((pending, resume));
+        if continuation {
+            self.continuation_request()?;
+            self.l.scratch.clear();
+            let nop = self.tmp(None)?;
+            let pause = self.l.exe.program.len();
+            // A constrained no-op marks the only legal interruption boundary. The next
+            // segment executes this instruction and then imports its untrusted response.
+            self.op(Alu::ADD, nop, nop, 0);
+            self.exec_yields.push((pause, pause));
+            self.continuation_response()?;
+        } else {
+            let resume = self.l.exe.program.len();
+            let cursor = self.absolute_load(c)?;
+            let end = self.absolute_load(c + 4)?;
+            let pending = self.l.branch(BranchLt::BGEU, cursor, end);
+            self.budget_exits.push(pending);
+            self.exec_yields.push((pending, resume));
+        }
         // Check all request fields against verifier-reconstructed child invocations.
         self.exec_compare(c + 8, 0, None, 32)?;
         for (cell, offset) in [(c + 24, 32), (c + 16, 36), (c + 32, 40), (c + 36, 44)] {
@@ -159,7 +171,116 @@ impl General {
         let exit = self.exec_field(56)?;
         self.push(exit)?;
         let next = self.absolute_load(c + 52)?;
+        if continuation {
+            let end = self.absolute_load(c + 4)?;
+            self.exec_equal(next, end);
+        }
         self.absolute_store(c, next)?;
         Ok(())
+    }
+}
+
+impl General {
+    fn continuation_digest(
+        &mut self,
+        src_cell: Option<u32>,
+        base: u32,
+        len_cell: u32,
+        journal: usize,
+    ) -> Result<()> {
+        self.l.scratch.clear();
+        let f = self.layout.fluent.clone().unwrap();
+        let src = if let Some(cell) = src_cell {
+            let ptr = self.absolute_load(cell)?;
+            self.physical(ptr, memory::GUEST_MEMORY_BASE, false)?
+        } else {
+            self.tmp(Some(base))?
+        };
+        let len = self.absolute_load(len_cell)?;
+        let dst = self.tmp(Some(f.crypto.base + 640))?;
+        self.keccak_hash(src, len, dst)?;
+        for i in 0..8 {
+            self.l.scratch.clear();
+            let word = self.absolute_load(f.crypto.base + 640 + i * 4)?;
+            self.l.reveal(word, journal + i as usize * 4);
+        }
+        Ok(())
+    }
+    fn continuation_request(&mut self) -> Result<()> {
+        let c = self.layout.exec.as_ref().unwrap().control.base;
+        self.continuation_digest(Some(c + 12), 0, c + 16, 96)?;
+        for i in 0..8 {
+            self.l.scratch.clear();
+            let guest = self.absolute_load(c + 8)?;
+            let ptr = self.physical(guest, memory::GUEST_MEMORY_BASE + i * 4, false)?;
+            let word = self.tmp(None)?;
+            // Wasm permits unaligned hash pointers.
+            self.op(Alu::ADD, word, 0, 0);
+            for byte in 0..4 {
+                let value = self.tmp(None)?;
+                self.l.memory_instruction(Mem::LOADBU, value, ptr, byte);
+                self.imm(Shift::SLL, value, value, byte * 8)?;
+                self.op(Alu::OR, word, word, value);
+            }
+            self.l.reveal(word, 64 + i as usize * 4);
+        }
+        for (cell, offset) in [(c + 16, 128), (c + 24, 132), (c + 32, 136), (c + 36, 140)] {
+            self.l.scratch.clear();
+            let word = self.absolute_load(cell)?;
+            self.l.reveal(word, offset);
+        }
+        self.l.scratch.clear();
+        let count = self.absolute_load(c + 56)?;
+        self.imm(Alu::ADD, count, count, 1)?;
+        // A wrap cannot silently erase calls.
+        self.budget_exits.push(self.l.branch(Branch::BEQ, count, 0));
+        self.absolute_store(c + 56, count)?;
+        self.l.reveal(count, 176);
+        Ok(())
+    }
+    fn continuation_response(&mut self) -> Result<()> {
+        use openvm_rv32im_transpiler::Rv32HintStoreOpcode;
+        let e = self.layout.exec.clone().unwrap();
+        let c = e.control.base;
+        self.l.scratch.clear();
+        let pointer = self.tmp(Some(c + 60))?;
+        self.l.emit(Instruction::from_isize(
+            Rv32HintStoreOpcode::HINT_STOREW.global_opcode(),
+            0,
+            pointer as isize,
+            0,
+            1,
+            2,
+        ));
+        let len = self.absolute_load(c + 60)?;
+        let minimum = self.tmp(Some(64))?;
+        self.budget_exits
+            .push(self.l.branch(BranchLt::BLTU, len, minimum));
+        let maximum = self.tmp(Some(e.tape.bytes))?;
+        self.budget_exits
+            .push(self.l.branch(BranchLt::BLTU, maximum, len));
+        let rem = self.tmp(None)?;
+        self.imm(Alu::AND, rem, len, 3)?;
+        self.budget_exits.push(self.l.branch(Branch::BNE, rem, 0));
+        let dst = self.tmp(Some(e.tape.base))?;
+        self.absolute_store(c, dst)?;
+        let end = self.tmp(None)?;
+        self.op(Alu::ADD, end, dst, len);
+        self.absolute_store(c + 4, end)?;
+        // Single-word hint stores have fixed trace cost and avoid a variable-size
+        // instruction crossing an automatic OpenVM segmentation boundary.
+        let here = self.l.exe.program.len();
+        self.l.emit(Instruction::from_isize(
+            Rv32HintStoreOpcode::HINT_STOREW.global_opcode(),
+            0,
+            dst as isize,
+            0,
+            1,
+            2,
+        ));
+        self.imm(Alu::ADD, dst, dst, 4)?;
+        let again = self.l.branch(Branch::BNE, dst, end);
+        self.l.patch_branch(again, here)?;
+        self.continuation_digest(None, e.tape.base, c + 60, 144)
     }
 }

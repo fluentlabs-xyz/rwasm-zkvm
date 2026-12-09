@@ -3542,6 +3542,7 @@ name = "rwasm-stf-guest"
 version = "0.1.0"
 dependencies = [
  "openvm",
+ "openvm-deferral-guest",
  "openvm-verify-stark-guest",
  "rwasm-stf-types",
 ]

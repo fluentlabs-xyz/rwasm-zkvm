@@ -17,6 +17,7 @@ openvm-continuations.workspace = true
 openvm-recursion-circuit.workspace = true
 openvm-deferral-circuit.workspace = true
 openvm-verify-stark-circuit.workspace = true
+rwasm-continuation-verifier.workspace = true
 openvm-verify-stark-host.workspace = true
 openvm-circuit.workspace = true
 openvm-instructions.workspace = true

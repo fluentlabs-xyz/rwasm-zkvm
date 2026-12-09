@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/zkvm", "crates/cli", "benchmarks/native", "examples/apps", "examples/nested-exec", "crates/stf-types", "crates/stf", "examples/shared-state"]
+members = ["crates/zkvm", "crates/cli", "benchmarks/native", "examples/apps", "examples/nested-exec", "crates/continuation-verifier", "crates/stf-types", "crates/stf", "examples/shared-state"]
 default-members = ["crates/zkvm", "crates/cli"]
 exclude = ["crates/stf/guest", "examples/apps/guests", "examples/hello-world", "benchmarks/sp1/program", "benchmarks/sp1/host", "benchmarks/sp1-app/host", "benchmarks/sp1-app/program", "benchmarks/openvm-app/program", "benchmarks/powdr-app/program", "benchmarks/fib32/openvm"]
 resolver = "2"
@@ -36,6 +36,20 @@ openvm-recursion-circuit = { git = "https://github.com/openvm-org/openvm.git", r
 openvm-deferral-circuit = { git = "https://github.com/openvm-org/openvm.git", rev = "05f3b73e7294fbb6d38155abafc98f1fe2bcfb73", default-features = false }
 openvm-verify-stark-circuit = { git = "https://github.com/openvm-org/openvm.git", rev = "05f3b73e7294fbb6d38155abafc98f1fe2bcfb73", default-features = false }
 openvm-verify-stark-host = { git = "https://github.com/openvm-org/openvm.git", rev = "05f3b73e7294fbb6d38155abafc98f1fe2bcfb73", default-features = false }
+openvm-circuit-primitives = { git = "https://github.com/openvm-org/openvm.git", rev = "05f3b73e7294fbb6d38155abafc98f1fe2bcfb73", default-features = false }
+openvm-poseidon2-air = { git = "https://github.com/openvm-org/openvm.git", rev = "05f3b73e7294fbb6d38155abafc98f1fe2bcfb73", default-features = false }
+openvm-recursion-circuit-derive = { git = "https://github.com/openvm-org/openvm.git", rev = "05f3b73e7294fbb6d38155abafc98f1fe2bcfb73", default-features = false }
+openvm-cpu-backend = { git = "https://github.com/openvm-org/stark-backend.git", tag = "v2.1.0", default-features = false }
+p3-air = { version = "=0.4.3", default-features = false }
+p3-field = { version = "=0.4.3", default-features = false }
+p3-matrix = { version = "=0.4.3", default-features = false }
+eyre = "0.6.12"
+derive-new = "0.6"
+itertools = { version = "0.14", default-features = false }
+bitcode = { version = "0.6.5", default-features = false, features = ["serde"] }
+tracing = "0.1.40"
+rwasm-continuation-verifier = { path = "crates/continuation-verifier" }
+
 rwasm = { git = "https://github.com/fluentlabs-xyz/rwasm.git", rev = "70629413bb4c155945d1010194a24e42c78db7c4", default-features = false, features = ["std"] }
 serde = { version = "1.0", default-features = false, features = ["derive", "alloc"] }
 serde_json = "1.0"

@@ -3706,6 +3706,7 @@ dependencies = [
  "itertools 0.14.0",
  "libc",
  "memmap2",
+ "metrics 0.23.1",
  "openvm-circuit-derive",
  "openvm-circuit-primitives",
  "openvm-circuit-primitives-derive",
@@ -4410,6 +4411,7 @@ dependencies = [
  "getset",
  "hex-literal",
  "itertools 0.14.0",
+ "metrics 0.23.1",
  "openvm-codec-derive",
  "p3-air 0.4.3",
  "p3-challenger 0.4.3",
@@ -4439,6 +4441,7 @@ dependencies = [
  "eyre",
  "hex-literal",
  "itertools 0.14.0",
+ "metrics 0.23.1",
  "metrics-tracing-context",
  "metrics-util",
  "openvm-cpu-backend",
@@ -5790,6 +5793,32 @@ dependencies = [
 ]
 
 [[package]]
+name = "rwasm-continuation-verifier"
+version = "0.1.0"
+dependencies = [
+ "bitcode",
+ "derive-new 0.6.0",
+ "eyre",
+ "itertools 0.14.0",
+ "openvm-circuit",
+ "openvm-circuit-primitives",
+ "openvm-continuations",
+ "openvm-cpu-backend",
+ "openvm-deferral-circuit",
+ "openvm-poseidon2-air",
+ "openvm-recursion-circuit",
+ "openvm-recursion-circuit-derive",
+ "openvm-stark-backend",
+ "openvm-stark-sdk",
+ "openvm-verify-stark-host",
+ "p3-air 0.4.3",
+ "p3-field 0.4.3",
+ "p3-matrix 0.4.3",
+ "serde",
+ "tracing",
+]
+
+[[package]]
 name = "rwasm-fuel-policy"
 version = "0.0.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5864,6 +5893,7 @@ dependencies = [
  "openvm-verify-stark-circuit",
  "openvm-verify-stark-host",
  "postcard",
+ "rwasm-continuation-verifier",
  "rwasm-openvm",
  "rwasm-stf-types",
  "serde",

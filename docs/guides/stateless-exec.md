@@ -61,7 +61,9 @@ inspected by its caller; output is raw partial output and there is no rollback.
 
 Unknown code hashes/selectors and admission-limit exhaustion reject the job. They
 do not synthesize guest error results. Suspended children, positive exit codes,
-`_resume`, transaction state, journals and storage rollback are unsupported. The
+transaction state, journals and storage rollback are unsupported. This profile rejects `_resume`
+imports; root-owned resumption is provided by the separate
+[continuation profile](continuations.md). The
 adapter implements synchronous stateless completion, rather than the full node's
 root interruption/resumption protocol. It does not prove a Fluent block or STF.
 

@@ -67,6 +67,7 @@ fn main() -> anyhow::Result<()> {
     let out = root.join("artifacts/stf");
     fs::create_dir_all(&out)?;
     fs::write(out.join("kernel.elf"), elf)?;
+    fs::copy(directory.join("continuation"), out.join("continuation.elf"))?;
     println!("{}", out.join("kernel.elf").display());
     Ok(())
 }

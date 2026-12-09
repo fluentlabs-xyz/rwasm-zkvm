@@ -91,6 +91,7 @@ jobs:
             artifacts/e2e/
             artifacts/apps/standard/
             artifacts/stf/tests/
+            artifacts/stf/continuations/
           if-no-files-found: ignore
           retention-days: 7
 

@@ -87,7 +87,15 @@ impl General {
         let f = self.layout.fluent.clone().unwrap();
         let index = SysFuncIdx::from_repr(index).context("unknown syscall ID")?;
         match index {
-            EXEC => self.exec_call()?,
+            EXEC => self.exec_call(program.continuations)?,
+            RESUME => {
+                for _ in 0..5 {
+                    self.pop()?;
+                }
+                let reject = self.tmp(Some(1))?;
+                self.fluent_halt_if(reject, ExitCode::RootCallOnly as i32)?;
+                self.push(0)?;
+            }
             EXIT => {
                 let code = self.pop()?;
                 let valid = self.tmp(None)?;

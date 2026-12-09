@@ -1,5 +1,5 @@
 use anyhow::{ensure, Result};
-use rwasm_stf::{Policy, StfProver, StfReceipt};
+use rwasm_stf::{ContinuationStfProver, ContinuationStfReceipt, Policy, StfProver, StfReceipt};
 use std::{env, fs, path::PathBuf, time::Instant};
 fn main() -> Result<()> {
     let args: Vec<_> = env::args().collect();
@@ -9,6 +9,9 @@ fn main() -> Result<()> {
         .get(2)
         .map(PathBuf::from)
         .unwrap_or_else(|| root.join("artifacts/stf"));
+    if command == "prove-continuations" || command == "verify-continuations" {
+        return continuations(command, directory);
+    }
     let elf = fs::read(directory.join("kernel.elf"))?;
     let (catalog, request, initial) = shared_state::fixture()?;
     eprintln!("Constructing app and recursive STF verifier profiles...");
@@ -53,5 +56,39 @@ fn main() -> Result<()> {
         "Verified recursive shared-state transition; output 4; final state root {:?}",
         statement.final_state
     );
+    Ok(())
+}
+
+fn continuations(command: &str, directory: PathBuf) -> Result<()> {
+    let elf = fs::read(directory.join("continuation.elf"))?;
+    let (catalog, request, initial) = shared_state::fixture()?;
+    // An outer transaction executor supplies a unique transaction identifier.
+    let transaction = [0x51; 32];
+    let mut prover =
+        ContinuationStfProver::new(catalog, Default::default(), Policy::default(), &elf)?;
+    if command == "prove-continuations" {
+        let (receipt, state, metrics) = prover.prove(transaction, &request, &initial)?;
+        ensure!(
+            state.cells.len() == 1 && state.cells[0].value[0] == 4,
+            "incorrect final state"
+        );
+        fs::write(directory.join("continuations.proof"), receipt.to_bytes()?)?;
+        fs::write(
+            directory.join("continuations-metrics.json"),
+            serde_json::to_vec_pretty(&metrics)?,
+        )?;
+        println!(
+            "{} authenticated fragments across {} apps; one recursive STF proof",
+            metrics.fragments, metrics.frames
+        );
+    }
+    let receipt =
+        ContinuationStfReceipt::from_bytes(&fs::read(directory.join("continuations.proof"))?)?;
+    let statement = prover.verify(transaction, &request, &receipt)?;
+    ensure!(
+        statement.transition.outcome.output == 4u32.to_le_bytes(),
+        "incorrect root result"
+    );
+    println!("Verified A → B → C interruptions, root resumes, shared storage and child rollback; output 4.");
     Ok(())
 }

@@ -62,6 +62,22 @@ impl ModuleCatalog {
         limits: StatelessLimits,
         calls: Vec<Call>,
     ) -> Result<RwasmProgram> {
+        self.compile_profile(request, limits, calls, false)
+    }
+    pub(crate) fn compile_continuation(
+        &self,
+        request: &Request,
+        limits: StatelessLimits,
+    ) -> Result<RwasmProgram> {
+        self.compile_profile(request, limits, vec![], true)
+    }
+    fn compile_profile(
+        &self,
+        request: &Request,
+        limits: StatelessLimits,
+        calls: Vec<Call>,
+        continuations: bool,
+    ) -> Result<RwasmProgram> {
         let module = self
             .modules
             .get(&request.code_hash)
@@ -81,6 +97,7 @@ impl ModuleCatalog {
             },
             limits.frame,
             calls,
+            continuations,
         )
     }
 }
@@ -166,7 +183,7 @@ pub struct FrameCall {
 pub(crate) type Call = FrameCall;
 
 impl FrameCall {
-    fn validate(&self) -> Result<()> {
+    pub(crate) fn validate(&self) -> Result<()> {
         ensure!(
             self.outcome.execution.fuel_consumed <= self.request.fuel_limit,
             "child exceeded forwarded fuel"

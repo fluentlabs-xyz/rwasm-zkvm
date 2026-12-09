@@ -101,15 +101,17 @@ fn supported(index: SysFuncIdx) -> bool {
 
 #[cfg(test)]
 pub(crate) fn import_linker() -> Arc<ImportLinker> {
-    import_linker_for(false)
+    import_linker_for_profile(false, false)
 }
 
-pub(crate) fn import_linker_for(exec: bool) -> Arc<ImportLinker> {
+pub(crate) fn import_linker_for_profile(exec: bool, continuations: bool) -> Arc<ImportLinker> {
     let mut linker = ImportLinker::default();
     for (name, entity) in import_linker_v1_preview().iter() {
-        if SysFuncIdx::from_repr(entity.sys_func_idx)
-            .is_some_and(|id| supported(id) || (exec && id == SysFuncIdx::EXEC))
-        {
+        if SysFuncIdx::from_repr(entity.sys_func_idx).is_some_and(|id| {
+            supported(id)
+                || (exec && id == SysFuncIdx::EXEC)
+                || (continuations && id == SysFuncIdx::RESUME)
+        }) {
             linker.insert_entity(name, entity);
         }
     }
@@ -149,6 +151,7 @@ pub(crate) fn reference_handler(
     let index = SysFuncIdx::from_repr(index).ok_or(TrapCode::UnknownExternalFunction)?;
     match index {
         EXEC => return crate::exec::reference_exec(caller, params, result),
+        RESUME => return Err(halt(caller, ExitCode::RootCallOnly as i32)),
         EXIT => return Err(halt(caller, normalize_exit(params[0].i32().unwrap()))),
         STATE => result[0] = Value::I32(caller.data().invocation.state as i32),
         INPUT_SIZE => result[0] = Value::I32(caller.data().invocation.input.len() as i32),
@@ -301,7 +304,7 @@ impl crate::RwasmProgram {
             pending: None,
         };
         let mut executor = rwasm::RwasmStore::new(
-            import_linker_for(self.exec.is_some()),
+            import_linker_for_profile(self.exec.is_some(), self.continuations),
             ctx,
             reference_handler,
             self.options.fuel_metering.then_some(fuel_limit),

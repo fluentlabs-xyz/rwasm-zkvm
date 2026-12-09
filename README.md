@@ -56,6 +56,7 @@ Use `make install` to install the `rwasm-openvm` CLI, or depend on the
 make -C examples/hello-world prove   # stateless Hello, World!
 make -C examples/nested-exec prove   # A → B → C, three real proofs and fresh verification
 make -C examples/shared-state prove  # shared storage, nested rollback, recursive STF proof
+make -C examples/shared-state continuations  # proofs at each _exec interruption
 make -C examples/apps chess         # FEN/SAN checkmate validation
 make -C examples/apps hashes        # SHA-256 and Keccak
 make -C examples/apps test-full     # prove and verify all 14 application scenarios
@@ -284,6 +285,7 @@ for the full index.
 | `FluentProver` | Rejected | Caller-supplied frame data only | One frame proof |
 | `StatelessProver` | Completed `_exec` calls | None | Host verifies every app proof and links the bundle |
 | `StfProver` | Native yield/resume across approved modules | Account-scoped storage snapshot and rollback journal | Native STF kernel recursively verifies app proofs and checks the transition |
+| `ContinuationStfProver` | Authenticated fragments at every `_exec`; root-only, single-use `_resume` handles | Same storage journal and rollback semantics | One recursive STF proof verifies fragment boundaries and response commitments |
 
 The [shared-state example](examples/shared-state/README.md) proves live reads,
 a reverted child write and a committed parent result across three apps. Its native

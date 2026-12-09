@@ -1,5 +1,6 @@
 #![doc = include_str!("../README.md")]
 
+mod continuation;
 mod exec;
 mod frame;
 mod layout;
@@ -25,3 +26,8 @@ pub use exec::{
 };
 
 pub use frame::{ConditionalFrame, FrameProver, NativeFrame, NativeFrameEvent};
+
+pub use continuation::{
+    ContinuationBoundary, ContinuationEvent, ContinuationProgram, ContinuationProver,
+    InterruptionReceipt, SuspendedFrame,
+};

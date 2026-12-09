@@ -57,7 +57,7 @@ but each frame proof executes native lowering, and verification performs no
 interpreter execution. The bundle is not recursive aggregation. A conditional
 parent proof without verified children is not an authenticated nested execution.
 The profile establishes synchronous stateless completion only; node interruption
-routing, `_resume`, storage and rollback remain outside its statement.
+routing, root-owned resumption, storage and rollback remain outside its statement.
 
 ## Recursive storage-transition kernel
 
@@ -79,6 +79,25 @@ witness execution is untrusted; native application proofs plus the proved schedu
 and journal establish the accepted transition. Full chain transaction validation,
 account/value-transfer semantics and the chain-state backend remain outside this
 component. The trusted ELF, compiler/lowerer and pinned circuits remain assumptions.
+
+## Authenticated interruption profile
+
+The [continuation profile](../guides/continuations.md) adds a separate code identity,
+256-byte journal, compiler-derived pause PCs and native root kernel. Every prefix and
+suffix is a real OpenVM proof. Native program commitments, memory roots and PCs chain
+exactly across each interruption; host response data enters only through constrained
+hint stores in the suffix. Keccak binds input and response bytes. A monotonic proved
+counter prevents omitted calls even when the application revisits one pause PC.
+
+The local adapter to OpenVM's deferred verifier exposes all verified native boundary
+fields to the root kernel and accepts suspended proofs. Canonical field-byte encoding,
+verifier provenance and public-memory Merkle openings remain constrained. The kernel
+checks boundary links, one-use transaction-scoped handles, ordered requests/responses,
+completion, shared storage and rollback. Transaction identity and continuation manifest
+are part of the final statement. External verification derives approved executable
+metadata and verifies one recursive proof; it does not trust claimed boundary hashes.
+Application `_resume` raises the pinned `RootCallOnly` error before pointer reads.
+The native root API is not a Wasm root contract or live-node handle implementation.
 
 ## Scope limits
 

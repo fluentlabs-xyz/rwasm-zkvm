@@ -1,13 +1,17 @@
 //! A bounded storage-transition kernel with native application proofs and recursive verification.
 //! The verifier selects code, frame limits, policy and initial state; receipts carry no trusted keys.
 mod bridge;
+mod continuation;
+mod session;
 mod witness;
 use anyhow::{ensure, Result};
 use bridge::{bytes, cv, Bridge};
+pub use continuation::{ContinuationMetrics, ContinuationStfProver, ContinuationStfReceipt};
 use rwasm_openvm::{FrameProver, ModuleCatalog, ProofMetrics, StatelessLimits, StatelessRequest};
 pub use rwasm_stf_types::{Cell, Context, Hash, Outcome, Policy, Snapshot, Statement};
 use rwasm_stf_types::{Manifest, TransitionInput};
 use serde::{Deserialize, Serialize};
+pub use session::{ResumeHandle, RootEvent, RootSession};
 use std::time::Instant;
 
 #[derive(Debug, Clone)]

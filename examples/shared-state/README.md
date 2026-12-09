@@ -38,3 +38,19 @@ This example proves the bounded [storage-transition kernel](../../docs/guides/st
 It uses a committed complete storage snapshot, not a chain MPT root. Full transaction
 validation, balances, high-level contract-call routing and the chain's gas schedule
 remain integration work. These limits are explicit in the kernel's policy and ABI.
+
+## Authenticated interruptions
+
+```sh
+RUSTC_WRAPPER= make continuations
+RUSTC_WRAPPER= make verify-continuations
+RUSTC_WRAPPER= make test-continuations
+```
+
+This runs the same A → B → C storage flow with a real proof fragment at every
+`_exec`. The root retains suspended contexts, consumes each `_resume` handle once,
+and gives repeated interruptions new IDs. Registers, stack, memory and fuel are
+bound by matching OpenVM memory roots and PCs. Responses enter through constrained
+witness reads in the next fragment. A native kernel verifies every fragment and
+the storage journal inside one recursive proof. See the
+[protocol guide](../../docs/guides/continuations.md).

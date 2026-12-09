@@ -31,6 +31,7 @@ pub struct RwasmProgram {
     pub(crate) layout: MemoryLayout,
     pub(crate) fluent: Option<crate::FluentContext>,
     pub(crate) exec: Option<Vec<crate::exec::Call>>,
+    pub(crate) continuations: bool,
     pub(crate) result_count: usize,
 }
 
@@ -80,7 +81,15 @@ impl RwasmProgram {
         options: CompilerOptions,
     ) -> Result<Self> {
         context.validate()?;
-        Self::compile_inner(wasm, entrypoint, limits, Some(context), options, None)
+        Self::compile_inner(
+            wasm,
+            entrypoint,
+            limits,
+            Some(context),
+            options,
+            None,
+            false,
+        )
     }
 
     pub(crate) fn config(&self) -> CompilationConfig {
@@ -90,6 +99,7 @@ impl RwasmProgram {
             self.fluent.is_some(),
             self.options,
             self.exec.is_some(),
+            self.continuations,
         )
     }
 
@@ -99,13 +109,17 @@ impl RwasmProgram {
         fluent: bool,
         options: CompilerOptions,
         exec: bool,
+        continuations: bool,
     ) -> CompilationConfig {
         if !fluent {
             return compilation_config(entrypoint, limits).with_consume_fuel(options.fuel_metering);
         }
         CompilationConfig::default()
             .with_entrypoint_name(entrypoint.into())
-            .with_import_linker(crate::syscall::import_linker_for(exec))
+            .with_import_linker(crate::syscall::import_linker_for_profile(
+                exec,
+                continuations,
+            ))
             .with_consume_fuel(options.fuel_metering)
             .with_builtins_consume_fuel(options.fuel_metering)
             .with_max_code_len(limits.max_compiled_instructions)
@@ -131,7 +145,7 @@ impl RwasmProgram {
         limits: ResourceLimits,
         options: CompilerOptions,
     ) -> Result<Self> {
-        Self::compile_inner(wasm, entrypoint, limits, None, options, None)
+        Self::compile_inner(wasm, entrypoint, limits, None, options, None, false)
     }
 
     fn compile_inner(
@@ -141,6 +155,7 @@ impl RwasmProgram {
         fluent: Option<crate::FluentContext>,
         options: CompilerOptions,
         exec: Option<Vec<crate::exec::Call>>,
+        continuations: bool,
     ) -> Result<Self> {
         limits.validate()?;
         ensure!(
@@ -155,6 +170,7 @@ impl RwasmProgram {
                 fluent.is_some(),
                 options,
                 exec.is_some(),
+                continuations,
             ),
             wasm,
         )
@@ -201,7 +217,10 @@ impl RwasmProgram {
                         let wasmparser::TypeRef::Func(ty) = import.ty else {
                             bail!("only allowlisted function imports are supported");
                         };
-                        let linker = crate::syscall::import_linker_for(exec.is_some());
+                        let linker = crate::syscall::import_linker_for_profile(
+                            exec.is_some(),
+                            continuations,
+                        );
                         ensure!(
                             linker
                                 .resolve_by_import_name(&rwasm::ImportName::new(
@@ -342,7 +361,7 @@ impl RwasmProgram {
             ensure!(
                 supported(*opcode)
                     || (fluent.is_some()
-                        && matches!(opcode, Opcode::Call(id) | Opcode::ReturnCall(id) if crate::syscall::import_linker_for(exec.is_some()).resolve_by_func_idx(*id).is_some())),
+                        && matches!(opcode, Opcode::Call(id) | Opcode::ReturnCall(id) if crate::syscall::import_linker_for_profile(exec.is_some(),continuations).resolve_by_func_idx(*id).is_some())),
                 "unsupported rWasm opcode at pc {pc}: {opcode:?}"
             );
             ensure!(
@@ -407,6 +426,7 @@ impl RwasmProgram {
             result_count: signature.results().len(),
             fluent,
             exec,
+            continuations,
             memory,
             general,
         })
@@ -418,6 +438,7 @@ impl RwasmProgram {
         context: crate::FluentContext,
         limits: ResourceLimits,
         calls: Vec<crate::exec::Call>,
+        continuations: bool,
     ) -> Result<Self> {
         context.validate()?;
         Self::compile_inner(
@@ -427,6 +448,7 @@ impl RwasmProgram {
             Some(context),
             CompilerOptions::default(),
             Some(calls),
+            continuations,
         )
     }
 

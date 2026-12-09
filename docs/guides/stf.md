@@ -5,6 +5,10 @@ proof. The [example](../../examples/shared-state/README.md) runs A → B → C, 
 live reads of parent writes and a reverted child write. It extends the earlier
 [stateless bundle](stateless-exec.md); that API remains available separately.
 
+For authenticated proof boundaries at each interruption, use
+[`ContinuationStfProver`](continuations.md). The flow below describes the retained
+`StfProver` whole-frame profile.
+
 ## Execution and proof flow
 
 1. A native app executor pauses at `_exec`. Its registers, operand/call stacks,
@@ -108,9 +112,11 @@ Fluent block validity, transaction signatures/nonces/fees, balances or value tra
 account-code deployment, Ethereum trie openings, SDK high-level `CALL`/`CREATE` routing,
 logs or the complete gas/refund schedule. `caller` is committed context supplied by
 the outer transaction executor; this kernel does not authenticate a transaction's
-signature. It does not implement the guest `_resume` import or live-node interruption
-handles. Native witness resumption is an internal scheduler operation, and complete
-app proofs authenticate the full parent computation around each call.
+signature. The whole-frame profile keeps native witness resumption as an internal scheduler
+operation. The separate continuation profile implements root-owned resume handles
+and authenticated interruption fragments. In that profile, application `_resume` raises
+`RootCallOnly` before reading pointers. Both profiles use the same bounded storage
+semantics; neither is a live-node transaction executor.
 
 The lowering and kernel are unaudited. Tests cover live shared reads, child/root
 rollback, static writes, namespacing, zero deletion and service bounds. A real
