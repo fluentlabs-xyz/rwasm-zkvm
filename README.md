@@ -81,6 +81,30 @@ cargo run --release --locked -- verify --no-fuel fixtures/add.wat main 0 artifac
 
 ## Benchmarks
 
+### Fibonacci over 32-bit words
+
+The standalone iterative i32 benchmark runs F(n) modulo 2^32, with no SDK code or
+application i64 arithmetic. At 10,000 iterations:
+
+| Profile | Proving median |
+|---|---:|
+| rWasm, metered | 3.734 s |
+| rWasm + register IR, metered | 3.470 s |
+| rWasm, unmetered with runtime initialization | 3.362 s |
+| rWasm + register IR, unmetered with runtime initialization | 3.400 s |
+| Native Rust/OpenVM RV32 | 1.341 s |
+| powdr-wasm, no autoprecompiles | 1.716 s |
+
+IR removes about 24% of executed instructions unmetered, but padded traces and
+proving time depend on the profile. Constant preinitialization adds a large fixed
+cost for this tiny module; the full report includes those default-optimization
+profiles as well. All 64 actual proofs verified independently, and all 42 negative
+checks passed. [Results, raw samples and comparison boundaries](docs/benchmarks/2026-12-09-fib32.md).
+
+```sh
+make bench-fib32
+```
+
 ### Control-flow register IR
 
 An opt-in register IR now keeps selected stack/local values in registers across

@@ -2,7 +2,7 @@
 BENCH_THREADS ?= 8
 POWDR_CHECKOUT ?= artifacts/powdr-app/source
 BENCH_ARGS ?=
-.PHONY: help build clippy fmt check docs install test test-fast test-proofs check-test-groups fuzz demo bench bench-count bench-general bench-compare bench-app build-bench-app build-bench-openvm build-bench-powdr build-bench-opt bench-opt e2e e2e-full capacity crypto-full hello-world examples examples-full
+.PHONY: help build clippy fmt check docs install test test-fast test-proofs check-test-groups fuzz demo bench bench-count bench-general bench-compare bench-app build-bench-app build-bench-openvm build-bench-powdr build-bench-opt bench-opt build-bench-fib32 bench-fib32 e2e e2e-full capacity crypto-full hello-world examples examples-full
 
 help:
 	@echo "rWasm zkVM"
@@ -17,6 +17,7 @@ help:
 	@echo "  make bench-count    General-path instruction counts"
 	@echo "  make bench-general  General-path proof measurements"
 	@echo "  make bench-opt      Chess optimization ablations, with fresh verification"
+	@echo "  make bench-fib32    Pure 32-bit Fibonacci, IR/native/powdr comparison"
 	@echo "  make bench-app      Same chess app: rWasm, native OpenVM, SP1 and powdr-wasm"
 	@echo "  make bench-compare  Matched CPU comparison with the optional SP1 toolchain"
 	@echo "  make docs           Build the Rust API documentation"
@@ -34,6 +35,7 @@ fmt:
 	cargo fmt --manifest-path examples/apps/guests/Cargo.toml --all --check
 	cargo fmt --manifest-path benchmarks/openvm-app/program/Cargo.toml --check
 	cargo fmt --manifest-path benchmarks/powdr-app/program/Cargo.toml --check
+	cargo fmt --manifest-path benchmarks/fib32/openvm/Cargo.toml --check
 	rustfmt --edition 2024 --check benchmarks/powdr-app/adapter.rs
 
 check: build clippy fmt check-test-groups
@@ -152,3 +154,11 @@ build-bench-opt: build-bench-openvm
 
 bench-opt: build-bench-opt
 	python3 benchmarks/scripts/optimize-app.py --threads $(BENCH_THREADS) $(BENCH_ARGS)
+
+build-bench-fib32:
+	cargo build --release --locked -p rwasm-benchmarks
+	target/release/build-openvm-app fib32
+	target/release/rwasm-fib-bench prepare artifacts/fib32/fib32.wasm
+
+bench-fib32: build-bench-fib32
+	python3 benchmarks/scripts/compare-fib32.py --threads $(BENCH_THREADS) $(BENCH_ARGS)

@@ -145,3 +145,11 @@ and `--host-memory-bytes` when those facts have been measured separately.
 rerunning proofs. Use the same counts, backends, repetitions, warmups and thread
 settings as `run.json`. It checks sample identities, workload hashes and canonical
 outcomes. Keep the raw reports and receipts when archiving or transferring a run.
+
+## Fibonacci over 32-bit words
+
+`make bench-fib32` compares the standalone iterative i32 recurrence on the rWasm
+lowerer with register IR off/on, native OpenVM and powdr-wasm. It includes metered
+and unmetered profiles plus an initialization ablation, fresh-process verification,
+executed instruction counts and negative checks. See [setup](fib32/README.md) and
+[recorded results](../docs/benchmarks/2026-12-09-fib32.md).

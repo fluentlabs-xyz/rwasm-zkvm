@@ -40,3 +40,6 @@ See [compiler optimizations and optional fuel](architecture/optimizations.md) fo
 
 [Control-flow register IR results](benchmarks/2026-12-09-register-ir.md) record the
 opt-in allocator comparison and its current performance limits.
+
+[32-bit Fibonacci measurements](benchmarks/2026-12-09-fib32.md) isolate a small
+integer loop across register IR, native OpenVM and powdr-wasm.

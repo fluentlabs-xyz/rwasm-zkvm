@@ -29,6 +29,7 @@ anyhow = { workspace = true }
 rwasm-openvm = { workspace = true }
 serde_json = { workspace = true }
 wat = { workspace = true }
+wasmparser = { workspace = true }
 sha2 = { workspace = true }
 codec = { workspace = true }
 
@@ -52,4 +53,9 @@ doc = false
 [[bin]]
 name = "build-openvm-app"
 path = "src/bin/build_openvm_app.rs"
+doc = false
+
+[[bin]]
+name = "rwasm-fib-bench"
+path = "src/bin/fib.rs"
 doc = false

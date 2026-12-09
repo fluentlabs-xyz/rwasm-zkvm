@@ -2,7 +2,21 @@ use std::{fs, path::Path, process::Command};
 
 fn main() -> anyhow::Result<()> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let guest = root.join("benchmarks/openvm-app/program");
+    let (guest, package, output, filename) = match std::env::args().nth(1).as_deref() {
+        None => (
+            root.join("benchmarks/openvm-app/program"),
+            "chess-openvm-native",
+            "artifacts/openvm-app",
+            "chess-rv32.elf",
+        ),
+        Some("fib32") => (
+            root.join("benchmarks/fib32/openvm"),
+            "fib32-openvm-native",
+            "artifacts/fib32",
+            "fib32-rv32.elf",
+        ),
+        _ => anyhow::bail!("usage: build-openvm-app [fib32]"),
+    };
     let metadata = Command::new("cargo")
         .args([
             "metadata",
@@ -30,13 +44,13 @@ fn main() -> anyhow::Result<()> {
     std::env::set_var("OPENVM_BUILD_LOCKED", "1");
     let directory = openvm_build::build_guest_package(&pkg, &options, None, &None)
         .map_err(|code| anyhow::anyhow!("guest build failed: {code:?}"))?;
-    let bytes = fs::read(directory.join("chess-openvm-native"))?;
+    let bytes = fs::read(directory.join(package))?;
     anyhow::ensure!(
         bytes.starts_with(b"\x7fELF") && bytes[4] == 1 && bytes[18..20] == [0xf3, 0],
         "expected RV32 ELF"
     );
-    let output = root.join("artifacts/openvm-app");
+    let output = root.join(output);
     fs::create_dir_all(&output)?;
-    fs::write(output.join("chess-rv32.elf"), bytes)?;
+    fs::write(output.join(filename), bytes)?;
     Ok(())
 }
