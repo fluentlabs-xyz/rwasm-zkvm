@@ -2,7 +2,10 @@ use sha2::{Digest, Sha256};
 use std::{env, fs, path::PathBuf};
 fn main() {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../..");
-    let fixtures = root.join("artifacts/stf-emulation/fixture");
+    println!("cargo:rerun-if-env-changed=STF_EMULATION_FIXTURE");
+    let fixtures = env::var_os("STF_EMULATION_FIXTURE")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| root.join("artifacts/stf-emulation/fixture"));
     let entries: Vec<serde_json::Value> = serde_json::from_slice(
         &fs::read(fixtures.join("programs.json")).expect("run make prepare-stf-emulation first"),
     )

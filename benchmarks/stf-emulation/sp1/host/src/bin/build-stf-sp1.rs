@@ -1,7 +1,9 @@
 use std::{fs, path::Path};
 fn main() -> anyhow::Result<()> {
     let host = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let out = host.join("../../../../artifacts/stf-emulation");
+    let out = std::env::var_os("STF_EMULATION_OUTPUT")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|| host.join("../../../../artifacts/stf-emulation"));
     fs::create_dir_all(&out)?;
     sp1_build::build_program_with_args(
         host.join("../program").to_str().unwrap(),

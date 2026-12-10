@@ -61,3 +61,7 @@ pub fn fixture() -> Result<(ModuleCatalog, StfRequest, Snapshot)> {
         initial,
     ))
 }
+
+// This fixture module is also path-included by tests that only use the original apps.
+#[allow(dead_code)]
+pub mod scaled;

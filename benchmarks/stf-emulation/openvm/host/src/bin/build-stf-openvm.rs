@@ -40,7 +40,9 @@ fn main() -> anyhow::Result<()> {
         elf.len() >= 20 && elf.starts_with(b"\x7fELF") && elf[4] == 1 && elf[18..20] == [0xf3, 0],
         "expected RV32 ELF"
     );
-    let out = root.join("artifacts/stf-emulation");
+    let out = std::env::var_os("STF_EMULATION_OUTPUT")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|| root.join("artifacts/stf-emulation"));
     fs::create_dir_all(&out)?;
     fs::write(out.join("emulation-openvm-rv32.elf"), elf)?;
     println!("Built OpenVM RV32 canonical interpreter + complete shared-state STF (software SHA)");

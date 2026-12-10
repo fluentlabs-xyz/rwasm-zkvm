@@ -19,7 +19,24 @@ fn main() -> Result<()> {
         .map(|s| s.parse::<usize>())
         .transpose()?
         .map(|v| v * 1024 * 1024);
-    let (catalog, request, initial) = shared_state::fixture()?;
+    let scaled = args
+        .iter()
+        .position(|s| s == "--scaled")
+        .map(|i| -> Result<(u32, u32)> {
+            Ok((
+                args.get(i + 1)
+                    .ok_or_else(|| anyhow::anyhow!("missing rounds"))?
+                    .parse()?,
+                args.get(i + 2)
+                    .ok_or_else(|| anyhow::anyhow!("missing slots"))?
+                    .parse()?,
+            ))
+        })
+        .transpose()?;
+    let (catalog, request, initial) = match scaled {
+        Some((rounds, slots)) => shared_state::scaled::fixture(rounds, slots)?,
+        None => shared_state::fixture()?,
+    };
     let transactions = (0..count)
         .map(|i| Transaction {
             id: {
@@ -107,7 +124,7 @@ fn main() -> Result<()> {
         }
         _ => anyhow::bail!("unknown mode"),
     };
-    let report = json!({"mode":args[0],"transactions":count,"setup_ms":setup_ms,"operation_ms":operation_ms,"metrics":metrics,"statement":statement,"verified":matches!(args[0].as_str(), "prove" | "verify"), "execution_only":matches!(args[0].as_str(), "execute" | "profile")});
+    let report = json!({"mode":args[0],"transactions":count,"scaled":scaled,"setup_ms":setup_ms,"operation_ms":operation_ms,"metrics":metrics,"statement":statement,"verified":matches!(args[0].as_str(), "prove" | "verify"), "execution_only":matches!(args[0].as_str(), "execute" | "profile")});
     fs::write(
         out.join(format!("{}.json", args[0])),
         serde_json::to_vec_pretty(&report)?,

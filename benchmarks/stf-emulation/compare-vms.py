@@ -27,36 +27,43 @@ def main():
     parser.add_argument('--output', type=Path)
     parser.add_argument('--threads', type=int, default=8)
     parser.add_argument('--samples', type=int, default=3)
+    parser.add_argument('--execute-only', action='store_true', help='check execution/size without generating proofs')
+    parser.add_argument('--fixture', type=Path, default=ROOT/'artifacts/stf-emulation/fixture')
+    parser.add_argument('--wasmi-fixture', type=Path, default=ROOT/'artifacts/stf-emulation/fixture-wasmi')
+    parser.add_argument('--guest-dir', type=Path, default=ROOT/'artifacts/stf-emulation')
     parser.add_argument('--software-control', action='store_true', help='also measure native software SHA')
     parser.add_argument('--sp1-binary', type=Path, default=ROOT/'benchmarks/stf-emulation/sp1/host/target/release/stf-sp1-emulation-host')
     parser.add_argument('--powdr-binary', type=Path, default=ROOT/'artifacts/stf-emulation/powdr/powdr-wasm')
     parser.add_argument('--skip-powdr', action='store_true', help='run the previous four architectures only')
     parser.add_argument('--powdr-rwasm-control', action='store_true', help='also run the canonical rWasm interpreter on powdr')
     args = parser.parse_args()
+    if args.execute_only:
+        args.samples = 1
     assert args.threads > 0 and args.samples > 0
     stamp = datetime.datetime.now(datetime.timezone.utc)
     out = (args.output or ROOT/'artifacts/stf-emulation'/stamp.strftime('interpreters-%Y%m%dT%H%M%SZ')).resolve()
     out.mkdir(parents=True, exist_ok=True)
     assert not any(out.iterdir()), 'output directory must be empty'
     binaries = {'native': ROOT/'target/release/block-example', 'rwasm-over-rwasm': ROOT/'target/release/stf-rwasm-emulation-host', 'openvm-rv32': ROOT/'target/release/stf-openvm-emulation-host', 'sp1-rv32': args.sp1_binary.resolve()}
-    sources = {'native': ROOT/'artifacts/stf/unified.elf', 'rwasm-over-rwasm': ROOT/'artifacts/stf-emulation/emulation.wasm', 'sp1-rv32': ROOT/'artifacts/stf-emulation/emulation-rv32.elf', 'openvm-rv32': ROOT/'artifacts/stf-emulation/emulation-openvm-rv32.elf'}
+    sources = {'native': ROOT/'artifacts/stf/unified.elf', 'rwasm-over-rwasm': args.guest_dir/'emulation.wasm', 'sp1-rv32': args.guest_dir/'emulation-rv32.elf', 'openvm-rv32': args.guest_dir/'emulation-openvm-rv32.elf'}
     if not args.skip_powdr:
         binaries['powdr-wasm'] = args.powdr_binary.resolve()
-        sources['powdr-wasm'] = ROOT/'artifacts/stf-emulation/emulation-wasmi.wasm'
+        sources['powdr-wasm'] = args.guest_dir/'emulation-wasmi.wasm'
         if args.powdr_rwasm_control:
             binaries['powdr-rwasm-control'] = binaries['powdr-wasm']
-            sources['powdr-rwasm-control'] = ROOT/'artifacts/stf-emulation/emulation-powdr.wasm'
+            sources['powdr-rwasm-control'] = args.guest_dir/'emulation-powdr.wasm'
     if args.software_control:
         sources['native-software'] = ROOT/'artifacts/stf/unified-software.elf'
     guests = {name: out/(name+source.suffix) for name, source in sources.items()}
     for name, source in sources.items():
         shutil.copyfile(source, guests[name])
-    fixture = ROOT/'artifacts/stf-emulation/fixture'
+    fixture = args.fixture.resolve()
     shutil.copytree(fixture, out/'fixture')
     expected = read(fixture/'expected.json')
+    workload = read(fixture/'workload.json') if (fixture/'workload.json').exists() else None
     fixture_dirs = {name: fixture for name in sources}
     if not args.skip_powdr:
-        wasmi_fixture = ROOT/'artifacts/stf-emulation/fixture-wasmi'
+        wasmi_fixture = args.wasmi_fixture.resolve()
         fixture_dirs['powdr-wasm'] = wasmi_fixture
         shutil.copytree(wasmi_fixture, out/'wasmi-fixture')
         def application_projection(value):
@@ -84,7 +91,7 @@ def main():
                    'device': 'CPU', 'rustc': command('rustc', '-vV'), 'timing': 'sequential fresh processes, full compressed proving plus verification; setup/keygen and execution diagnostics separate',
                    'binaries': {name: {'sha256': sha(path), 'format': command('file', '-b', str(path))} for name, path in binaries.items()},
                    'guests': {name: {'sha256': sha(path), 'filename': path.name} for name, path in guests.items()},
-                   'canonical_programs': read(fixture/'programs.json')}
+                   'canonical_programs': read(fixture/'programs.json'), 'workload': workload}
     environment['trace_comparison'] = {'canonical_rwasm_interpreters': 'complete trace including all fuel fields', 'wasmi': 'same application trace/state/context/rollback; distinct wasmi fuel schedule, committed in full'}
     if not args.skip_powdr:
         environment['powdr_build'] = read(ROOT/'artifacts/stf-emulation/powdr/build.json')
@@ -108,6 +115,8 @@ def main():
     def argv(name, mode, folder):
         if name.startswith('native'):
             extra = ['--software-sha256'] if name == 'native-software' else []
+            if workload:
+                extra += ['--scaled', workload['rounds_per_frame'], workload['storage_slots']]
             return [binaries['native'], mode, guests[name], folder, 1, *extra]
         if name.startswith('powdr'):
             return [binaries[name], 'bench-stf', mode, guests[name], folder]
@@ -160,6 +169,8 @@ def main():
                     execution = read(folder/(prefix+'.json'))
                     assert execution['digest'] == expected_digests[name]
                     diagnostics[name] = execution
+            if args.execute_only:
+                continue
             for mode in ('prove', 'verify'):
                 run(f'{name}-{sample}-{mode}', argv(name, mode, folder))
             prefix = '' if name.startswith('native') else prefixes[name]
@@ -172,6 +183,9 @@ def main():
             runs.append({'profile': name, 'sample': sample, 'proving': proving, 'fresh_verification': verifying})
             (out/'comparison.json').write_text(json.dumps({'environment': environment, 'runs': runs, 'diagnostics': diagnostics,
                 'complete_normalized_traces_match': True, 'process_wall_s': walls}, indent=2)+'\n')
+    if args.execute_only:
+        (out/'comparison.json').write_text(json.dumps({'environment':environment,'diagnostics':diagnostics,'runs':[], 'execution_only':True, 'verified':False},indent=2)+'\n')
+        return
     # Coherent changed expectations must fail cryptographic verification, and receipt
     # parsers must reject extra or changed proof bytes. Apply to each interpreter VM.
     interpreters = [n for n in order if not n.startswith('native')]
@@ -203,6 +217,11 @@ def main():
             run(name+'-reject-'+case, argv(name, 'verify', folder), must_fail=True)
     result = {'environment': environment, 'runs': runs, 'diagnostics': diagnostics, 'complete_normalized_traces_match': True,
               'interpreter_rejection_checks_passed': len(interpreters)*5, 'process_wall_s': walls}
+    if workload:
+        wrong = argv('native', 'verify', out/'native-0')
+        wrong[-2] = workload['rounds_per_frame'] + 1
+        run('native-reject-workload', wrong, must_fail=True)
+        result['native_workload_rejected'] = True
     (out/'comparison.json').write_text(json.dumps(result, indent=2)+'\n')
     (out/'sha256sums.json').write_text(json.dumps({str(p.relative_to(out)): sha(p) for p in out.rglob('*') if p.is_file() and p.name != 'sha256sums.json'}, indent=2)+'\n')
     print(out, flush=True)

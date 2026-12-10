@@ -21,6 +21,7 @@ help:
 	@echo "  make bench-stf-emulation Native OpenVM aggregation vs SP1 RV32 interpreter"
 	@echo "  make bench-hashing  SHA acceleration ablations with real block proofs"
 	@echo "  make bench-interpreters Native switches vs interpretation on rWasm, SP1, OpenVM and powdr"
+	@echo "  make bench-scaled   Larger compute/storage A -> B -> C cases on all five backends"
 	@echo "  make bench-unified  Unified native blocks vs fragment composition and SP1"
 	@echo "  make bench-continuations  Matched A -> B -> C with authenticated interruptions"
 	@echo "  make bench-fib32    Pure 32-bit Fibonacci, IR/native/powdr comparison"
@@ -238,3 +239,10 @@ build-stf-powdr-emulation: build-stf-rwasm-emulation
 bench-interpreters: unified-kernel build-stf-openvm-emulation build-stf-powdr-emulation build-stf-emulation
 	cargo build --release --locked -p block-example
 	python3 benchmarks/stf-emulation/compare-vms.py --threads $(BENCH_THREADS) --sp1-binary $(SP1_STF_TARGET_DIR)/release/stf-sp1-emulation-host $(BENCH_ARGS)
+
+.PHONY: build-bench-scaled bench-scaled
+build-bench-scaled:
+	python3 benchmarks/stf-emulation/scaled.py build --sp1-target-dir $(SP1_STF_TARGET_DIR) --powdr-checkout $(POWDR_CHECKOUT)
+
+bench-scaled: build-bench-scaled
+	python3 benchmarks/stf-emulation/scaled.py run --threads $(BENCH_THREADS) --sp1-target-dir $(SP1_STF_TARGET_DIR) $(BENCH_ARGS)

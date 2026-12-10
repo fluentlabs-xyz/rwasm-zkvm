@@ -133,3 +133,88 @@ fn actual_nested_interpreter_matches_native_scheduler_fuel_storage_and_rollback(
     }
     Ok(())
 }
+
+#[test]
+fn scaled_apps_match_native_and_wasmi_with_independent_arithmetic_and_storage() -> Result<()> {
+    let compiler = ContinuationProver::new(Default::default())?;
+    for (rounds, slots) in [(0, 1), (4096, 1), (128, 32)] {
+        let (catalog, request, initial) = shared_state::scaled::fixture(rounds, slots)?;
+        let native = NativeStf::new(catalog.clone(), Default::default(), Policy::default())?
+            .execute(&request, &initial)?;
+        let mut programs = Vec::new();
+        let mut wasm = Vec::new();
+        for (i, bytes) in shared_state::scaled::modules(false)?
+            .into_iter()
+            .enumerate()
+        {
+            let hash = rwasm_stf_types::keccak(&bytes);
+            let mut r = request.app.clone();
+            r.code_hash = hash;
+            r.state = i as u32;
+            programs.push(Program {
+                code_hash: hash,
+                selector: i as u32,
+                module: rwasm::RwasmModule::new_checked_exact(
+                    &compiler.compile(&catalog, &r)?.canonical_module_bytes(),
+                )?,
+            });
+            wasm.push(stf_wasm_emulation::Program {
+                code_hash: hash,
+                selector: i as u32,
+                wasm: bytes,
+            });
+        }
+        let input = Input {
+            transaction: [0x51; 32],
+            request: native.frames[0].request.clone(),
+            context: request.context,
+            policy: Policy::default(),
+            initial: initial.clone(),
+        };
+        let interpreted = execute(programs, input.clone()).map_err(anyhow::Error::msg)?;
+        let wasmi = stf_wasm_emulation::execute(wasm, input).map_err(anyhow::Error::msg)?;
+        assert_eq!(
+            interpreted.frames,
+            native
+                .frames
+                .iter()
+                .map(|f| Frame {
+                    request: f.request.clone(),
+                    outcome: f.outcome.clone(),
+                    calls: f.calls.clone()
+                })
+                .collect::<Vec<_>>()
+        );
+        assert_eq!(interpreted.snapshot, native.final_state);
+        assert_eq!(
+            interpreted.outcome.output,
+            shared_state::scaled::output(rounds, slots)
+        );
+        assert_eq!(interpreted.frames.len(), 3);
+        assert_eq!(
+            interpreted
+                .frames
+                .iter()
+                .map(|f| f.calls.len())
+                .sum::<usize>(),
+            8 * slots as usize + 2
+        );
+        assert_eq!(
+            stf_wasm_emulation::application_projection(wasmi),
+            stf_wasm_emulation::application_projection(interpreted.clone())
+        );
+        let d = u32::from_le_bytes(interpreted.outcome.output[12..16].try_into()?);
+        assert_eq!(interpreted.snapshot.cells.len(), slots as usize);
+        for (i, cell) in interpreted.snapshot.cells.iter().enumerate() {
+            assert_eq!(
+                u32::from_le_bytes(cell.value[..4].try_into()?),
+                d ^ i as u32
+            );
+            assert!(cell.value[4..].iter().all(|&b| b == 0));
+        }
+        assert_eq!(interpreted.frames[2].outcome.exit_code, -1);
+    }
+    assert!(shared_state::scaled::fixture(0, 0).is_err());
+    assert!(shared_state::scaled::fixture(0, 33).is_err());
+    Ok(())
+}
