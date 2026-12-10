@@ -1,7 +1,7 @@
 //! Native app frames and a block STF audit in one capacity-segmented OpenVM execution.
 use crate::{bridge::cv, witness};
 use anyhow::{ensure, Context, Result};
-use openvm_instructions::exe::VmExe;
+use openvm_instructions::{exe::VmExe, LocalOpcode};
 use openvm_sdk::{config::AppConfig, Sdk, StdIn, F};
 use openvm_sdk_config::SdkVmConfig;
 use openvm_stark_backend::{codec::Encode, p3_field::PrimeField32};
@@ -16,7 +16,7 @@ use rwasm_stf_types::{
     Hash, Policy, Snapshot,
 };
 use serde::{Deserialize, Serialize};
-use std::{sync::Arc, time::Instant};
+use std::{collections::BTreeMap, sync::Arc, time::Instant};
 mod link;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -58,6 +58,26 @@ pub struct UnifiedSegment {
     pub active_frame: Option<usize>,
 }
 
+/// Execution-only instruction accounting, excluded from proving timings. Native SHA
+/// calls count as one VM instruction each; their AIR work is not represented by this count.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct UnifiedExecutionProfile {
+    pub total_instructions: u64,
+    pub app_instructions: u64,
+    pub kernel_instructions: u64,
+    pub switch_instructions: u64,
+    pub native_sha256_compressions: u64,
+    pub instructions_by_pc: BTreeMap<u32, u64>,
+}
+
+/// Software is retained for reproducible ablations. Both profiles compute identical
+/// commitments; the native profile adds OpenVM's constrained SHA-256 extension.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum UnifiedHashing {
+    NativeSha256,
+    SoftwareSha256,
+}
+
 pub struct UnifiedBlockProver {
     catalog: ModuleCatalog,
     frames: FrameProver,
@@ -84,6 +104,25 @@ impl UnifiedBlockProver {
         approved_kernel_elf: &[u8],
         trace_memory: Option<usize>,
     ) -> Result<Self> {
+        Self::with_hashing(
+            catalog,
+            limits,
+            policy,
+            approved_kernel_elf,
+            trace_memory,
+            UnifiedHashing::NativeSha256,
+        )
+    }
+    /// Select the approved commitment circuit explicitly. Software preserves the old
+    /// RV32-only profile for archived proofs and benchmark ablations.
+    pub fn with_hashing(
+        catalog: ModuleCatalog,
+        limits: StatelessLimits,
+        policy: Policy,
+        approved_kernel_elf: &[u8],
+        trace_memory: Option<usize>,
+        hashing: UnifiedHashing,
+    ) -> Result<Self> {
         policy.validate().map_err(anyhow::Error::msg)?;
         let frames = FrameProver::new_unified(limits)?;
         let mut system = openvm_circuit::arch::SystemConfig::default();
@@ -95,13 +134,16 @@ impl UnifiedBlockProver {
             );
             system.segmentation_max_memory = bytes;
         }
-        let config = SdkVmConfig::builder()
+        let mut config = SdkVmConfig::builder()
             .system(openvm_sdk_config::SdkSystemConfig { config: system })
             .rv32i(Default::default())
             .rv32m(Default::default())
             .io(Default::default())
-            .build()
-            .optimize();
+            .build();
+        if hashing == UnifiedHashing::NativeSha256 {
+            config.sha2 = Some(Default::default());
+        }
+        let config = config.optimize();
         let log = limits
             .frame
             .max_native_instructions
@@ -220,6 +262,48 @@ impl UnifiedBlockProver {
             state = Some(next);
         }
         Ok(output)
+    }
+    /// Single-step the actual linked native execution to locate remaining overhead.
+    /// This diagnostic neither generates nor verifies a proof.
+    pub fn execution_profile(&self, input: &BlockInput) -> Result<UnifiedExecutionProfile> {
+        let exe = self.executable(input)?;
+        let (values, segments) = cv(self.sdk.execute_metered(exe.clone(), StdIn::default()))?;
+        let (statement, _) = transition_block(input).map_err(anyhow::Error::msg)?;
+        ensure!(values == statement.digest(), "profiled execution mismatch");
+        let app = cv(self.sdk.app_prover(exe.clone()))?;
+        let interpreter = app.vm().interpreter(&exe)?;
+        let mut state = interpreter.execute(Vec::<Vec<F>>::new(), Some(0))?;
+        let mut profile = UnifiedExecutionProfile {
+            total_instructions: segments.iter().map(|s| s.num_insns).sum(),
+            ..Default::default()
+        };
+        let kernel_end = self.kernel.program.pc_base + self.kernel.program.len() as u32 * 4;
+        let sha = openvm_sha2_transpiler::Rv32Sha2Opcode::SHA256.global_opcode();
+        for _ in 0..profile.total_instructions {
+            let pc = state.pc();
+            *profile.instructions_by_pc.entry(pc).or_default() += 1;
+            if pc < kernel_end {
+                profile.kernel_instructions += 1;
+            } else if exe
+                .fn_bounds
+                .values()
+                .any(|f| f.start <= pc && pc < f.end && f.name.starts_with("unified-frame-"))
+            {
+                profile.app_instructions += 1;
+            } else {
+                profile.switch_instructions += 1;
+            }
+            let index = ((pc - exe.program.pc_base) / 4) as usize;
+            if exe
+                .program
+                .get_instruction_and_debug_info(index)
+                .is_some_and(|(i, _)| i.opcode == sha)
+            {
+                profile.native_sha256_compressions += 1;
+            }
+            state = interpreter.execute_from_state(state, Some(1))?;
+        }
+        Ok(profile)
     }
     pub fn prove(
         &self,

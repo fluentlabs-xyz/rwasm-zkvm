@@ -19,3 +19,5 @@
 /benchmarks/unified/__pycache__/
 
 /crates/stf/unified-guest/target/
+
+/benchmarks/hashing/__pycache__/

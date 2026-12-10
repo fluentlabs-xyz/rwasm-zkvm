@@ -7,6 +7,12 @@ publish = false
 [workspace]
 resolver = "2"
 
+[features]
+default = ["native-sha256", "streaming-hash"]
+native-sha256 = ["rwasm-stf-types/native-sha256"]
+streaming-hash = ["rwasm-stf-types/streaming-hash"]
+hash-conformance = []
+
 [dependencies]
 openvm-rv32im-guest = { git = "https://github.com/openvm-org/openvm.git", rev = "05f3b73e7294fbb6d38155abafc98f1fe2bcfb73", default-features = false }
 openvm-custom-insn = { git = "https://github.com/openvm-org/openvm.git", rev = "05f3b73e7294fbb6d38155abafc98f1fe2bcfb73", default-features = false }
@@ -22,3 +28,7 @@ debug = 1
 
 [patch.crates-io]
 rwasm = { git = "https://github.com/fluentlabs-xyz/rwasm.git", rev = "70629413bb4c155945d1010194a24e42c78db7c4" }
+
+[build-dependencies]
+sha2 = { version = "0.10", default-features = false }
+postcard = { version = "1.1", default-features = false, features = ["alloc"] }

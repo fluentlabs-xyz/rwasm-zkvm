@@ -3,7 +3,7 @@ BENCH_THREADS ?= 8
 POWDR_CHECKOUT ?= artifacts/powdr-app/source
 SP1_STF_TARGET_DIR ?= $(CURDIR)/benchmarks/stf-emulation/sp1/host/target
 BENCH_ARGS ?=
-.PHONY: help build clippy fmt check docs install test test-fast test-proofs check-test-groups fuzz demo bench bench-count bench-general bench-compare bench-app build-bench-app build-bench-openvm build-bench-powdr build-bench-opt bench-opt build-bench-fib32 bench-fib32 e2e e2e-full capacity crypto-full hello-world examples examples-full shared-state stf-kernel bench-continuations build-stf-emulation bench-stf-emulation unified-kernel bench-unified build-bench-unified
+.PHONY: help build clippy fmt check docs install test test-fast test-proofs check-test-groups fuzz demo bench bench-count bench-general bench-compare bench-app build-bench-app build-bench-openvm build-bench-powdr build-bench-opt bench-opt build-bench-fib32 bench-fib32 e2e e2e-full capacity crypto-full hello-world examples examples-full shared-state stf-kernel bench-continuations build-stf-emulation bench-stf-emulation unified-kernel bench-unified build-bench-unified bench-hashing
 
 help:
 	@echo "rWasm zkVM"
@@ -19,6 +19,7 @@ help:
 	@echo "  make bench-general  General-path proof measurements"
 	@echo "  make bench-opt      Chess optimization ablations, with fresh verification"
 	@echo "  make bench-stf-emulation Native OpenVM aggregation vs SP1 RV32 interpreter"
+	@echo "  make bench-hashing  SHA acceleration ablations with real block proofs"
 	@echo "  make bench-unified  Unified native blocks vs fragment composition and SP1"
 	@echo "  make bench-continuations  Matched A -> B -> C with authenticated interruptions"
 	@echo "  make bench-fib32    Pure 32-bit Fibonacci, IR/native/powdr comparison"
@@ -205,3 +206,7 @@ build-bench-unified: unified-kernel build-stf-emulation
 
 bench-unified: build-bench-unified
 	python3 benchmarks/unified/run.py --threads $(BENCH_THREADS) --sp1-binary $(SP1_STF_TARGET_DIR)/release/stf-sp1-emulation-host $(BENCH_ARGS)
+
+bench-hashing: unified-kernel
+	cargo build --release --locked -p block-example
+	python3 benchmarks/hashing/run.py --threads $(BENCH_THREADS) $(BENCH_ARGS)

@@ -15,6 +15,8 @@ RUSTC_WRAPPER= make prove TRANSACTIONS=8 OUT=../../artifacts/unified/block-eight
 RUSTC_WRAPPER= make verify TRANSACTIONS=8 OUT=../../artifacts/unified/block-eight
 # Execution and capacity-segment diagnostics, without generating a proof:
 RUSTC_WRAPPER= make execute TRANSACTIONS=8 OUT=../../artifacts/unified/block-eight
+# Single-step instruction profile, also execution-only:
+RUSTC_WRAPPER= make profile TRANSACTIONS=8 OUT=../../artifacts/unified/block-eight
 ```
 
 Builds use the pinned OpenVM guest toolchain. `TRACE_MIB` can lower the prover's
@@ -31,3 +33,9 @@ linked executable from the approved catalog and expected transaction list.
 
 The [unified block guide](../../docs/guides/unified-blocks.md) describes code binding,
 memory isolation, witnessed scheduling, capacity bounds and chain-integration scope.
+
+The default kernel uses OpenVM native SHA-256 and buffered streaming serialization.
+Every compression is constrained by the SHA extension; the commitment bytes remain
+unchanged. See the [hashing benchmark](../../benchmarks/hashing/README.md) for
+software and native ablations. Rebuild the approved kernel and verifier profile
+together when upgrading; the circuit/executable identity changes.

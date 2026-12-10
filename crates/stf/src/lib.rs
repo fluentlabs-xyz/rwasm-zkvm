@@ -1,7 +1,10 @@
 //! A bounded storage-transition kernel with native application proofs and recursive verification.
 //! The verifier selects code, frame limits, policy and initial state; receipts carry no trusted keys.
 pub mod unified;
-pub use unified::{UnifiedBlockMetrics, UnifiedBlockProver, UnifiedBlockReceipt};
+pub use unified::{
+    UnifiedBlockMetrics, UnifiedBlockProver, UnifiedBlockReceipt, UnifiedExecutionProfile,
+    UnifiedHashing,
+};
 
 mod bridge;
 mod continuation;

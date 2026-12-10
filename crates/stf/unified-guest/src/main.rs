@@ -57,6 +57,8 @@ fn panic(info: &core::panic::PanicInfo) -> ! {
 
 #[no_mangle]
 extern "C" fn __start() -> ! {
+    #[cfg(feature = "hash-conformance")]
+    hash_conformance();
     let len = unsafe { ptr::read_volatile(BLOCK_INPUT_ADDRESS as *const u32) } as usize;
     assert!(len <= (APP_MEMORY_START - BLOCK_INPUT_ADDRESS - 4) as usize);
     // SAFETY: committed input is disjoint from the bounded heap and all application arenas.
@@ -89,3 +91,34 @@ _start:
 );
 global_asm!(include_str!("memcpy.s"));
 global_asm!(include_str!("memset.s"));
+
+#[cfg(feature = "hash-conformance")]
+include!(concat!(env!("OUT_DIR"), "/hash_vectors.rs"));
+
+#[cfg(feature = "hash-conformance")]
+fn hash_conformance() {
+    assert_eq!(
+        rwasm_stf_types::hash(b"", &()),
+        [
+            227, 176, 196, 66, 152, 252, 28, 20, 154, 251, 244, 200, 153, 111, 185, 36, 39, 174,
+            65, 228, 100, 155, 147, 76, 164, 149, 153, 27, 120, 82, 184, 85
+        ]
+    );
+    assert_eq!(
+        rwasm_stf_types::hash(b"", &[b'a', b'b', b'c']),
+        [
+            186, 120, 22, 191, 143, 1, 207, 234, 65, 65, 64, 222, 93, 174, 34, 35, 176, 3, 97, 163,
+            150, 23, 122, 156, 180, 16, 255, 97, 242, 0, 21, 173
+        ]
+    );
+    for &(len, domain, expected) in HASH_VECTORS {
+        let bytes: alloc::vec::Vec<u8> = (0..len)
+            .map(|i| (i.wrapping_mul(37).wrapping_add(len)) as u8)
+            .collect();
+        assert_eq!(
+            rwasm_stf_types::hash(domain, &bytes),
+            expected,
+            "hash boundary vector {len}"
+        );
+    }
+}

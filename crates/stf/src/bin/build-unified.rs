@@ -59,20 +59,33 @@ fn main() -> anyhow::Result<()> {
         }
     }
     let package = openvm_build::get_package(&guest);
-    let options = openvm_build::GuestOptions::default()
-        .with_target_dir(root.join("target/unified-guest"))
-        .with_profile("release".into());
     std::env::set_var("OPENVM_BUILD_LOCKED", "1");
-    let directory = openvm_build::build_guest_package(&package, &options, None, &None)
-        .map_err(|code| anyhow::anyhow!("unified kernel build failed: {code:?}"))?;
-    let elf = fs::read(directory.join("rwasm-unified-guest"))?;
-    anyhow::ensure!(
-        elf.starts_with(b"\x7fELF") && elf[18..20] == [0xf3, 0],
-        "expected RV32 kernel"
-    );
-    let out = root.join("artifacts/stf/unified.elf");
-    fs::create_dir_all(out.parent().unwrap())?;
-    fs::write(&out, elf)?;
-    println!("{}", out.display());
+    let out = root.join("artifacts/stf");
+    fs::create_dir_all(&out)?;
+    for (name, features) in [
+        ("unified-software.elf", vec![]),
+        ("unified-native-sha.elf", vec!["native-sha256"]),
+        ("unified.elf", vec!["native-sha256", "streaming-hash"]),
+        (
+            "hash-conformance.elf",
+            vec!["native-sha256", "streaming-hash", "hash-conformance"],
+        ),
+    ] {
+        let options = openvm_build::GuestOptions::default()
+            .with_target_dir(root.join("target/unified-guest"))
+            .with_profile("release".into())
+            .with_options(["--no-default-features"])
+            .with_features(features);
+        let directory = openvm_build::build_guest_package(&package, &options, None, &None)
+            .map_err(|code| anyhow::anyhow!("unified kernel build failed: {code:?}"))?;
+        let elf = fs::read(directory.join("rwasm-unified-guest"))?;
+        anyhow::ensure!(
+            elf.starts_with(b"\x7fELF") && elf[18..20] == [0xf3, 0],
+            "expected RV32 kernel"
+        );
+        fs::write(out.join(name), elf)?;
+        println!("{}", out.join(name).display());
+    }
+
     Ok(())
 }

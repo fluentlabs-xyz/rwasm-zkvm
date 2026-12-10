@@ -107,9 +107,8 @@ pub fn transition_block(input: &BlockInput) -> Result<(BlockStatement, Snapshot)
                 app_vm_commit: [0; 32],
             },
         };
-        let (statement, next) = transition(&transition_input, |_, _| Ok(()))?;
-        outcomes.push(statement.outcome);
-        snapshot = next;
+        snapshot = transition_journal(&transition_input, &mut |_, _| Ok(()))?;
+        outcomes.push(transition_input.manifest.frames[0].outcome.clone());
     }
     Ok((
         BlockStatement {

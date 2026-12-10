@@ -2622,12 +2622,38 @@ dependencies = [
 ]
 
 [[package]]
+name = "openvm-platform"
+version = "2.1.0"
+source = "git+https://github.com/openvm-org/openvm.git?rev=05f3b73e7294fbb6d38155abafc98f1fe2bcfb73#05f3b73e7294fbb6d38155abafc98f1fe2bcfb73"
+dependencies = [
+ "openvm-custom-insn",
+ "openvm-rv32im-guest",
+]
+
+[[package]]
 name = "openvm-rv32im-guest"
 version = "2.1.0"
 source = "git+https://github.com/openvm-org/openvm.git?rev=05f3b73e7294fbb6d38155abafc98f1fe2bcfb73#05f3b73e7294fbb6d38155abafc98f1fe2bcfb73"
 dependencies = [
  "openvm-custom-insn",
  "strum_macros 0.26.4",
+]
+
+[[package]]
+name = "openvm-sha2"
+version = "2.1.0"
+source = "git+https://github.com/openvm-org/openvm.git?rev=05f3b73e7294fbb6d38155abafc98f1fe2bcfb73#05f3b73e7294fbb6d38155abafc98f1fe2bcfb73"
+dependencies = [
+ "openvm-sha2-guest",
+ "sha2",
+]
+
+[[package]]
+name = "openvm-sha2-guest"
+version = "2.1.0"
+source = "git+https://github.com/openvm-org/openvm.git?rev=05f3b73e7294fbb6d38155abafc98f1fe2bcfb73#05f3b73e7294fbb6d38155abafc98f1fe2bcfb73"
+dependencies = [
+ "openvm-platform",
 ]
 
 [[package]]
@@ -3501,6 +3527,7 @@ name = "rwasm-stf-types"
 version = "0.1.0"
 dependencies = [
  "fluentbase-sdk",
+ "openvm-sha2",
  "postcard",
  "serde",
  "sha2",
@@ -3515,6 +3542,7 @@ dependencies = [
  "openvm-rv32im-guest",
  "postcard",
  "rwasm-stf-types",
+ "sha2",
 ]
 
 [[package]]

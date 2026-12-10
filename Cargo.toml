@@ -13,6 +13,8 @@ repository = "https://github.com/fluentlabs-xyz/rwasm-zkvm"
 publish = false
 
 [workspace.dependencies]
+openvm-sha2 = { git = "https://github.com/openvm-org/openvm.git", rev = "05f3b73e7294fbb6d38155abafc98f1fe2bcfb73", default-features = false, features = ["import_sha2"] }
+openvm-sha2-transpiler = { git = "https://github.com/openvm-org/openvm.git", rev = "05f3b73e7294fbb6d38155abafc98f1fe2bcfb73" }
 codec = { package = "fluentbase-codec", git = "https://github.com/fluentlabs-xyz/fluentbase.git", rev = "ed76f418dfe3dafc77403e3e7a7132627aac2ae7", default-features = false }
 rwasm-openvm = { path = "crates/zkvm" }
 rwasm-stf-types = { path = "crates/stf-types", default-features = false }

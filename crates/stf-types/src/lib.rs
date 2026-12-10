@@ -3,9 +3,10 @@
 extern crate alloc;
 use alloc::{collections::BTreeMap, vec::Vec};
 use serde::{Deserialize, Serialize};
-use sha2::{Digest, Sha256};
 use tiny_keccak::{Hasher, Keccak};
 
+mod hashing;
+pub use hashing::hash;
 pub mod continuation;
 pub mod unified;
 
@@ -22,12 +23,6 @@ fn require(ok: bool, error: &'static str) -> Result<()> {
     } else {
         Err(error)
     }
-}
-pub fn hash<T: Serialize>(domain: &[u8], value: &T) -> Hash {
-    let mut digest = Sha256::new();
-    digest.update(domain);
-    digest.update(postcard::to_allocvec(value).expect("serializable transition data"));
-    digest.finalize().into()
 }
 pub fn keccak(bytes: &[u8]) -> Hash {
     let mut h = Keccak::v256();
@@ -347,6 +342,24 @@ pub fn transition(
     input: &TransitionInput,
     mut verify: impl FnMut(&Frame, Hash) -> Result<()>,
 ) -> Result<(Statement, Snapshot)> {
+    let final_state = transition_journal(input, &mut verify)?;
+    let statement = Statement {
+        request: input.request.clone(),
+        context: input.context,
+        policy: input.policy,
+        initial_state: input.initial.root(),
+        final_state: final_state.root(),
+        manifest: input.manifest.root(),
+        outcome: input.manifest.frames[0].outcome.clone(),
+    };
+    Ok((statement, final_state))
+}
+/// Apply ordered journal semantics without constructing a standalone transaction statement.
+/// Native block execution authenticates frame computation in its shared execution history.
+pub(crate) fn transition_journal(
+    input: &TransitionInput,
+    verify: &mut impl FnMut(&Frame, Hash) -> Result<()>,
+) -> Result<Snapshot> {
     input.policy.validate()?;
     require(
         !input.manifest.frames.is_empty()
@@ -367,21 +380,13 @@ pub fn transition(
         0,
         &mut journal,
         &mut budget,
-        &mut verify,
+        verify,
     )?;
     require(next == input.manifest.frames.len(), "unused frames")?;
     let final_state = journal.snapshot();
-    let statement = Statement {
-        request: input.request.clone(),
-        context: input.context,
-        policy: input.policy,
-        initial_state: input.initial.root(),
-        final_state: final_state.root(),
-        manifest: input.manifest.root(),
-        outcome: input.manifest.frames[0].outcome.clone(),
-    };
-    Ok((statement, final_state))
+    Ok(final_state)
 }
+
 fn run_frame(
     input: &TransitionInput,
     expected: &Request,

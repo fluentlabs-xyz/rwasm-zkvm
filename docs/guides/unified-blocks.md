@@ -69,6 +69,28 @@ separate 32–64 MiB region, and app arenas start at 64 MiB. No kernel allocatio
 can overwrite an app arena or committed input. Guest compilation links no app
 interpreter or deferred proof verifier.
 
+## Commitment hashing
+
+The default kernel uses OpenVM's constrained SHA-256 compression extension rather
+than emulating SHA rounds with RV32 instructions. Domain separators, postcard
+encoding, initial/final state roots, trace commitment and public statement digest
+retain exactly the existing bytes. The host keeps the software reference backend.
+A bounded 512-byte writer streams serialization into the hash without allocating
+a complete serialized copy. The block audit applies all transaction journal checks
+without computing unused standalone transaction statement commitments.
+
+This changes the approved kernel and VM circuit profile, so old receipts require
+the old approved kernel and `UnifiedHashing::SoftwareSha256` profile. The default
+`UnifiedBlockProver` includes the SHA extension. The verifier selects that profile;
+receipts cannot select their own backend or verifying key. The software profile
+is retained for explicit benchmark ablations and rejects native SHA instructions.
+
+`make unified-kernel` also builds software, native-only and hash-conformance kernels.
+The conformance kernel checks independent RustCrypto/NIST reference digests across
+padding, domain, multi-block and streaming-buffer boundaries inside a real proof.
+It is a test kernel, not the default production kernel. See the
+[hashing benchmark](../../benchmarks/hashing/README.md).
+
 ## Capacity and implementation scope
 
 The current main-memory envelope is 512 MiB. The linker rejects overlapping or

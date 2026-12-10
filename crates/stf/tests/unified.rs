@@ -1,10 +1,10 @@
 use anyhow::Result;
 use rwasm_openvm::ModuleCatalog;
-use rwasm_stf::{Cell, Policy, Snapshot, UnifiedBlockProver, UnifiedBlockReceipt};
+use rwasm_stf::{Cell, Policy, Snapshot, UnifiedBlockProver, UnifiedBlockReceipt, UnifiedHashing};
 use rwasm_stf_types::{
-    abi,
-    unified::{transition_block, Transaction},
-    Context, Request,
+    abi, transition,
+    unified::{transition_block, BlockInput, BlockStatement, Transaction},
+    Context, Manifest, Request, TransitionInput,
 };
 use std::{fs, path::PathBuf};
 #[path = "../../../examples/shared-state/src/lib.rs"]
@@ -27,6 +27,49 @@ fn transaction(request: &rwasm_stf::StfRequest, id: u8) -> Transaction {
         context: request.context,
     }
 }
+// Reference the standalone transition route to ensure removing its unused
+// intermediate commitments preserves every field of the final block statement.
+fn check_legacy_block_commitments(input: &BlockInput) -> Result<()> {
+    let mut snapshot = input.initial.clone();
+    let mut outcomes = Vec::new();
+    for tx in &input.transactions {
+        let (statement, next) = transition(
+            &TransitionInput {
+                request: tx.transaction.request.clone(),
+                context: tx.transaction.context,
+                policy: input.policy,
+                initial: snapshot,
+                manifest: Manifest {
+                    frames: tx.frames.clone(),
+                    app_vm_commit: [0; 32],
+                },
+            },
+            |_, _| Ok(()),
+        )
+        .map_err(anyhow::Error::msg)?;
+        outcomes.push(statement.outcome);
+        snapshot = next;
+    }
+    let expected = BlockStatement {
+        block_id: input.block_id,
+        policy: input.policy,
+        initial_state: input.initial.root(),
+        final_state: snapshot.root(),
+        transactions: input
+            .transactions
+            .iter()
+            .map(|t| t.transaction.clone())
+            .collect(),
+        outcomes,
+        trace: rwasm_stf_types::hash(b"rwasm/unified-block/trace/v1\0", &input.transactions),
+    };
+    let (actual, state) = transition_block(input).map_err(anyhow::Error::msg)?;
+    assert_eq!(actual, expected);
+    assert_eq!(actual.digest(), expected.digest());
+    assert_eq!(state, snapshot);
+    Ok(())
+}
+
 fn escaped(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("\\{b:02x}")).collect()
 }
@@ -68,6 +111,7 @@ fn unified_native_switches_preserve_shared_reads_rollback_and_static_context() -
                 }],
             };
             let input = prover.prepare([2; 32], &[tx], &initial)?;
+            check_legacy_block_commitments(&input)?;
             let (statement, snapshot) = transition_block(&input).map_err(anyhow::Error::msg)?;
             assert_eq!(prover.execute_prepared(&input)?, statement.digest());
             if revert || is_static {
@@ -143,6 +187,7 @@ fn unified_block_chains_transactions_and_guest_rejects_coherent_forged_storage()
     }
     transactions[1].request.input[0] = 1;
     let input = prover.prepare([5; 32], &transactions, &Snapshot::default())?;
+    check_legacy_block_commitments(&input)?;
     let (statement, snapshot) = transition_block(&input).map_err(anyhow::Error::msg)?;
     assert_eq!(
         statement
@@ -348,6 +393,7 @@ fn unified_apps_cannot_resume_any_frame_even_with_invalid_pointers() -> Result<(
     let prover =
         UnifiedBlockProver::new(catalog, Default::default(), Policy::default(), &kernel()?)?;
     let input = prover.prepare([8; 32], &[tx], &Snapshot::default())?;
+    check_legacy_block_commitments(&input)?;
     let (statement, snapshot) = transition_block(&input).map_err(anyhow::Error::msg)?;
     assert_eq!(snapshot, Snapshot::default());
     assert_eq!(
@@ -355,5 +401,61 @@ fn unified_apps_cannot_resume_any_frame_even_with_invalid_pointers() -> Result<(
         rwasm_stf_types::abi::ROOT_CALL_ONLY
     );
     assert_eq!(prover.execute_prepared(&input)?, statement.digest());
+    Ok(())
+}
+
+#[test]
+fn unified_native_sha_vectors_are_constrained_in_a_real_proof() -> Result<()> {
+    let (catalog, request, initial) = fixtures::fixture()?;
+    let elf = fs::read(
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../artifacts/stf/hash-conformance.elf"),
+    )?;
+    // A native-SHA guest must fail transpilation on the RV32-only profile, never
+    // silently execute a host hash implementation or accept an unconstrained hint.
+    assert!(UnifiedBlockProver::with_hashing(
+        catalog.clone(),
+        Default::default(),
+        Policy::default(),
+        &elf,
+        None,
+        UnifiedHashing::SoftwareSha256
+    )
+    .is_err());
+    let prover =
+        UnifiedBlockProver::new(catalog.clone(), Default::default(), Policy::default(), &elf)?;
+    let txs = vec![transaction(&request, 0x31)];
+    let (receipt, snapshot, _) = prover.prove([0x32; 32], &txs, &initial)?;
+    let input = &receipt.input;
+    check_legacy_block_commitments(input)?;
+    let profile = prover.execution_profile(input)?;
+    assert!(
+        profile.native_sha256_compressions > 400,
+        "must actually execute the native compression vectors"
+    );
+    assert_eq!(
+        profile.total_instructions,
+        profile.kernel_instructions + profile.app_instructions + profile.switch_instructions
+    );
+    assert_eq!(snapshot.cells[0].value[0], 4);
+    let bytes = receipt.to_bytes()?;
+    let restored = UnifiedBlockReceipt::from_bytes(&bytes)?;
+    let verifier = UnifiedBlockProver::new(catalog, Default::default(), Policy::default(), &elf)?;
+    assert_eq!(
+        verifier.verify([0x32; 32], &txs, initial.root(), &restored)?,
+        receipt.statement
+    );
+    let mut bad = restored.clone();
+    bad.proof[100] ^= 1;
+    assert!(verifier
+        .verify([0x32; 32], &txs, initial.root(), &bad)
+        .is_err());
+    let out =
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../artifacts/unified/hash-conformance");
+    fs::create_dir_all(&out)?;
+    fs::write(out.join("block.proof"), bytes)?;
+    fs::write(
+        out.join("profile.json"),
+        serde_json::to_vec_pretty(&profile)?,
+    )?;
     Ok(())
 }
