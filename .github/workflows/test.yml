@@ -36,7 +36,7 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             target
-          key: rust-check-${{ runner.os }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock', 'examples/hello-world/Cargo.lock', 'examples/apps/guests/Cargo.lock', 'crates/stf/guest/Cargo.lock') }}
+          key: rust-check-${{ runner.os }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock', 'examples/hello-world/Cargo.lock', 'examples/apps/guests/Cargo.lock', 'crates/stf/guest/Cargo.lock', 'crates/stf/unified-guest/Cargo.lock') }}
       - name: Install build prerequisites
         run: |
           sudo apt-get update
@@ -73,7 +73,7 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             target
-          key: rust-proofs-${{ matrix.group }}-${{ runner.os }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock', 'examples/hello-world/Cargo.lock', 'examples/apps/guests/Cargo.lock', 'crates/stf/guest/Cargo.lock') }}
+          key: rust-proofs-${{ matrix.group }}-${{ runner.os }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock', 'examples/hello-world/Cargo.lock', 'examples/apps/guests/Cargo.lock', 'crates/stf/guest/Cargo.lock', 'crates/stf/unified-guest/Cargo.lock') }}
       - name: Install build prerequisites
         run: |
           sudo apt-get update
@@ -92,6 +92,7 @@ jobs:
             artifacts/apps/standard/
             artifacts/stf/tests/
             artifacts/stf/continuations/
+            artifacts/unified/tests/
           if-no-files-found: ignore
           retention-days: 7
 

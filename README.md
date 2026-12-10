@@ -286,7 +286,13 @@ for the full index.
 | `FluentProver` | Rejected | Caller-supplied frame data only | One frame proof |
 | `StatelessProver` | Completed `_exec` calls | None | Host verifies every app proof and links the bundle |
 | `StfProver` | Native yield/resume across approved modules | Account-scoped storage snapshot and rollback journal | Native STF kernel recursively verifies app proofs and checks the transition |
+| `UnifiedBlockProver` | Native context switches inside one execution | Shared journal across transactions and nested rollback | One final proof; trace cuts depend on capacity |
 | `ContinuationStfProver` | Authenticated fragments at every `_exec`; root-only, single-use `_resume` handles | Same storage journal and rollback semantics | One recursive STF proof verifies fragment boundaries and response commitments |
+
+The [block example](examples/block/README.md) links app frames and a native STF audit
+into one execution. Logical `_exec`/root-owned resume switches stay inside the trace;
+physical proof segments are cut only at proving-capacity limits. See the
+[unified block guide](docs/guides/unified-blocks.md) for isolation and current bounds.
 
 The [shared-state example](examples/shared-state/README.md) proves live reads,
 a reverted child write and a committed parent result across three apps. Its native

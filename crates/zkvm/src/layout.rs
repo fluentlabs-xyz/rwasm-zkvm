@@ -80,6 +80,30 @@ impl MemoryLayout {
         self.end = a.end;
         self.validate()
     }
+    /// Compact buffers for a committed unified frame. Return bytes and call tape are
+    /// immutable witness-sized inputs; output retains the verifier's full service capacity.
+    pub(crate) fn add_unified_io(
+        &mut self,
+        input: usize,
+        returns: usize,
+        output: usize,
+        tape: usize,
+    ) -> Result<()> {
+        let mut a = Allocator { end: self.end };
+        self.fluent = Some(FluentLayout {
+            input: a.take(input)?,
+            return_data: a.take(returns)?,
+            output: a.take(output)?,
+            control: a.take(8)?,
+            crypto: a.take(16384)?,
+        });
+        self.exec = Some(ExecLayout {
+            tape: a.take(tape)?,
+            control: a.take(80)?,
+        });
+        self.end = a.end;
+        self.validate()
+    }
     pub(crate) fn add_exec(&mut self) -> Result<()> {
         let mut a = Allocator { end: self.end };
         self.exec = Some(ExecLayout {

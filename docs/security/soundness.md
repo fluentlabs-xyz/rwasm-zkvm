@@ -135,3 +135,27 @@ prover-provided snapshot. Trapping or unsupported initializers retain proved
 execution; metered initialization is never skipped. Register caching and memory
 check elimination preserve the validated program's semantics. See
 [lowering optimizations](../architecture/optimizations.md).
+
+## Unified block execution
+
+The [unified profile](../guides/unified-blocks.md) derives one linked executable
+from approved canonical modules, expected resource limits, a committed block
+witness and the approved native audit kernel. Frame-relative addresses are
+translated using reserved registers; saved registers, resume PCs, call counters,
+response records and expected outcomes remain outside guest linear memory.
+Compiler-generated dispatch checks every frame completion and consumes each call
+in order. Exact output bytes and native status/fuel fields are checked in shared
+proved memory, without separate app-proof obligations.
+
+The native kernel validates the complete ordered storage/rollback and transaction
+trace. Its input is committed initial memory, disjoint from both the bounded root
+heap and app arenas. The final statement uses the domain
+`rwasm/unified-block/statement/v1` and binds expected block/transaction identities,
+context, policy, initial/final state, outcomes and the trace commitment. Verification
+reconstructs this executable and checks one final proof, without executing apps or
+replaying storage. The circuit profile is reusable across linked code images;
+program and initial-memory commitments remain specific to each block witness.
+
+Logical interruptions do not create proof cuts. Physical capacity cuts use OpenVM's
+ordinary PC and memory-root adjacency checks, including while a caller is suspended.
+Compilation/linking and the resulting isolation have not received an independent audit.

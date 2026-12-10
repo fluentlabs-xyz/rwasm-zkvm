@@ -25,7 +25,9 @@ pub use exec::{
     StatelessReceipt, StatelessRequest,
 };
 
-pub use frame::{ConditionalFrame, FrameProver, NativeFrame, NativeFrameEvent};
+pub use frame::{
+    ConditionalFrame, FrameProver, NativeFrame, NativeFrameEvent, UnifiedFrameProgram,
+};
 
 pub use continuation::{
     ContinuationBoundary, ContinuationEvent, ContinuationProgram, ContinuationProver,

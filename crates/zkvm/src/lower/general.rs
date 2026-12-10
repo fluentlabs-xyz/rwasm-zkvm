@@ -632,6 +632,23 @@ pub(super) fn lower(
     inputs: &[u32],
     fuel_limit: u64,
 ) -> Result<LoweredProgram> {
+    lower_placed(program, inputs, fuel_limit, None)
+}
+
+pub(crate) fn lower_placed(
+    program: &RwasmProgram,
+    inputs: &[u32],
+    fuel_limit: u64,
+    placement: Option<super::UnifiedPlacement>,
+) -> Result<LoweredProgram> {
+    let mut reserved = RESERVED.to_vec();
+    if placement.is_some() {
+        ensure!(
+            !program.options.register_ir,
+            "unified register IR is not enabled"
+        );
+        reserved.extend([super::UNIFIED_ADDRESS, super::UNIFIED_BASE]);
+    }
     let mut g = General {
         ir_plan: register_ir::Plan::build(program),
         ir_active: None,
@@ -639,13 +656,14 @@ pub(super) fn lower(
         ir_fixups: vec![],
         ir_edges: vec![],
         l: Lowerer {
-            exe: VmExe::new(Program::new_empty(0)),
+            unified: placement,
+            exe: VmExe::new(Program::new_empty(placement.map_or(0, |p| p.code))),
             limits: program.limits,
             stack: Vec::new(),
             scratch: Vec::new(),
             peak: 0,
             exits: Vec::new(),
-            reserved: RESERVED.to_vec(),
+            reserved,
             fuel_metering: program.options.fuel_metering,
             constants: BTreeMap::new(),
             checked_addresses: BTreeMap::new(),
@@ -672,6 +690,9 @@ pub(super) fn lower(
         fluent_finishes: Vec::new(),
         routines: BTreeMap::new(),
     };
+    if let Some(p) = placement {
+        g.l.constant(super::UNIFIED_BASE, p.memory)?;
+    }
     let initial = initialization::evaluate(program);
     // Everything that depends on the invocation is committed initial memory. The instructions
     // emitted below depend on the module, its entrypoint and the resource policy alone.
@@ -1026,7 +1047,8 @@ pub(super) fn lower(
             g.stack_high = 0;
             g.stack_low = 0;
             g.cache_enabled = false;
-            g.l.reserved.truncate(RESERVED.len());
+            g.l.reserved
+                .truncate(RESERVED.len() + if placement.is_some() { 2 } else { 0 });
         }
     }
     g.flush_cache()?;
@@ -1102,7 +1124,8 @@ pub(super) fn lower(
         g.l.patch_branch(at, target)?;
     }
     for (at, target) in g.address_fixups {
-        let address = *g.pcs.get(target).context("invalid canonical target")? as u32 * 4;
+        let address = g.l.exe.program.pc_base
+            + *g.pcs.get(target).context("invalid canonical target")? as u32 * 4;
         let instructions = &mut g.l.exe.program.instructions_and_debug_infos;
         instructions[at].as_mut().unwrap().0.c = F::new(address >> 12);
         instructions[at + 1].as_mut().unwrap().0.c = F::new(address & 0xfff);
@@ -1127,7 +1150,11 @@ pub(super) fn lower(
         .enumerate()
         .filter(|(pc, _)| !program.options.optimize_memory || referenced.contains(pc))
     {
-        for (i, byte) in (at as u32 * 4).to_le_bytes().into_iter().enumerate() {
+        for (i, byte) in (g.l.exe.program.pc_base + at as u32 * 4)
+            .to_le_bytes()
+            .into_iter()
+            .enumerate()
+        {
             g.l.exe
                 .init_memory
                 .insert((2, g.layout.pcs.base + pc as u32 * 4 + i as u32), byte);

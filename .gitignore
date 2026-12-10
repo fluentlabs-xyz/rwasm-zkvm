@@ -15,3 +15,7 @@
 
 /benchmarks/stf-emulation/sp1/*/target/
 /benchmarks/stf-emulation/__pycache__/
+
+/benchmarks/unified/__pycache__/
+
+/crates/stf/unified-guest/target/

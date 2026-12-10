@@ -266,6 +266,15 @@ impl General {
         self.l.reveal(code, 24);
         let len = self.absolute_load(f.control.base)?;
         self.l.reveal(len, 28);
+        if self.l.unified.is_some() {
+            // The unified switch checks exact output bytes in the same memory argument.
+            // No cross-proof output digest or public-value opening is necessary here.
+            self.l.emit(Instruction {
+                opcode: SystemOpcode::TERMINATE.global_opcode(),
+                ..Default::default()
+            });
+            return Ok(());
+        }
         if self.specialize_empty_output {
             let nonempty = if self.output_always_empty {
                 self.budget_exits.push(self.l.branch(Branch::BNE, len, 0));

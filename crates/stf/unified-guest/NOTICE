@@ -1,0 +1,3 @@
+memcpy.s and memset.s are from OpenVM, revision
+05f3b73e7294fbb6d38155abafc98f1fe2bcfb73, under Apache-2.0/MIT.
+The guest uses its own bounded root allocator and startup to reserve application arenas.

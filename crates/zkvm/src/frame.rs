@@ -93,7 +93,19 @@ impl NativeFrame {
     }
 }
 
+/// A compiler-derived, relocatable native frame. Only a unified composition which
+/// authenticates all external responses may accept this conditional execution.
+pub struct UnifiedFrameProgram {
+    pub executable: VmExe<F>,
+    pub yields: Vec<(usize, usize)>,
+    pub memory_base: u32,
+    pub memory_bytes: u32,
+    pub journal_address: u32,
+    pub output_address: u32,
+}
+
 pub struct FrameProver {
+    unified_profile: bool,
     inner: FluentProver,
     limits: StatelessLimits,
     config: Rv32ImConfig,
@@ -110,10 +122,17 @@ impl FrameProver {
             .config()
             .clone();
         Ok(Self {
+            unified_profile: false,
             inner,
             limits,
             config,
         })
+    }
+    /// Native discovery for unified execution, admitting `_resume` only as RootCallOnly.
+    pub fn new_unified(limits: StatelessLimits) -> Result<Self> {
+        let mut prover = Self::new(limits)?;
+        prover.unified_profile = true;
+        Ok(prover)
     }
     pub fn compile(
         &self,
@@ -121,7 +140,11 @@ impl FrameProver {
         request: &StatelessRequest,
         calls: Vec<FrameCall>,
     ) -> Result<ConditionalFrame> {
-        let program = catalog.compile(request, self.limits, calls)?;
+        let program = if self.unified_profile {
+            catalog.compile_unified(request, self.limits, calls)?
+        } else {
+            catalog.compile(request, self.limits, calls)?
+        };
         ensure!(
             program.input_count == 0,
             "STF entries take their input through the SDK byte buffer"
@@ -129,6 +152,83 @@ impl FrameProver {
         Ok(ConditionalFrame {
             program,
             request: request.clone(),
+        })
+    }
+    /// Lower an isolated frame into a shared native memory/program image. No execution or
+    /// operand evaluation is performed by this compiler; the verifier rebuilds this image.
+    pub fn unified_program(
+        &self,
+        catalog: &ModuleCatalog,
+        request: &StatelessRequest,
+        calls: Vec<FrameCall>,
+        memory_base: u32,
+        code_base: u32,
+    ) -> Result<UnifiedFrameProgram> {
+        let mut program = catalog.compile_unified(request, self.limits, calls)?;
+        let mut physical = program.limits;
+        // With no body memory.grow, the compiler-generated initializer is the only grow.
+        // Its declared initial size is known; retain the original semantic/fuel policy.
+        if !program.module.code_section[program.module.source_pc as usize..]
+            .iter()
+            .any(|op| matches!(op, rwasm::Opcode::MemoryGrow))
+        {
+            physical.max_memory_pages =
+                (program.memory.as_ref().map_or(0, Vec::len) / 65536) as u32;
+        }
+        let calls = program.exec.as_ref().unwrap();
+        let tape = encode_calls(calls)?;
+        let context = program.fluent.as_ref().unwrap();
+        let returns = calls
+            .iter()
+            .map(|c| c.outcome.output.len())
+            .max()
+            .unwrap_or(0);
+        let mut layout = crate::layout::MemoryLayout::new(&program.module, physical)?;
+        layout.add_unified_io(
+            context.input.len(),
+            returns,
+            context.max_output_bytes as usize,
+            tape.len(),
+        )?;
+        ensure!(
+            memory_base.is_multiple_of(4) && code_base.is_multiple_of(4),
+            "unaligned unified placement"
+        );
+        ensure!(
+            memory_base
+                .checked_add(layout.end)
+                .is_some_and(|end| end <= crate::layout::ADDRESS_SPACE_BYTES),
+            "unified frame exceeds native memory capacity"
+        );
+        let memory_bytes = layout.end;
+        let output_address = memory_base + layout.fluent.as_ref().unwrap().output.base;
+        program.layout = layout;
+        let mut lowered = crate::lower::general::lower_placed(
+            &program,
+            &[],
+            request.fuel_limit,
+            Some(crate::lower::UnifiedPlacement {
+                memory: memory_base,
+                code: code_base,
+            }),
+        )?;
+        lowered.exe.pc_start = code_base;
+        lowered.exe.init_memory = lowered
+            .exe
+            .init_memory
+            .into_iter()
+            .map(|((space, ptr), value)| {
+                assert_eq!(space, 2);
+                ((space, memory_base + ptr), value)
+            })
+            .collect();
+        Ok(UnifiedFrameProgram {
+            executable: lowered.exe,
+            yields: lowered.exec_yields,
+            memory_base,
+            memory_bytes,
+            journal_address: memory_base + crate::lower::UNIFIED_JOURNAL,
+            output_address,
         })
     }
     pub fn config(&self) -> Rv32ImConfig {
@@ -278,6 +378,67 @@ fn read_bytes(state: &VmState<F>, address: u32, len: u32) -> Vec<u8> {
 fn write<const N: usize>(state: &mut VmState<F>, address: u32, bytes: [u8; N]) {
     // SAFETY: only bounded, host-owned transcript/control regions are modified for discovery.
     unsafe { state.memory.write::<u8, N>(2, address, bytes) }
+}
+
+#[cfg(test)]
+mod unified_tests {
+    use super::*;
+    #[test]
+    fn relocated_frames_match_canonical_calls_tables_signed_loads_growth_crypto_and_traps(
+    ) -> Result<()> {
+        let bodies = [
+            r#"(module
+              (import "fluentbase_v1preview" "_write" (func $write (param i32 i32)))
+              (memory 1) (global $g (mut i32) (i32.const 7))
+              (type $t (func (param i32) (result i32))) (table 1 funcref) (elem (i32.const 0) $inc)
+              (func $inc (param i32) (result i32) local.get 0 global.get $g i32.add)
+              (func (export "main")
+                i32.const 100 i32.const 41 i32.const 0 call_indirect (type $t) i32.store
+                i32.const 1 memory.grow drop
+                i32.const 65537 i32.const -1 i32.store16
+                i32.const 104 i32.const 65537 i32.load16_s i32.store
+                i32.const 100 i32.const 8 call $write))"#,
+            r#"(module
+              (import "fluentbase_v1preview" "_write" (func $write (param i32 i32)))
+              (import "fluentbase_v1preview" "_sha256" (func $hash (param i32 i32 i32)))
+              (memory 1) (data (i32.const 0) "abc")
+              (func (export "main") i32.const 0 i32.const 3 i32.const 128 call $hash i32.const 128 i32.const 32 call $write))"#,
+            r#"(module (memory 1) (func (export "main") i32.const -65536 i32.const 1 i32.store))"#,
+        ];
+        let prover = FrameProver::new(Default::default())?;
+        for body in bodies {
+            let mut catalog = ModuleCatalog::default();
+            let hash = catalog.insert(&wat::parse_str(body)?, &[(0, "main")])?;
+            let request = StatelessRequest {
+                code_hash: hash,
+                input: vec![],
+                state: 0,
+                fuel_limit: 500_000,
+            };
+            let reference = catalog
+                .compile(&request, StatelessLimits::default(), vec![])?
+                .execute_fluent_reference(&[], request.fuel_limit)?;
+            let program =
+                prover.unified_program(&catalog, &request, vec![], 128 * 1024 * 1024, 0x10000)?;
+            let vm = prover.inner.inner.vm.as_ref().unwrap();
+            let state = vm
+                .interpreter(&program.executable)?
+                .execute(Vec::<Vec<F>>::new(), None)?;
+            let output = read_bytes(
+                &state,
+                program.output_address,
+                reference.output.len() as u32,
+            );
+            assert_eq!(output, reference.output);
+            let mut values = read::<64>(&state, 2, program.journal_address);
+            values[32..].copy_from_slice(&crate::syscall::keccak256(&output));
+            assert_eq!(
+                crate::proof::decode_fluent(&values.map(F::from_u8), output)?,
+                reference
+            );
+        }
+        Ok(())
+    }
 }
 
 #[cfg(test)]

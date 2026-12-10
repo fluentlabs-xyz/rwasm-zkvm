@@ -841,6 +841,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "block-example"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "rwasm-openvm",
+ "rwasm-stf",
+ "rwasm-stf-types",
+ "serde_json",
+ "shared-state",
+]
+
+[[package]]
 name = "bls12_381"
 version = "0.7.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5898,6 +5910,7 @@ dependencies = [
  "openvm-instructions",
  "openvm-recursion-circuit",
  "openvm-rv32im-circuit",
+ "openvm-rv32im-transpiler",
  "openvm-sdk",
  "openvm-sdk-config",
  "openvm-stark-backend",

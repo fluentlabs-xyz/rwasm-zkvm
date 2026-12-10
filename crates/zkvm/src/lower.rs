@@ -117,6 +117,7 @@ pub(crate) struct LoweredProgram {
 /// Stack locations are resolved statically to physical RV32 registers, preserving live aliases.
 /// No input-dependent computation is evaluated by the lowerer.
 struct Lowerer {
+    unified: Option<UnifiedPlacement>,
     exe: VmExe<F>,
     limits: ResourceLimits,
     stack: Vec<u32>,
@@ -130,6 +131,17 @@ struct Lowerer {
     minimum_memory: u64,
     memory_optimizations: bool,
 }
+
+/// Relocatable app lowering for one shared native execution. The two reserved registers
+/// cannot be selected by guest lowering; all main-memory accesses add the frame base.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct UnifiedPlacement {
+    pub memory: u32,
+    pub code: u32,
+}
+pub(crate) const UNIFIED_BASE: u32 = 124;
+pub(crate) const UNIFIED_ADDRESS: u32 = 120;
+pub(crate) const UNIFIED_JOURNAL: u32 = 0x6000;
 
 struct TrapExit {
     branches: Vec<usize>,
@@ -315,7 +327,36 @@ impl Lowerer {
         Ok(self.stack.len() - depth)
     }
 
-    fn emit(&mut self, instruction: Instruction<F>) {
+    fn emit(&mut self, mut instruction: Instruction<F>) {
+        if self.unified.is_some()
+            && [
+                Rv32LoadStoreOpcode::LOADW,
+                Rv32LoadStoreOpcode::LOADBU,
+                Rv32LoadStoreOpcode::LOADHU,
+                Rv32LoadStoreOpcode::STOREW,
+                Rv32LoadStoreOpcode::STOREH,
+                Rv32LoadStoreOpcode::STOREB,
+                Rv32LoadStoreOpcode::LOADB,
+                Rv32LoadStoreOpcode::LOADH,
+            ]
+            .iter()
+            .any(|op| instruction.opcode == op.global_opcode())
+            && instruction.e == F::new(2)
+        {
+            // The original pointer remains frame-relative, including private stack and table
+            // pointers. Only this adapter address reaches the shared memory bus.
+            self.exe.program.push_instruction(Instruction::from_usize(
+                BaseAluOpcode::ADD.global_opcode(),
+                [
+                    UNIFIED_ADDRESS as usize,
+                    instruction.b.as_canonical_u32() as usize,
+                    UNIFIED_BASE as usize,
+                    1,
+                    1,
+                ],
+            ));
+            instruction.b = F::new(UNIFIED_ADDRESS);
+        }
         self.exe.program.push_instruction(instruction);
     }
 
@@ -359,6 +400,15 @@ impl Lowerer {
     }
 
     fn reveal(&mut self, source: u32, offset: usize) {
+        if self.unified.is_some() {
+            self.memory_instruction(
+                Rv32LoadStoreOpcode::STOREW,
+                source,
+                0,
+                UNIFIED_JOURNAL + offset as u32,
+            );
+            return;
+        }
         // STOREW into OpenVM's authenticated public-value address space. Register zero
         // is initialized to zero and is never written by this lowering.
         self.emit(Instruction::from_usize(
@@ -489,6 +539,7 @@ pub(crate) fn lower(
 
 fn lower_static(program: &RwasmProgram, inputs: &[u32], fuel_limit: u64) -> Result<LoweredProgram> {
     let mut lowerer = Lowerer {
+        unified: None,
         exe: VmExe::new(Program::new_empty(0)),
         limits: program.limits,
         stack: Vec::new(),

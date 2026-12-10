@@ -7,6 +7,7 @@ use sha2::{Digest, Sha256};
 use tiny_keccak::{Hasher, Keccak};
 
 pub mod continuation;
+pub mod unified;
 
 pub type Hash = [u8; 32];
 pub type Address = [u8; 20];

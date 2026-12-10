@@ -64,6 +64,18 @@ impl ModuleCatalog {
     ) -> Result<RwasmProgram> {
         self.compile_profile(request, limits, calls, false)
     }
+    pub(crate) fn compile_unified(
+        &self,
+        request: &Request,
+        limits: StatelessLimits,
+        calls: Vec<Call>,
+    ) -> Result<RwasmProgram> {
+        // Admit the root-only _resume import while retaining the response-record lowering
+        // used by native witness discovery and the unified compiler.
+        let mut program = self.compile_profile(request, limits, calls, true)?;
+        program.continuations = false;
+        Ok(program)
+    }
     pub(crate) fn compile_continuation(
         &self,
         request: &Request,

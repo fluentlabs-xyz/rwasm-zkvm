@@ -3,7 +3,7 @@ BENCH_THREADS ?= 8
 POWDR_CHECKOUT ?= artifacts/powdr-app/source
 SP1_STF_TARGET_DIR ?= $(CURDIR)/benchmarks/stf-emulation/sp1/host/target
 BENCH_ARGS ?=
-.PHONY: help build clippy fmt check docs install test test-fast test-proofs check-test-groups fuzz demo bench bench-count bench-general bench-compare bench-app build-bench-app build-bench-openvm build-bench-powdr build-bench-opt bench-opt build-bench-fib32 bench-fib32 e2e e2e-full capacity crypto-full hello-world examples examples-full shared-state stf-kernel bench-continuations build-stf-emulation bench-stf-emulation
+.PHONY: help build clippy fmt check docs install test test-fast test-proofs check-test-groups fuzz demo bench bench-count bench-general bench-compare bench-app build-bench-app build-bench-openvm build-bench-powdr build-bench-opt bench-opt build-bench-fib32 bench-fib32 e2e e2e-full capacity crypto-full hello-world examples examples-full shared-state stf-kernel bench-continuations build-stf-emulation bench-stf-emulation unified-kernel bench-unified build-bench-unified
 
 help:
 	@echo "rWasm zkVM"
@@ -19,6 +19,7 @@ help:
 	@echo "  make bench-general  General-path proof measurements"
 	@echo "  make bench-opt      Chess optimization ablations, with fresh verification"
 	@echo "  make bench-stf-emulation Native OpenVM aggregation vs SP1 RV32 interpreter"
+	@echo "  make bench-unified  Unified native blocks vs fragment composition and SP1"
 	@echo "  make bench-continuations  Matched A -> B -> C with authenticated interruptions"
 	@echo "  make bench-fib32    Pure 32-bit Fibonacci, IR/native/powdr comparison"
 	@echo "  make bench-app      Same chess app: rWasm, native OpenVM, SP1 and powdr-wasm"
@@ -35,6 +36,7 @@ clippy:
 fmt:
 	cargo fmt --all --check
 	cargo fmt --manifest-path crates/stf/guest/Cargo.toml --check
+	cargo fmt --manifest-path crates/stf/unified-guest/Cargo.toml --check
 	cargo fmt --manifest-path examples/hello-world/Cargo.toml --check
 	cargo fmt --manifest-path examples/apps/guests/Cargo.toml --all --check
 	cargo fmt --manifest-path benchmarks/openvm-app/program/Cargo.toml --check
@@ -53,7 +55,7 @@ docs:
 install:
 	cargo install --locked --path crates/cli
 
-test: stf-kernel
+test: stf-kernel unified-kernel
 	cargo test --release --locked --workspace --all-targets
 
 FAST_TESTS := fuzz memory crypto_mixed
@@ -65,7 +67,7 @@ PROOF_TESTS_state := store i64 capacity capacity_cli
 PROOF_TESTS_wasm := wasm_e2e wasm_cli_e2e
 PROOF_TESTS_syscalls := syscall syscall_cli hello_world exec continuation
 PROOF_TESTS_crypto := crypto
-PROOF_TESTS_stf := stf_execution stf_proof continuations
+PROOF_TESTS_stf := stf_execution stf_proof continuations unified
 PROOF_GROUPS := core state wasm syscalls crypto apps stf
 PROOF_PACKAGES_core := -p rwasm-openvm --lib
 PROOF_PACKAGES_state := -p rwasm-openvm -p rwasm-openvm-cli
@@ -74,7 +76,7 @@ PROOF_PACKAGES_syscalls := -p rwasm-openvm -p rwasm-openvm-cli
 PROOF_PACKAGES_crypto := -p rwasm-openvm
 PROOF_PACKAGES_stf := -p rwasm-stf -p rwasm-stf-types --lib
 
-test-proofs: $(if $(filter stf,$(GROUP)),stf-kernel,)
+test-proofs: $(if $(filter stf,$(GROUP)),stf-kernel unified-kernel,)
 ifeq ($(GROUP),apps)
 	$(MAKE) -C examples test
 else ifneq ($(filter $(GROUP),$(PROOF_GROUPS)),)
@@ -192,3 +194,14 @@ build-stf-emulation: stf-kernel
 
 bench-stf-emulation: build-stf-emulation
 	python3 benchmarks/stf-emulation/run.py --threads $(BENCH_THREADS) --sp1-binary $(SP1_STF_TARGET_DIR)/release/stf-sp1-emulation-host $(BENCH_ARGS)
+
+# One native execution across app switches; only capacity limits split proofs.
+unified-kernel:
+	cargo build --release --locked -p rwasm-stf --bin build-unified
+	target/release/build-unified
+
+build-bench-unified: unified-kernel build-stf-emulation
+	cargo build --release --locked -p block-example
+
+bench-unified: build-bench-unified
+	python3 benchmarks/unified/run.py --threads $(BENCH_THREADS) --sp1-binary $(SP1_STF_TARGET_DIR)/release/stf-sp1-emulation-host $(BENCH_ARGS)

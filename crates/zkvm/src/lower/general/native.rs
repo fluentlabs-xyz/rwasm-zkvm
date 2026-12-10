@@ -101,7 +101,7 @@ impl General {
         self.put(return_cell, ret)?;
         let jump = self.l.branch(Branch::BEQ, 0, 0);
         self.l.patch_branch(jump, entry)?;
-        let return_pc = self.l.exe.program.len() as u32 * 4;
+        let return_pc = self.l.exe.program.pc_base + self.l.exe.program.len() as u32 * 4;
         self.l.exe.program.instructions_and_debug_infos[high]
             .as_mut()
             .unwrap()

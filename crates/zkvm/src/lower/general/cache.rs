@@ -62,7 +62,9 @@ pub(super) fn leaders(program: &RwasmProgram) -> Vec<bool> {
 
 impl General {
     fn pins(&mut self) {
-        self.l.reserved.truncate(RESERVED.len());
+        self.l
+            .reserved
+            .truncate(RESERVED.len() + if self.l.unified.is_some() { 2 } else { 0 });
         self.l.reserved.extend(self.cache.iter().map(|e| e.value));
     }
 

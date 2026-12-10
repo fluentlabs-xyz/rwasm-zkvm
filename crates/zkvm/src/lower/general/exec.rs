@@ -100,7 +100,12 @@ impl General {
             self.guest_range(ptr, len)?;
         }
         self.l.scratch.clear();
-        if continuation {
+        if self.l.unified.is_some() {
+            // A logical yield is a normal proved branch into the root-owned switch stub.
+            // It never stops OpenVM execution or creates a proof boundary.
+            let at = self.l.branch(Branch::BEQ, 0, 0);
+            self.exec_yields.push((at, at + 1));
+        } else if continuation {
             self.continuation_request()?;
             self.l.scratch.clear();
             let nop = self.tmp(None)?;

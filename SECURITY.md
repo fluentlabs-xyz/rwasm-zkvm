@@ -28,5 +28,13 @@ require verification of the entire proof bundle against an independently supplie
 module catalog; a conditional caller proof alone does not authenticate its children.
 Never substitute interpreter execution or a mock constraint check for successful cryptographic verification.
 
+The [unified block profile](docs/guides/unified-blocks.md) additionally trusts the
+verifier's deterministic native linker and frame-address translation. One combined
+proof authenticates app computations, protected switch state and the native STF
+audit. Witnessed response records gain validity only through these constraints;
+host discovery is not an authority. Capacity segments must preserve the complete
+global memory root and PC. This profile remains unaudited and uses the same bounded
+snapshot/state and external transaction-authentication scope as the STF kernel.
+
 Report suspected vulnerabilities privately to the repository maintainers through
 an existing private contact before sharing exploit details in public issues.
