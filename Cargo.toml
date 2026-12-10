@@ -1,7 +1,7 @@
 [workspace]
-members = ["crates/zkvm", "crates/cli", "benchmarks/native", "benchmarks/continuations", "benchmarks/stf-emulation/runtime", "benchmarks/stf-emulation/native", "benchmarks/stf-emulation/openvm/host", "examples/apps", "examples/nested-exec", "crates/continuation-verifier", "crates/stf-types", "crates/stf", "examples/shared-state", "examples/block"]
+members = ["crates/zkvm", "crates/cli", "benchmarks/native", "benchmarks/continuations", "benchmarks/stf-emulation/runtime", "benchmarks/stf-emulation/native", "benchmarks/stf-emulation/openvm/host", "benchmarks/stf-emulation/wasm/host", "examples/apps", "examples/nested-exec", "crates/continuation-verifier", "crates/stf-types", "crates/stf", "examples/shared-state", "examples/block"]
 default-members = ["crates/zkvm", "crates/cli"]
-exclude = ["benchmarks/stf-emulation/openvm/program", "crates/stf/unified-guest", "benchmarks/stf-emulation/sp1/host", "benchmarks/stf-emulation/sp1/program", "vendor/openvm-circuit", "crates/stf/guest", "examples/apps/guests", "examples/hello-world", "benchmarks/sp1/program", "benchmarks/sp1/host", "benchmarks/sp1-app/host", "benchmarks/sp1-app/program", "benchmarks/openvm-app/program", "benchmarks/powdr-app/program", "benchmarks/fib32/openvm"]
+exclude = ["benchmarks/stf-emulation/wasm/program", "benchmarks/stf-emulation/openvm/program", "crates/stf/unified-guest", "benchmarks/stf-emulation/sp1/host", "benchmarks/stf-emulation/sp1/program", "vendor/openvm-circuit", "crates/stf/guest", "examples/apps/guests", "examples/hello-world", "benchmarks/sp1/program", "benchmarks/sp1/host", "benchmarks/sp1-app/host", "benchmarks/sp1-app/program", "benchmarks/openvm-app/program", "benchmarks/powdr-app/program", "benchmarks/fib32/openvm"]
 resolver = "2"
 
 [workspace.package]

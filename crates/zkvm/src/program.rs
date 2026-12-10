@@ -48,6 +48,20 @@ pub(crate) fn compilation_config(entrypoint: &str, limits: ResourceLimits) -> Co
 }
 
 impl RwasmProgram {
+    /// Lower this validated invocation to an OpenVM executable, without running the guest.
+    ///
+    /// This supports SDK execution and recursive compression of standalone rWasm programs.
+    /// Use an RV32I/M/IO circuit with 32 public bytes for pure programs, or 64 for the SDK
+    /// ABI. Verification must rebuild this executable from the approved Wasm, compilation
+    /// policy and expected invocation; a prover-supplied executable is not a code identity.
+    pub fn executable(
+        &self,
+        inputs: &[u32],
+        fuel_limit: u64,
+    ) -> Result<openvm_instructions::exe::VmExe<openvm_stark_sdk::p3_baby_bear::BabyBear>> {
+        Ok(crate::lower::lower(self, inputs, fuel_limit)?.exe)
+    }
+
     /// Metered SDK ABI profile with a committed fresh-frame context. This is not
     /// the unmetered system-runtime profile or a state-transition proof.
     pub fn compile_fluent(

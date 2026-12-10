@@ -45,7 +45,7 @@ impl Output {
         hash(b"rwasm/stf/emulation-comparison/v1\0", self)
     }
 }
-/// These artifacts must be compiled/approved before embedding them in the SP1 ELF.
+/// These artifacts must be compiled/approved before embedding them in a proving guest.
 #[derive(Clone)]
 pub struct Program {
     pub code_hash: Hash,

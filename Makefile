@@ -3,7 +3,7 @@ BENCH_THREADS ?= 8
 POWDR_CHECKOUT ?= artifacts/powdr-app/source
 SP1_STF_TARGET_DIR ?= $(CURDIR)/benchmarks/stf-emulation/sp1/host/target
 BENCH_ARGS ?=
-.PHONY: help build clippy fmt check docs install test test-fast test-proofs check-test-groups fuzz demo bench bench-count bench-general bench-compare bench-app build-bench-app build-bench-openvm build-bench-powdr build-bench-opt bench-opt build-bench-fib32 bench-fib32 e2e e2e-full capacity crypto-full hello-world examples examples-full shared-state stf-kernel bench-continuations build-stf-emulation bench-stf-emulation unified-kernel bench-unified build-bench-unified bench-hashing build-stf-openvm-emulation bench-interpreters
+.PHONY: help build clippy fmt check docs install test test-fast test-proofs check-test-groups fuzz demo bench bench-count bench-general bench-compare bench-app build-bench-app build-bench-openvm build-bench-powdr build-bench-opt bench-opt build-bench-fib32 bench-fib32 e2e e2e-full capacity crypto-full hello-world examples examples-full shared-state stf-kernel bench-continuations build-stf-emulation bench-stf-emulation unified-kernel bench-unified build-bench-unified bench-hashing build-stf-openvm-emulation build-stf-rwasm-emulation bench-interpreters
 
 help:
 	@echo "rWasm zkVM"
@@ -20,7 +20,7 @@ help:
 	@echo "  make bench-opt      Chess optimization ablations, with fresh verification"
 	@echo "  make bench-stf-emulation Native OpenVM aggregation vs SP1 RV32 interpreter"
 	@echo "  make bench-hashing  SHA acceleration ablations with real block proofs"
-	@echo "  make bench-interpreters Native OpenVM vs RV32 interpretation on OpenVM/SP1"
+	@echo "  make bench-interpreters Native switches vs interpretation on rWasm, SP1 and OpenVM"
 	@echo "  make bench-unified  Unified native blocks vs fragment composition and SP1"
 	@echo "  make bench-continuations  Matched A -> B -> C with authenticated interruptions"
 	@echo "  make bench-fib32    Pure 32-bit Fibonacci, IR/native/powdr comparison"
@@ -45,6 +45,7 @@ fmt:
 	cargo fmt --manifest-path benchmarks/powdr-app/program/Cargo.toml --check
 	cargo fmt --manifest-path benchmarks/fib32/openvm/Cargo.toml --check
 	cargo fmt --manifest-path benchmarks/stf-emulation/openvm/program/Cargo.toml --check
+	cargo fmt --manifest-path benchmarks/stf-emulation/wasm/program/Cargo.toml --check
 	cargo fmt --manifest-path benchmarks/stf-emulation/sp1/program/Cargo.toml --check
 	cargo fmt --manifest-path benchmarks/stf-emulation/sp1/host/Cargo.toml --check
 	rustfmt --edition 2024 --check benchmarks/powdr-app/adapter.rs
@@ -218,6 +219,12 @@ build-stf-openvm-emulation:
 	target/release/stf-native-comparison prepare artifacts/stf/continuation.elf artifacts/stf-emulation/fixture
 	target/release/build-stf-openvm
 
-bench-interpreters: unified-kernel build-stf-openvm-emulation build-stf-emulation
+build-stf-rwasm-emulation:
+	cargo build --release --locked -p stf-native-comparison -p stf-rwasm-emulation-host
+	target/release/stf-native-comparison prepare artifacts/stf/continuation.elf artifacts/stf-emulation/fixture
+	cargo build --release --locked --target wasm32-unknown-unknown --manifest-path benchmarks/stf-emulation/wasm/program/Cargo.toml --target-dir target/stf-rwasm-emulation
+	cp target/stf-rwasm-emulation/wasm32-unknown-unknown/release/stf_rwasm_emulation_program.wasm artifacts/stf-emulation/emulation.wasm
+
+bench-interpreters: unified-kernel build-stf-openvm-emulation build-stf-rwasm-emulation build-stf-emulation
 	cargo build --release --locked -p block-example
 	python3 benchmarks/stf-emulation/compare-vms.py --threads $(BENCH_THREADS) --sp1-binary $(SP1_STF_TARGET_DIR)/release/stf-sp1-emulation-host $(BENCH_ARGS)

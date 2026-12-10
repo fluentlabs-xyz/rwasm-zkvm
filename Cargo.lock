@@ -6495,6 +6495,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "stf-rwasm-emulation-host"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "openvm-circuit",
+ "openvm-sdk",
+ "openvm-sdk-config",
+ "openvm-stark-backend",
+ "openvm-stark-sdk",
+ "openvm-verify-stark-host",
+ "postcard",
+ "rwasm-openvm",
+ "serde_json",
+ "stf-emulation",
+ "tiny-keccak",
+]
+
+[[package]]
 name = "streebog"
 version = "0.10.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"

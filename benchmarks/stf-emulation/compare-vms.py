@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Matched A -> B -> C: native OpenVM and the same RV32 interpreter on OpenVM/SP1."""
+"""Matched A -> B -> C: native context switches and one interpreter on rWasm/OpenVM/SP1."""
 import argparse
 import datetime
 import hashlib
@@ -27,6 +27,7 @@ def main():
     parser.add_argument('--output', type=Path)
     parser.add_argument('--threads', type=int, default=8)
     parser.add_argument('--samples', type=int, default=3)
+    parser.add_argument('--software-control', action='store_true', help='also measure native software SHA')
     parser.add_argument('--sp1-binary', type=Path, default=ROOT/'benchmarks/stf-emulation/sp1/host/target/release/stf-sp1-emulation-host')
     args = parser.parse_args()
     assert args.threads > 0 and args.samples > 0
@@ -34,10 +35,13 @@ def main():
     out = (args.output or ROOT/'artifacts/stf-emulation'/stamp.strftime('interpreters-%Y%m%dT%H%M%SZ')).resolve()
     out.mkdir(parents=True, exist_ok=True)
     assert not any(out.iterdir()), 'output directory must be empty'
-    binaries = {'native': ROOT/'target/release/block-example', 'openvm-rv32': ROOT/'target/release/stf-openvm-emulation-host', 'sp1-rv32': args.sp1_binary.resolve()}
-    elfs = {'native': ROOT/'artifacts/stf/unified.elf', 'native-software': ROOT/'artifacts/stf/unified-software.elf', 'openvm-rv32': ROOT/'artifacts/stf-emulation/emulation-openvm-rv32.elf', 'sp1-rv32': ROOT/'artifacts/stf-emulation/emulation-rv32.elf'}
-    for name, source in elfs.items():
-        shutil.copyfile(source, out/(name+'.elf'))
+    binaries = {'native': ROOT/'target/release/block-example', 'rwasm-over-rwasm': ROOT/'target/release/stf-rwasm-emulation-host', 'openvm-rv32': ROOT/'target/release/stf-openvm-emulation-host', 'sp1-rv32': args.sp1_binary.resolve()}
+    sources = {'native': ROOT/'artifacts/stf/unified.elf', 'rwasm-over-rwasm': ROOT/'artifacts/stf-emulation/emulation.wasm', 'sp1-rv32': ROOT/'artifacts/stf-emulation/emulation-rv32.elf', 'openvm-rv32': ROOT/'artifacts/stf-emulation/emulation-openvm-rv32.elf'}
+    if args.software_control:
+        sources['native-software'] = ROOT/'artifacts/stf/unified-software.elf'
+    guests = {name: out/(name+source.suffix) for name, source in sources.items()}
+    for name, source in sources.items():
+        shutil.copyfile(source, guests[name])
     fixture = ROOT/'artifacts/stf-emulation/fixture'
     shutil.copytree(fixture, out/'fixture')
     expected = read(fixture/'expected.json')
@@ -57,7 +61,7 @@ def main():
                    'source_archive_sha256': sha(out/'source.tar.gz'), 'threads': args.threads, 'samples_per_profile': args.samples,
                    'device': 'CPU', 'rustc': command('rustc', '-vV'), 'timing': 'sequential fresh processes, full compressed proving plus verification; setup/keygen and execution diagnostics separate',
                    'binaries': {name: {'sha256': sha(path), 'format': command('file', '-b', str(path))} for name, path in binaries.items()},
-                   'elfs': {name: sha(out/(name+'.elf')) for name in elfs},
+                   'guests': {name: {'sha256': sha(path), 'filename': path.name} for name, path in guests.items()},
                    'canonical_programs': read(fixture/'programs.json')}
     (out/'environment.json').write_text(json.dumps(environment, indent=2)+'\n')
     env = dict(os.environ, RUSTC_WRAPPER='', RAYON_NUM_THREADS=str(args.threads))
@@ -78,8 +82,8 @@ def main():
     def argv(name, mode, folder):
         if name.startswith('native'):
             extra = ['--software-sha256'] if name == 'native-software' else []
-            return [binaries['native'], mode, out/(name+'.elf'), folder, 1, *extra]
-        return [binaries[name], mode, out/(name+'.elf'), folder]
+            return [binaries['native'], mode, guests[name], folder, 1, *extra]
+        return [binaries[name], mode, guests[name], folder]
 
     def check_native(folder, report):
         inp = read(folder/'input.json')
@@ -94,7 +98,10 @@ def main():
         assert read(folder/'snapshot.json') == expected['snapshot']
 
     runs, diagnostics = [], {}
-    order = ['native', 'native-software', 'openvm-rv32', 'sp1-rv32']
+    order = ['native', 'rwasm-over-rwasm', 'sp1-rv32', 'openvm-rv32']
+    if args.software_control:
+        order.append('native-software')
+    prefixes = {'rwasm-over-rwasm': 'rwasm-', 'openvm-rv32': 'openvm-rv32-', 'sp1-rv32': 'sp1-'}
     for sample in range(args.samples):
         for name in order:
             folder = out/f'{name}-{sample}'
@@ -109,13 +116,13 @@ def main():
                     segments = read(folder/'segments.json')
                     diagnostics[name] = {'instructions': sum(s['num_insns'] for s in segments), 'physical_segments': len(segments)}
                 else:
-                    prefix = 'openvm-rv32-execute' if name == 'openvm-rv32' else 'sp1-execution'
+                    prefix = prefixes[name]+('execution' if name == 'sp1-rv32' else 'execute')
                     execution = read(folder/(prefix+'.json'))
                     assert execution['digest'] == list(expected_digest)
                     diagnostics[name] = execution
             for mode in ('prove', 'verify'):
                 run(f'{name}-{sample}-{mode}', argv(name, mode, folder))
-            prefix = '' if name.startswith('native') else 'openvm-rv32-' if name == 'openvm-rv32' else 'sp1-'
+            prefix = '' if name.startswith('native') else prefixes[name]
             proving, verifying = read(folder/(prefix+'prove.json')), read(folder/(prefix+'verify.json'))
             if name.startswith('native'):
                 assert proving['verified'] and verifying['verified'] and proving['statement'] == verifying['statement']
@@ -126,10 +133,10 @@ def main():
             (out/'comparison.json').write_text(json.dumps({'environment': environment, 'runs': runs, 'diagnostics': diagnostics,
                 'complete_normalized_traces_match': True, 'process_wall_s': walls}, indent=2)+'\n')
     # Coherent changed expectations must fail cryptographic verification, and receipt
-    # parsers must reject extra or changed proof bytes. Apply to both interpreter VMs.
-    for name in ('openvm-rv32', 'sp1-rv32'):
+    # parsers must reject extra or changed proof bytes. Apply to all three interpreter VMs.
+    for name in ('rwasm-over-rwasm', 'sp1-rv32', 'openvm-rv32'):
         source = out/f'{name}-0'
-        proof_name = 'openvm-rv32.proof' if name == 'openvm-rv32' else 'sp1.proof'
+        proof_name = prefixes[name][:-1]+'.proof'
         for case in ('transaction', 'caller', 'trailing', 'proof-byte'):
             folder = out/'rejections'/name/case
             folder.mkdir(parents=True)
@@ -148,7 +155,7 @@ def main():
                     (folder/filename).write_text(json.dumps(value))
             run(name+'-reject-'+case, argv(name, 'verify', folder), must_fail=True)
     result = {'environment': environment, 'runs': runs, 'diagnostics': diagnostics, 'complete_normalized_traces_match': True,
-              'interpreter_rejection_checks_passed': 8, 'process_wall_s': walls}
+              'interpreter_rejection_checks_passed': 12, 'process_wall_s': walls}
     (out/'comparison.json').write_text(json.dumps(result, indent=2)+'\n')
     (out/'sha256sums.json').write_text(json.dumps({str(p.relative_to(out)): sha(p) for p in out.rglob('*') if p.is_file() and p.name != 'sha256sums.json'}, indent=2)+'\n')
     print(out, flush=True)
