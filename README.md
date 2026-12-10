@@ -319,7 +319,7 @@ establish scaling behavior. See [results and reproduction](docs/benchmarks/2026-
 
 ### Unified block proving performance
 
-For the same shared-storage A → B → C transaction, a fresh CPU comparison measured:
+For the original software-SHA kernel, the shared-storage A → B → C comparison measured:
 
 | Path | Full prove API |
 |---|---:|
@@ -334,6 +334,25 @@ All four measured receipts verified independently and complete normalized traces
 matched emulation. One sample per case, eight workers, setup/keygen excluded;
 the eight-transaction case is not an SP1 batch comparison.
 See [results and reproduction](docs/benchmarks/2026-12-10-unified-blocks.md).
+
+### Native SHA-256 commitments
+
+The current default uses OpenVM native SHA-256 and skips unused standalone
+transaction commitments. Streaming serialization stays an optional experiment.
+The same block statement is retained.
+
+| Matched block | Original instructions | Optimized instructions | Original prove API | Optimized prove API |
+|---|---:|---:|---:|---:|
+| One transaction | 396,447 | **118,019** | 12.62 s | **12.33 s** |
+| Eight transactions | 2,940,357 | **889,652** | 29.48 s | **16.79 s** |
+
+Three fresh proof samples per endpoint, eight CPU workers; medians shown. All twenty
+ablation receipts verified independently and had identical witnesses, state and
+commitments. The previous 65.1% software SHA compression loop is gone; native
+SHA still has circuit work. Single-transaction proving remains around 12.3 s.
+See [hashing measurements and reproduction](docs/benchmarks/2026-12-10-native-hashing.md)
+and run `make bench-hashing`. The SP1 numbers above are the earlier single-sample
+comparison and were not rerun in this hashing benchmark.
 
 ## Execution and security scope
 

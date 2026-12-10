@@ -1,0 +1,248 @@
+{
+  "environment": {
+    "started_utc": "2026-12-10T09:57:14.804646+00:00",
+    "base_commit": "d1005093359bde6bacd78d530f90c686a49fe2b6",
+    "source_files_sha256": "de6965a019f00482eaf86fab5baecaf5d1d7b6848dbec29c19fdd124dfe97c76",
+    "source_patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "source_archive_sha256": "efea00acc9d9f3a5c3fcd4489b33fee331ab65f28b88e46a7656313c5db1f018",
+    "rustc": "rustc 1.93.1 (01f6ddf75 2026-02-11)\nbinary: rustc\ncommit-hash: 01f6ddf7588f42ae2d7eb0a2f21d44e8e96674cf\ncommit-date: 2026-02-11\nhost: aarch64-apple-darwin\nrelease: 1.93.1\nLLVM version: 21.1.8",
+    "threads": 8,
+    "samples": 3,
+    "sample_policy": "original, native and native-streaming: three fresh samples each; software: one ablation sample",
+    "binary_sha256": "f40f05d2988a9d0dd9d0300955fecc031cf8f68a896b51bb19d1961545bbec36",
+    "binary_format": "Mach-O 64-bit executable arm64",
+    "elfs": {
+      "original": "8e4a6af338742437662a6376c74a4bc67a208d655ae903703b639efc87856c94",
+      "software": "3e42b9c8c93b538e868bc3ddb7bdfe1ffa467d4838a64481507347c4ded0c0c2",
+      "native": "3f1ad4245e4a79b50fcc8b61d88829ce4fccc1d2ee954c91c78cfa6399a0add7",
+      "native-streaming": "d15b787aa9388a57b5fb56cd4d1523448fed7bdbc8d66668b68c8000f8359703"
+    },
+    "timing": "sequential fresh processes; prove includes discovery and verification; constructor/keygen and diagnostic execution separate",
+    "cpu": "Apple M5 Max",
+    "cores": "18",
+    "memory_bytes": "51539607552",
+    "hardware_metadata_source": "separate authorized sysctl query; sandbox blocked sysctl in runner"
+  },
+  "profiles": [
+    {
+      "profile": "original",
+      "transactions": 1,
+      "samples": 3,
+      "full_prove_api_ms": {
+        "min": 12544.747291,
+        "median": 12620.295917,
+        "max": 12798.082291
+      },
+      "sdk_proving_median_ms": 12592.691875,
+      "setup_median_ms": 1242.8835410000002,
+      "fresh_verification_median_ms": 175.951584,
+      "receipt_bytes": 269319,
+      "linked_instructions": 32361,
+      "physical_segments": 1,
+      "instructions": {
+        "total_instructions": 396447,
+        "app_instructions": 14790,
+        "kernel_instructions": 379933,
+        "switch_instructions": 1724,
+        "native_sha256_compressions": 0
+      },
+      "software_sha_compression_instructions": 258195
+    },
+    {
+      "profile": "software",
+      "transactions": 1,
+      "samples": 1,
+      "full_prove_api_ms": {
+        "min": 11820.82675,
+        "median": 11820.82675,
+        "max": 11820.82675
+      },
+      "sdk_proving_median_ms": 11793.201208999999,
+      "setup_median_ms": 1194.7188330000001,
+      "fresh_verification_median_ms": 180.89075,
+      "receipt_bytes": 269319,
+      "linked_instructions": 32042,
+      "physical_segments": 1,
+      "instructions": {
+        "total_instructions": 259405,
+        "app_instructions": 14790,
+        "kernel_instructions": 242891,
+        "switch_instructions": 1724,
+        "native_sha256_compressions": 0
+      },
+      "software_sha_compression_instructions": 147645
+    },
+    {
+      "profile": "native",
+      "transactions": 1,
+      "samples": 3,
+      "full_prove_api_ms": {
+        "min": 12308.893791999999,
+        "median": 12332.356708000001,
+        "max": 12503.336583
+      },
+      "sdk_proving_median_ms": 12302.211874999999,
+      "setup_median_ms": 1216.6660840000002,
+      "fresh_verification_median_ms": 177.309583,
+      "receipt_bytes": 269319,
+      "linked_instructions": 27444,
+      "physical_segments": 1,
+      "instructions": {
+        "total_instructions": 118019,
+        "app_instructions": 14790,
+        "kernel_instructions": 101505,
+        "switch_instructions": 1724,
+        "native_sha256_compressions": 36
+      },
+      "software_sha_compression_instructions": 0
+    },
+    {
+      "profile": "native-streaming",
+      "transactions": 1,
+      "samples": 3,
+      "full_prove_api_ms": {
+        "min": 12537.449,
+        "median": 12706.1845,
+        "max": 13136.336500000001
+      },
+      "sdk_proving_median_ms": 12677.912125,
+      "setup_median_ms": 1267.6488749999999,
+      "fresh_verification_median_ms": 181.889625,
+      "receipt_bytes": 269319,
+      "linked_instructions": 28020,
+      "physical_segments": 1,
+      "instructions": {
+        "total_instructions": 124255,
+        "app_instructions": 14790,
+        "kernel_instructions": 107741,
+        "switch_instructions": 1724,
+        "native_sha256_compressions": 36
+      },
+      "software_sha_compression_instructions": 0
+    },
+    {
+      "profile": "original",
+      "transactions": 8,
+      "samples": 3,
+      "full_prove_api_ms": {
+        "min": 27170.603917,
+        "median": 29478.32275,
+        "max": 29542.667957999998
+      },
+      "sdk_proving_median_ms": 29331.432667,
+      "setup_median_ms": 1252.356958,
+      "fresh_verification_median_ms": 194.66445900000002,
+      "receipt_bytes": 282136,
+      "linked_instructions": 92708,
+      "physical_segments": 2,
+      "instructions": {
+        "total_instructions": 2940357,
+        "app_instructions": 118327,
+        "kernel_instructions": 2808238,
+        "switch_instructions": 13792,
+        "native_sha256_compressions": 0
+      },
+      "software_sha_compression_instructions": 1870040
+    },
+    {
+      "profile": "software",
+      "transactions": 8,
+      "samples": 1,
+      "full_prove_api_ms": {
+        "min": 20410.840666,
+        "median": 20410.840666,
+        "max": 20410.840666
+      },
+      "sdk_proving_median_ms": 20281.014375000002,
+      "setup_median_ms": 1202.0645000000002,
+      "fresh_verification_median_ms": 198.24766699999998,
+      "receipt_bytes": 282136,
+      "linked_instructions": 92389,
+      "physical_segments": 1,
+      "instructions": {
+        "total_instructions": 1803411,
+        "app_instructions": 118327,
+        "kernel_instructions": 1671292,
+        "switch_instructions": 13792,
+        "native_sha256_compressions": 0
+      },
+      "software_sha_compression_instructions": 955645
+    },
+    {
+      "profile": "native",
+      "transactions": 8,
+      "samples": 3,
+      "full_prove_api_ms": {
+        "min": 16736.564375,
+        "median": 16790.351583,
+        "max": 16912.277833
+      },
+      "sdk_proving_median_ms": 16653.596625,
+      "setup_median_ms": 1267.792875,
+      "fresh_verification_median_ms": 196.539875,
+      "receipt_bytes": 282136,
+      "linked_instructions": 87791,
+      "physical_segments": 1,
+      "instructions": {
+        "total_instructions": 889652,
+        "app_instructions": 118327,
+        "kernel_instructions": 757533,
+        "switch_instructions": 13792,
+        "native_sha256_compressions": 236
+      },
+      "software_sha_compression_instructions": 0
+    },
+    {
+      "profile": "native-streaming",
+      "transactions": 8,
+      "samples": 3,
+      "full_prove_api_ms": {
+        "min": 17127.111709,
+        "median": 17427.626958,
+        "max": 18499.812875
+      },
+      "sdk_proving_median_ms": 17288.375666,
+      "setup_median_ms": 1265.356084,
+      "fresh_verification_median_ms": 212.837416,
+      "receipt_bytes": 282136,
+      "linked_instructions": 88367,
+      "physical_segments": 1,
+      "instructions": {
+        "total_instructions": 912619,
+        "app_instructions": 118327,
+        "kernel_instructions": 780500,
+        "switch_instructions": 13792,
+        "native_sha256_compressions": 236
+      },
+      "software_sha_compression_instructions": 0
+    }
+  ],
+  "full_witnesses_statements_and_snapshots_identical": true,
+  "artifact_directory": "artifacts/hashing/20261210-native-sha",
+  "selected_default_profile": "native",
+  "original_kernel_source_commit": "38f2d2ee49861fea70e60b0886f8304118df9765",
+  "openvm_revision": "05f3b73e7294fbb6d38155abafc98f1fe2bcfb73",
+  "proof_backend": "real CPU OpenVM STARKs with final SDK aggregation; production 100-bit App profile",
+  "notes": [
+    "Original, native and native-streaming have three proof samples each; the software ablation has one.",
+    "Native SHA calls count as one execution instruction each but produce constrained SHA AIR work.",
+    "Constructor/keygen, diagnostic profiling and independent cold verification are outside full prove API timings.",
+    "This is a before/after hashing comparison, not a remeasurement of SP1."
+  ],
+  "improvements": [
+    {
+      "transactions": 1,
+      "full_prove_api_speedup": 1.0233482712037685,
+      "instruction_reduction_percent": 70.23082530577858
+    },
+    {
+      "transactions": 8,
+      "full_prove_api_speedup": 1.7556703684422188,
+      "instruction_reduction_percent": 69.74340190663924
+    }
+  ],
+  "selected_default_commit": "ac6638b85e31cfa55885e24416e204688ab2a824",
+  "selected_default_tree": "c53cda541ca202b81758f0fd3f0af586a3ae849d",
+  "selected_default_kernel_sha256": "3f1ad4245e4a79b50fcc8b61d88829ce4fccc1d2ee954c91c78cfa6399a0add7",
+  "selected_default_is_byte_identical_to_measured_native_kernel": true
+}
