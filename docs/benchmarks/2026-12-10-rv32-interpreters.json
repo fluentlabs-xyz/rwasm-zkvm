@@ -1,0 +1,332 @@
+{
+  "environment": {
+    "started_utc": "2026-12-10T11:09:00.465002+00:00",
+    "source_commit": "73ecadc355dd335bc9873669c174bf73be1feb9d",
+    "source_files_sha256": "5165d2987c229b7b92add89ee317da3aca8ba859fc9f5f2a131689ec41042cac",
+    "source_patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "source_archive_sha256": "c5cd18ac6516cea30d3aa6e36c69ce068a0e0389dfff40a2daf5fb5484edf819",
+    "threads": 8,
+    "samples_per_profile": 3,
+    "device": "CPU",
+    "rustc": "rustc 1.93.1 (01f6ddf75 2026-02-11)\nbinary: rustc\ncommit-hash: 01f6ddf7588f42ae2d7eb0a2f21d44e8e96674cf\ncommit-date: 2026-02-11\nhost: aarch64-apple-darwin\nrelease: 1.93.1\nLLVM version: 21.1.8",
+    "timing": "sequential fresh processes, full compressed proving plus verification; setup/keygen and execution diagnostics separate",
+    "binaries": {
+      "native": {
+        "sha256": "f40f05d2988a9d0dd9d0300955fecc031cf8f68a896b51bb19d1961545bbec36",
+        "format": "Mach-O 64-bit executable arm64"
+      },
+      "openvm-rv32": {
+        "sha256": "de7807f42e348600566b047ee7ff4f7a8b2f01ccb7c71b36c798af132b864cfe",
+        "format": "Mach-O 64-bit executable arm64"
+      },
+      "sp1-rv32": {
+        "sha256": "fc8cd37b42dc1a29a569fc8ea67ea002f7f033cb4fe1951f4ce57f7f6dd9458a",
+        "format": "Mach-O 64-bit executable arm64"
+      }
+    },
+    "elfs": {
+      "native": "3f1ad4245e4a79b50fcc8b61d88829ce4fccc1d2ee954c91c78cfa6399a0add7",
+      "native-software": "3e42b9c8c93b538e868bc3ddb7bdfe1ffa467d4838a64481507347c4ded0c0c2",
+      "openvm-rv32": "80e68f271a1ba3fd5e97deadd2b705d8c1c6ea0c3721e321dbcbaff2e7eb2bc9",
+      "sp1-rv32": "5951e909feeaa76901d187dbd98ceaa2adbcd33ea36f57a6b9f836df64bd0215"
+    },
+    "canonical_programs": [
+      {
+        "code_hash": [
+          253,
+          240,
+          57,
+          241,
+          84,
+          98,
+          115,
+          160,
+          10,
+          188,
+          13,
+          58,
+          220,
+          121,
+          86,
+          248,
+          66,
+          79,
+          175,
+          23,
+          44,
+          221,
+          192,
+          40,
+          188,
+          15,
+          125,
+          34,
+          217,
+          1,
+          231,
+          70
+        ],
+        "rwasm_sha256": "e0b573c9e57d5ff581c2f92b25078b32805769c8ac2fe2e51e64440284412a86",
+        "selector": 0,
+        "wasm_sha256": "a5865f2f37275b373bbc29987707235e3f40b527623b276cec844134a98a63a2"
+      },
+      {
+        "code_hash": [
+          33,
+          103,
+          147,
+          73,
+          228,
+          62,
+          49,
+          49,
+          242,
+          151,
+          36,
+          60,
+          55,
+          92,
+          58,
+          218,
+          50,
+          222,
+          16,
+          76,
+          87,
+          60,
+          88,
+          123,
+          97,
+          159,
+          219,
+          160,
+          220,
+          101,
+          245,
+          92
+        ],
+        "rwasm_sha256": "9039ab2b9a8754d2d676770e006da40eababfe96646e31be2b4c718855f4acf6",
+        "selector": 1,
+        "wasm_sha256": "ce4ac3e986059f1d4f1afcd9275acd42429d2aaf18a7187c4f276eda125552bc"
+      },
+      {
+        "code_hash": [
+          168,
+          136,
+          4,
+          235,
+          7,
+          206,
+          161,
+          147,
+          210,
+          16,
+          160,
+          70,
+          188,
+          107,
+          29,
+          103,
+          48,
+          159,
+          108,
+          81,
+          0,
+          220,
+          157,
+          128,
+          205,
+          51,
+          25,
+          67,
+          39,
+          88,
+          223,
+          60
+        ],
+        "rwasm_sha256": "e52ed0f5a2746d2b34bbb292b8b6f5a89e5561988e83cc77ce0cee16cdd8b41f",
+        "selector": 2,
+        "wasm_sha256": "f5370675b8ae20e81c81e1345ca55fc6ca51a87d971ab8330e31f7e9c9956659"
+      }
+    ],
+    "cpu": "Apple M5 Max",
+    "cores": "18",
+    "memory_bytes": "51539607552",
+    "hardware_metadata_source": "separate authorized sysctl query"
+  },
+  "profiles": [
+    {
+      "profile": "native",
+      "samples": 3,
+      "prove_and_verify_s": {
+        "median": 13.195122833,
+        "min": 12.968618541,
+        "max": 13.867955833
+      },
+      "sdk_proving_median_s": 13.155947458,
+      "setup_median_s": 1.265841625,
+      "receipt_bytes": 269319,
+      "diagnostic": {
+        "instructions": 118019,
+        "physical_segments": 1
+      }
+    },
+    {
+      "profile": "native-software",
+      "samples": 3,
+      "prove_and_verify_s": {
+        "median": 11.833420125,
+        "min": 11.742763958,
+        "max": 11.872618292
+      },
+      "sdk_proving_median_s": 11.803667916,
+      "setup_median_s": 1.2535020829999999,
+      "receipt_bytes": 269319,
+      "diagnostic": {
+        "instructions": 259405,
+        "physical_segments": 1
+      }
+    },
+    {
+      "profile": "openvm-rv32",
+      "samples": 3,
+      "prove_and_verify_s": {
+        "median": 13.925486083999997,
+        "min": 13.919413416,
+        "max": 13.951896957999999
+      },
+      "sdk_proving_median_s": 13.914132417,
+      "setup_median_s": 1.257104792,
+      "receipt_bytes": 267287,
+      "diagnostic": {
+        "backend": "openvm-rv32-emulated-stf",
+        "digest": [
+          148,
+          239,
+          227,
+          76,
+          134,
+          224,
+          82,
+          246,
+          147,
+          178,
+          104,
+          58,
+          131,
+          15,
+          143,
+          79,
+          157,
+          227,
+          184,
+          151,
+          84,
+          176,
+          148,
+          214,
+          195,
+          246,
+          145,
+          44,
+          105,
+          230,
+          252,
+          201
+        ],
+        "execution_ms": 150.64054199999998,
+        "execution_only": true,
+        "guest_isa": "rv32im",
+        "physical_segments": 1,
+        "proof_type": "compressed-recursive",
+        "riscv_instructions": 462395,
+        "setup_ms": 1280.067,
+        "sha256": "software",
+        "verified": false,
+        "version": "v2.1.0"
+      }
+    },
+    {
+      "profile": "sp1-rv32",
+      "samples": 3,
+      "prove_and_verify_s": {
+        "median": 28.898133999,
+        "min": 28.701290832999998,
+        "max": 29.259938124
+      },
+      "sdk_proving_median_s": 28.845877916,
+      "setup_median_s": 2.377711542,
+      "receipt_bytes": 1315562,
+      "diagnostic": {
+        "backend": "sp1-rv32-emulated-stf",
+        "digest": [
+          148,
+          239,
+          227,
+          76,
+          134,
+          224,
+          82,
+          246,
+          147,
+          178,
+          104,
+          58,
+          131,
+          15,
+          143,
+          79,
+          157,
+          227,
+          184,
+          151,
+          84,
+          176,
+          148,
+          214,
+          195,
+          246,
+          145,
+          44,
+          105,
+          230,
+          252,
+          201
+        ],
+        "execution_ms": 9.454832999999999,
+        "guest_isa": "rv32im",
+        "initialization_ms": 2140.1997499999998,
+        "keygen_ms": 277.86795800000004,
+        "proof_type": "compressed-recursive",
+        "riscv_instructions": 458401,
+        "setup_ms": 2418.0677079999996,
+        "version": "v5.2.4"
+      }
+    }
+  ],
+  "ratios": {
+    "sp1_interpreter_over_openvm_interpreter": 2.075197506549029,
+    "openvm_interpreter_over_native_default": 1.0553510005358506,
+    "openvm_interpreter_over_native_software_sha": 1.1767930097047914,
+    "sp1_interpreter_over_native_default": 2.1900617648460203
+  },
+  "same_interpreter_inputs_modules_journal_output_digest": true,
+  "complete_normalized_traces_match": true,
+  "receipts_fresh_process_verified": 12,
+  "tampering_rejected": 8,
+  "measured_source_commit": "73ecadc355dd335bc9873669c174bf73be1feb9d",
+  "validation": {
+    "make_check": true,
+    "shared_interpreter_differential_test": true,
+    "actual_rv32_execution_digest_matches": true,
+    "real_compressed_proofs": true,
+    "full_suite_rerun": false
+  },
+  "notes": [
+    "Both interpreter guests use software SHA-256 and the same canonical interpreter, embedded module loader, module bytes, Input/Output types and shared journal.",
+    "OpenVM interpreter and native-software use the same RV32I/M/IO profile and 100-bit App parameters.",
+    "Native block statements include additional block identity/ordering fields; matched application work does not imply identical statement/circuit work.",
+    "Toolchains and guest I/O differ between RV32 backends; this is not instruction-for-instruction or security-parameter equivalence.",
+    "The current native-SHA default is tuned for larger blocks; its extra SHA AIR increases recursive-verifier work on this small fixture."
+  ]
+}

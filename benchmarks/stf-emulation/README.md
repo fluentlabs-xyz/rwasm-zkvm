@@ -68,3 +68,11 @@ runtime implements the imports used by this fixture; it is not a full Fluent nod
 The [2026-12-10 measurements](../../docs/benchmarks/2026-12-10-stf-emulation.md)
 record 116.4 s for native aggregation versus 27.6 s for compressed SP1 emulation
 on the small A → B → C fixture, including independent verification and rejection checks.
+
+## The same interpreter on both backends
+
+`make bench-interpreters` adds an OpenVM RV32 interpreter guest alongside SP1, plus
+native-SHA and software-SHA native OpenVM controls. The two interpreter guests
+share the runtime, embedded module loader, canonical modules and output digest.
+See the [benchmark instructions](openvm/README.md) and
+[measured comparison](../../docs/benchmarks/2026-12-10-rv32-interpreters.md).
