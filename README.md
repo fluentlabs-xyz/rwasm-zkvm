@@ -361,28 +361,27 @@ See [hashing measurements and reproduction](docs/benchmarks/2026-12-10-native-ha
 and run `make bench-hashing`. Hashing ablations and the paired SP1 comparison are
 separate runs; see the fresh STF rerun above for the current paired comparison.
 
-### Four STF execution architectures
+### Five STF execution architectures
 
-The same A → B → C transaction, with shared storage, nested rollback and matching fuel:
+The same A → B → C transaction, with shared storage and nested rollback:
 
 | Architecture | Full compressed prove + verify, median |
 |---|---:|
-| rWasm with native interruptions/context switches | **13.16 s** |
-| rWasm interpreter compiled to rWasm | **32.03 s** |
-| SP1 RV32 with the rWasm interpreter | **29.01 s** |
-| OpenVM RV32 with the rWasm interpreter | **14.39 s** |
+| rWasm native interruptions/context switches | **13.15 s** |
+| rWasm-over-rWasm interpreter | **34.77 s** |
+| SP1 RV32 + rWasm interpreter | **29.41 s** |
+| OpenVM RV32 + rWasm interpreter | **14.32 s** |
+| powdr-wasm + wasmi (original Wasm apps) | **22.26 s** |
 
-Native context switching is **2.43× faster** than rWasm-over-rWasm,
-**2.20× faster** than SP1 RV32 interpretation, and **1.09× faster** than OpenVM RV32
-interpretation on this small fixture. All three interpreter guests use the same
-canonical engine and software SHA. Native uses its current SHA extension; statement
-wrapping also differs. The rWasm interpreter executes 3.75 million OpenVM
-instructions across two segments, versus 118 thousand in one segment natively.
+Three fresh CPU samples per path, eight workers, setup/keygen excluded. All fifteen
+receipts verified independently; all twenty interpreter tampering cases were rejected.
+Wasmi executes the original Wasm apps and includes validation/translation inside
+the guest. Its fuel schedule differs (4,471 vs 15,080 rWasm fuel); application effects
+match and each proof commits its own full fuel accounting. All interpreter rows use
+software SHA; native uses its current SHA extension. powdr uses an older OpenVM fork.
 
-Three fresh CPU samples per path, eight workers, setup/keygen excluded. All twelve
-receipts verified independently; all twelve interpreter tampering cases were rejected.
-See the [four-way report](docs/benchmarks/2026-12-10-four-way-stf.md), the earlier
-[software-SHA/RV32 control](docs/benchmarks/2026-12-10-rv32-interpreters.md), and run
+See the [five-way report](docs/benchmarks/2026-12-10-five-way-stf.md),
+[earlier four-way results](docs/benchmarks/2026-12-10-four-way-stf.md), and run
 `make bench-interpreters`.
 
 ## Execution and security scope

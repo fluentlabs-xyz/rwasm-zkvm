@@ -79,5 +79,5 @@ match; Wasmi fuel and its full output digest are tracked separately. The optiona
 See the [OpenVM RV32 instructions](openvm/README.md),
 [rWasm-over-rWasm instructions](wasm/README.md),
 [powdr-wasm instructions](powdr/README.md),
-[the four-way report](../../docs/benchmarks/2026-12-10-four-way-stf.md) and the earlier
+[the five-way report](../../docs/benchmarks/2026-12-10-five-way-stf.md) and the earlier
 [RV32-only measured comparison](../../docs/benchmarks/2026-12-10-rv32-interpreters.md).
