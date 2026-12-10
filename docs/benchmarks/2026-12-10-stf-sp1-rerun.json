@@ -1,0 +1,66 @@
+{
+  "environment": {
+    "started_utc": "2026-12-10T10:43:17.224026+00:00",
+    "base_commit": "71e1fa3a0b317c19b51c3c45f27c35ab2aec0f60",
+    "source_tree": "542232af6694885f3b5fb4badc819b9436f6d240",
+    "source_files_sha256": "c9a86a1d8a0f9a4c3261154bcdf0a40d51a69a5e742473e74936fa5cde6a6c04",
+    "source_patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "rustc": "rustc 1.93.1 (01f6ddf75 2026-02-11)\nbinary: rustc\ncommit-hash: 01f6ddf7588f42ae2d7eb0a2f21d44e8e96674cf\ncommit-date: 2026-02-11\nhost: aarch64-apple-darwin\nrelease: 1.93.1\nLLVM version: 21.1.8",
+    "threads": 8,
+    "samples_per_profile": 1,
+    "device": "CPU",
+    "binaries": {
+      "unified": {
+        "sha256": "f40f05d2988a9d0dd9d0300955fecc031cf8f68a896b51bb19d1961545bbec36",
+        "format": "Mach-O 64-bit executable arm64"
+      },
+      "native": {
+        "sha256": "c35272cca26afff7f1cfd6f25ace3b633351bd12d0039512c4f98d729336d837",
+        "format": "Mach-O 64-bit executable arm64"
+      },
+      "sp1": {
+        "sha256": "fc8cd37b42dc1a29a569fc8ea67ea002f7f033cb4fe1951f4ce57f7f6dd9458a",
+        "format": "Mach-O 64-bit executable arm64"
+      }
+    },
+    "elfs": {
+      "unified.elf": "3f1ad4245e4a79b50fcc8b61d88829ce4fccc1d2ee954c91c78cfa6399a0add7",
+      "continuation.elf": "13fa5754daf122a2f4bee1901b9af11cd5cedaaf7655a7221998b5b07607673a",
+      "emulation-rv32.elf": "fbef56bef33df29358d28b6873f2271b87a58a21cee96249cfca36936183bcc0"
+    },
+    "timing": "sequential fresh processes; full API including preparation and verification; setup/keygen and diagnostic execution separate",
+    "cpu": "Apple M5 Max",
+    "cores": "18",
+    "memory_bytes": "51539607552",
+    "hardware_metadata_source": "separate authorized sysctl query"
+  },
+  "summary": {
+    "openvm_unified_prove_api_s": 12.204599375,
+    "sp1_compressed_prove_and_verify_s": 27.896827042,
+    "sp1_compressed_proving_s": 27.844550375000004,
+    "native_fragment_composition_prove_api_s": 120.584324667,
+    "sp1_over_unified_ratio": 2.2857634392443953,
+    "fragment_composition_over_unified_ratio": 9.880236209474102,
+    "openvm_unified_eight_transactions_s": 17.175809,
+    "openvm_unified_eight_per_transaction_s": 2.146976125,
+    "unified_one_instruction_count": 118019,
+    "unified_eight_instruction_count": 889652,
+    "unified_one_segments": 1,
+    "unified_eight_segments": 1,
+    "sp1_rv32_instruction_count": 458748,
+    "unified_cold_verify_api_s": 0.180438417,
+    "sp1_cold_verification_s": 0.052489208,
+    "unified_receipt_bytes": 269319,
+    "sp1_receipt_bytes": 1315562
+  },
+  "complete_normalized_traces_match": true,
+  "receipts_fresh_process_verified": 4,
+  "source_commit": "71e1fa3a0b317c19b51c3c45f27c35ab2aec0f60",
+  "notes": [
+    "One fresh CPU sample per profile, eight Rayon workers, setup/keygen excluded.",
+    "OpenVM unified and SP1 use complete compressed recursive proof pipelines.",
+    "Same application work, different circuit/public statement encodings and backend security profiles.",
+    "SP1 v5.2.4 RV32 guest ELF is byte-identical to the earlier reference; its software SHA path was not separately optimized.",
+    "Eight transactions measured on native OpenVM only; no SP1 batch ratio."
+  ]
+}

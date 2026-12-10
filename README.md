@@ -335,6 +335,13 @@ matched emulation. One sample per case, eight workers, setup/keygen excluded;
 the eight-transaction case is not an SP1 batch comparison.
 See [results and reproduction](docs/benchmarks/2026-12-10-unified-blocks.md).
 
+A fresh rerun with the current native-SHA kernel measured **12.20 s** for one
+transaction versus **27.90 s** for SP1 RV32 emulation (**2.29× faster**).
+Eight native transactions took **17.18 s** in one physical segment. All four
+receipts verified independently and full normalized traces matched. One CPU sample
+per case, eight workers, complete compressed proof pipelines; the eight-transaction
+case has no matched SP1 batch. See [rerun results](docs/benchmarks/2026-12-10-stf-sp1-rerun.md).
+
 ### Native SHA-256 commitments
 
 The current default uses OpenVM native SHA-256 and skips unused standalone
@@ -351,8 +358,8 @@ ablation receipts verified independently and had identical witnesses, state and
 commitments. The previous 65.1% software SHA compression loop is gone; native
 SHA still has circuit work. Single-transaction proving remains around 12.3 s.
 See [hashing measurements and reproduction](docs/benchmarks/2026-12-10-native-hashing.md)
-and run `make bench-hashing`. The SP1 numbers above are the earlier single-sample
-comparison and were not rerun in this hashing benchmark.
+and run `make bench-hashing`. Hashing ablations and the paired SP1 comparison are
+separate runs; see the fresh STF rerun above for the current paired comparison.
 
 ## Execution and security scope
 

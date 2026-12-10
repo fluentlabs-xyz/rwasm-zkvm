@@ -38,3 +38,7 @@ native app instructions; neither the unified trace nor its kernel interprets app
 
 The [2026-12-10 results](../../docs/benchmarks/2026-12-10-unified-blocks.md) record
 verified timings, full trace matching and the eight-transaction capacity measurement.
+
+The [native-SHA rerun](../../docs/benchmarks/2026-12-10-stf-sp1-rerun.md) refreshes
+the same compressed-proof comparison with the current default OpenVM kernel and
+the unchanged SP1 RV32 guest ELF.
