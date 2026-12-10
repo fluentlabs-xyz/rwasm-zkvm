@@ -17,6 +17,7 @@ def main():
     p.add_argument('mode', choices=['build', 'run'])
     p.add_argument('--output', type=Path, default=ROOT/'artifacts/stf-emulation/scaled-results')
     p.add_argument('--samples', type=int, default=3)
+    p.add_argument('--resume', action='store_true')
     p.add_argument('--threads', type=int, default=8)
     p.add_argument('--cases', nargs='+', choices=list(CASES), default=list(CASES))
     p.add_argument('--sp1-target-dir', type=Path, default=ROOT/'benchmarks/stf-emulation/sp1/host/target')
@@ -70,7 +71,9 @@ def main():
     suite = {'cases':{},'threads':a.threads,'samples_per_profile':a.samples,'shared_app_catalog':True,'build':build}
     for name in a.cases:
         folder = out/name
-        run(['python3','benchmarks/stf-emulation/compare-vms.py','--threads',a.threads,'--samples',a.samples,'--sp1-binary',sp1,'--fixture',fixtures/name/'rwasm','--wasmi-fixture',fixtures/name/'wasmi','--guest-dir',guests,'--output',folder])
+        complete = json.loads((folder/'comparison.json').read_text()) if (folder/'comparison.json').exists() else {}
+        if not (a.resume and complete.get('native_workload_rejected') and complete.get('interpreter_rejection_checks_passed')==20 and len(complete.get('runs',[]))==a.samples*5):
+            run(['python3','benchmarks/stf-emulation/compare-vms.py','--threads',a.threads,'--samples',a.samples,'--sp1-binary',sp1,'--fixture',fixtures/name/'rwasm','--wasmi-fixture',fixtures/name/'wasmi','--guest-dir',guests,'--output',folder]+(['--resume'] if a.resume else []))
         result = json.loads((folder/'comparison.json').read_text())
         assert len(result['runs'])==a.samples*5 and result['interpreter_rejection_checks_passed']==20 and result['native_workload_rejected']
         suite['cases'][name]={'rounds_per_frame':CASES[name][0],'slots':CASES[name][1],'result':result}

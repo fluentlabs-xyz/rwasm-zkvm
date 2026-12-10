@@ -43,6 +43,13 @@ For separate build and run phases, use `make build-bench-scaled`, then
 that all cases use identical module bytes. `STF_EMULATION_OUTPUT` isolates RV32
 ELFs from the original small fixture. Existing benchmark fixtures/receipts stay intact.
 
+Use `--resume` with the same output directory to finish an interrupted run. Verified
+samples are retained; changed input fixtures or guest executables are rejected.
+Each resumed generation archives its source and host-binary fingerprints separately.
+The powdr adapter caps segment trace height at 2^20, matching its selected App
+parameters; larger execution traces are capacity-segmented under the same circuit
+profile rather than requiring a taller proof layout.
+
 The native and rWasm interpreter policies retain canonical rWasm fuel. Wasmi executes
 the original Wasm with its own fuel schedule, including validation/translation inside
 the proving VM. Native uses SHA acceleration; interpreter paths use software SHA.

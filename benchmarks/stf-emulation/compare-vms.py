@@ -28,6 +28,7 @@ def main():
     parser.add_argument('--threads', type=int, default=8)
     parser.add_argument('--samples', type=int, default=3)
     parser.add_argument('--execute-only', action='store_true', help='check execution/size without generating proofs')
+    parser.add_argument('--resume', action='store_true', help='preserve verified samples and finish an interrupted run')
     parser.add_argument('--fixture', type=Path, default=ROOT/'artifacts/stf-emulation/fixture')
     parser.add_argument('--wasmi-fixture', type=Path, default=ROOT/'artifacts/stf-emulation/fixture-wasmi')
     parser.add_argument('--guest-dir', type=Path, default=ROOT/'artifacts/stf-emulation')
@@ -43,7 +44,18 @@ def main():
     stamp = datetime.datetime.now(datetime.timezone.utc)
     out = (args.output or ROOT/'artifacts/stf-emulation'/stamp.strftime('interpreters-%Y%m%dT%H%M%SZ')).resolve()
     out.mkdir(parents=True, exist_ok=True)
-    assert not any(out.iterdir()), 'output directory must be empty'
+    resuming = args.resume and (out/'environment.json').exists()
+    assert resuming or not any(out.iterdir()), 'output directory must be empty (or use --resume)'
+    old_environment = read(out/'environment.json') if resuming else None
+    generation = len(old_environment.get('resumes', [])) + 1 if resuming else 0
+    tag = f'resume-{generation}-' if resuming else ''
+    def copy_tree(source, target):
+        if target.exists():
+            for path in source.rglob('*'):
+                if path.is_file():
+                    assert (target/path.relative_to(source)).read_bytes() == path.read_bytes(), 'resume inputs changed'
+        else:
+            shutil.copytree(source, target)
     binaries = {'native': ROOT/'target/release/block-example', 'rwasm-over-rwasm': ROOT/'target/release/stf-rwasm-emulation-host', 'openvm-rv32': ROOT/'target/release/stf-openvm-emulation-host', 'sp1-rv32': args.sp1_binary.resolve()}
     sources = {'native': ROOT/'artifacts/stf/unified.elf', 'rwasm-over-rwasm': args.guest_dir/'emulation.wasm', 'sp1-rv32': args.guest_dir/'emulation-rv32.elf', 'openvm-rv32': args.guest_dir/'emulation-openvm-rv32.elf'}
     if not args.skip_powdr:
@@ -56,16 +68,19 @@ def main():
         sources['native-software'] = ROOT/'artifacts/stf/unified-software.elf'
     guests = {name: out/(name+source.suffix) for name, source in sources.items()}
     for name, source in sources.items():
-        shutil.copyfile(source, guests[name])
+        if resuming:
+            assert sha(source) == sha(guests[name]), 'resume executable changed'
+        else:
+            shutil.copyfile(source, guests[name])
     fixture = args.fixture.resolve()
-    shutil.copytree(fixture, out/'fixture')
+    copy_tree(fixture, out/'fixture')
     expected = read(fixture/'expected.json')
     workload = read(fixture/'workload.json') if (fixture/'workload.json').exists() else None
     fixture_dirs = {name: fixture for name in sources}
     if not args.skip_powdr:
         wasmi_fixture = args.wasmi_fixture.resolve()
         fixture_dirs['powdr-wasm'] = wasmi_fixture
-        shutil.copytree(wasmi_fixture, out/'wasmi-fixture')
+        copy_tree(wasmi_fixture, out/'wasmi-fixture')
         def application_projection(value):
             if isinstance(value, dict):
                 return {k: application_projection(v) for k, v in value.items() if k not in ('fuel_limit', 'fuel_consumed', 'fuel_remaining')}
@@ -75,10 +90,10 @@ def main():
         assert application_projection(read(wasmi_fixture/'expected.json')) == application_projection(expected)
     expected_digests = {name: list((path/'expected.digest').read_bytes()) for name, path in fixture_dirs.items()}
     command = lambda *argv: subprocess.check_output(argv, cwd=ROOT, text=True).strip()
-    (out/'source.patch').write_bytes(subprocess.check_output(['git', 'diff', 'HEAD', '--binary'], cwd=ROOT))
+    (out/(tag+'source.patch')).write_bytes(subprocess.check_output(['git', 'diff', 'HEAD', '--binary'], cwd=ROOT))
     names = sorted(set(n for n in subprocess.check_output(['git', 'ls-files', '--cached', '--others', '--exclude-standard', '-z'], cwd=ROOT).split(b'\0') if n))
     fingerprint = hashlib.sha256()
-    with tarfile.open(out/'source.tar.gz', 'w:gz') as archive:
+    with tarfile.open(out/(tag+'source.tar.gz'), 'w:gz') as archive:
         for name in names:
             path = ROOT/os.fsdecode(name)
             if path.is_file():
@@ -86,8 +101,8 @@ def main():
                 fingerprint.update(path.read_bytes())
                 archive.add(path, arcname=os.fsdecode(name), recursive=False)
     environment = {'started_utc': stamp.isoformat(), 'source_commit': command('git', 'rev-parse', 'HEAD'),
-                   'source_files_sha256': fingerprint.hexdigest(), 'source_patch_sha256': sha(out/'source.patch'),
-                   'source_archive_sha256': sha(out/'source.tar.gz'), 'threads': args.threads, 'samples_per_profile': args.samples,
+                   'source_files_sha256': fingerprint.hexdigest(), 'source_patch_sha256': sha(out/(tag+'source.patch')),
+                   'source_archive_sha256': sha(out/(tag+'source.tar.gz')), 'threads': args.threads, 'samples_per_profile': args.samples,
                    'device': 'CPU', 'rustc': command('rustc', '-vV'), 'timing': 'sequential fresh processes, full compressed proving plus verification; setup/keygen and execution diagnostics separate',
                    'binaries': {name: {'sha256': sha(path), 'format': command('file', '-b', str(path))} for name, path in binaries.items()},
                    'guests': {name: {'sha256': sha(path), 'filename': path.name} for name, path in guests.items()},
@@ -95,16 +110,24 @@ def main():
     environment['trace_comparison'] = {'canonical_rwasm_interpreters': 'complete trace including all fuel fields', 'wasmi': 'same application trace/state/context/rollback; distinct wasmi fuel schedule, committed in full'}
     if not args.skip_powdr:
         environment['powdr_build'] = read(ROOT/'artifacts/stf-emulation/powdr/build.json')
-        shutil.copytree(ROOT/'artifacts/stf-emulation/powdr/source', out/'powdr-source')
+        copy_tree(ROOT/'artifacts/stf-emulation/powdr/source', out/(tag+'powdr-source'))
+    if resuming:
+        assert old_environment['threads'] == args.threads and old_environment['samples_per_profile'] == args.samples
+        old_environment.setdefault('resumes', []).append(environment)
+        (out/(tag+'environment.json')).write_text(json.dumps(environment,indent=2)+'\n')
+        environment = old_environment
     (out/'environment.json').write_text(json.dumps(environment, indent=2)+'\n')
     env = dict(os.environ, RUSTC_WRAPPER='', RAYON_NUM_THREADS=str(args.threads))
     env.pop('SP1_DEV_MODE', None)
     env.pop('SP1_MOCK', None)
-    walls = {}
+    previous = read(out/'comparison.json') if resuming and (out/'comparison.json').exists() else {}
+    walls = previous.get('process_wall_s', {})
 
     def run(label, argv, must_fail=False):
         print('START '+label, flush=True)
         start = time.perf_counter()
+        if resuming and (out/(label+'.log')).exists():
+            shutil.copyfile(out/(label+'.log'), out/(tag+label+'.log'))
         with (out/(label+'.log')).open('wb') as log:
             result = subprocess.run([str(a) for a in argv], cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT, timeout=1800)
         walls[label] = time.perf_counter()-start
@@ -140,7 +163,11 @@ def main():
         assert report['statement']['outcomes'] == [expected['outcome']]
         assert read(folder/'snapshot.json') == expected['snapshot']
 
-    runs, diagnostics = [], {}
+    runs, diagnostics = previous.get('runs', []), previous.get('diagnostics', {})
+    done = {(r['profile'],r['sample']) for r in runs}
+    for r in runs:
+        assert r['proving']['verified'] and r['fresh_verification']['verified']
+        r.setdefault('environment_generation', 0)
     order = ['native', 'rwasm-over-rwasm', 'sp1-rv32', 'openvm-rv32']
     if not args.skip_powdr:
         order.append('powdr-wasm')
@@ -151,8 +178,11 @@ def main():
     prefixes = {'rwasm-over-rwasm': 'rwasm-', 'openvm-rv32': 'openvm-rv32-', 'sp1-rv32': 'sp1-', 'powdr-wasm': 'powdr-', 'powdr-rwasm-control': 'powdr-'}
     for sample in range(args.samples):
         for name in order:
+            if (name,sample) in done:
+                print(f'KEEP verified {name}-{sample}',flush=True)
+                continue
             folder = out/f'{name}-{sample}'
-            folder.mkdir()
+            folder.mkdir(exist_ok=resuming)
             if not name.startswith('native'):
                 for filename in ('input.json', 'expected.json'):
                     shutil.copyfile(fixture_dirs[name]/filename, folder/filename)
@@ -180,7 +210,7 @@ def main():
                 check_native(folder, proving)
             else:
                 assert proving['verified'] and verifying['verified'] and proving['digest'] == verifying['digest'] == expected_digests[name]
-            runs.append({'profile': name, 'sample': sample, 'proving': proving, 'fresh_verification': verifying})
+            runs.append({'profile': name, 'sample': sample, 'proving': proving, 'fresh_verification': verifying,'environment_generation':generation})
             (out/'comparison.json').write_text(json.dumps({'environment': environment, 'runs': runs, 'diagnostics': diagnostics,
                 'complete_normalized_traces_match': True, 'process_wall_s': walls}, indent=2)+'\n')
     if args.execute_only:

@@ -50,6 +50,8 @@ expectations, altered proof bytes and appended bytes on every interpreter path.
 Pinned powdr-wasm revision: `7c246ef25945140b629f5f03da6d4ba97977f53c`, using its
 OpenVM `v2.0.0-beta.2-powdr.1` fork. App parameters use the upstream 100-bit
 constructor at height 2^20. Its backend, memory configuration and recursive verifier
+configuration cap each physical segment at that same trace height; larger runs split
+into multiple segments. Its backend and recursive verifier
 circuits differ from our OpenVM v2.1.0 paths. All interpreter guests use software
 SHA and enforce inner app fuel; the trusted outer interpreter has no extra fuel
 metering. Autoprecompiles and GPU are disabled. This measures the standard Wasm

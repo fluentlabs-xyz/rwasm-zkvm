@@ -117,7 +117,7 @@ pub fn main() -> Result<()> {
     let static_instructions = exe.program.instructions_and_debug_infos.len();
     let sdk = cv(Sdk::new_without_transpiler(
         AppConfig::new(
-            crush_circuit::CrushConfig::with_public_values(32),
+            crush_circuit::CrushConfig::with_public_values_and_segment_len(32, 1 << 20),
             app_params_with_100_bits_security(20),
         ),
         AggregationSystemParams::default(),
@@ -127,6 +127,7 @@ pub fn main() -> Result<()> {
     let setup_ms = start.elapsed().as_secs_f64() * 1000.;
     let mut report = json!({"backend":"powdr-wasm-emulated-stf","version":"7c246ef25945140b629f5f03da6d4ba97977f53c","openvm_version":"v2.0.0-beta.2-powdr.1","proof_type":"compressed-recursive","device":"cpu","guest_isa":"wasm32","sha256":"software","outer_fuel_metering":false,"inner_fuel_metering":true,"autoprecompiles":0,"setup_ms":setup_ms,"digest":invocation.digest,"static_instructions":static_instructions});
     report["fuel_schedule"] = json!(invocation.engine);
+    report["max_segment_trace_height"] = json!(1 << 20);
     if args[0] == "execute" {
         let start = Instant::now();
         let (values, segments) = cv(sdk.execute_metered(exe, StdIn::default()))?;
