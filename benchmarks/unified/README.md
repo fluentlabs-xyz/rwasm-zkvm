@@ -35,3 +35,6 @@ and proof verification. Pure SP1 compressed proving is recorded separately.
 Raw receipts, exact approved ELFs, initial/final snapshots, complete traces, source
 and binary hashes and logs are kept under `artifacts/unified/`. The compiler emits
 native app instructions; neither the unified trace nor its kernel interprets apps.
+
+The [2026-12-10 results](../../docs/benchmarks/2026-12-10-unified-blocks.md) record
+verified timings, full trace matching and the eight-transaction capacity measurement.

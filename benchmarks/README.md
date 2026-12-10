@@ -169,4 +169,5 @@ receipt data. See [setup](stf-emulation/README.md) and
 `make bench-unified` compares one unified A → B → C transaction with native
 per-interruption proof composition and SP1 RV32 emulation, then measures an
 eight-transaction unified block. It requires exact normalized trace equality and
-fresh-process receipt verification. See [setup](unified/README.md).
+fresh-process receipt verification. See [setup](unified/README.md) and
+[recorded measurements](../docs/benchmarks/2026-12-10-unified-blocks.md).

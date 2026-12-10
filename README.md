@@ -317,6 +317,24 @@ OpenVM proofs (**4.21× faster on SP1**). Native recursive composition accounts 
 independently and passed statement rejection checks. This small fixture does not
 establish scaling behavior. See [results and reproduction](docs/benchmarks/2026-12-10-stf-emulation.md).
 
+### Unified block proving performance
+
+For the same shared-storage A → B → C transaction, a fresh CPU comparison measured:
+
+| Path | Full prove API |
+|---|---:|
+| Unified native OpenVM | **12.45 s** |
+| Separate native fragments + recursive STF | 122.62 s |
+| SP1 RV32 interpreter, compressed proof | 27.95 s |
+
+The unified path is **9.85× faster** than separate-fragment composition and **2.25×
+faster** than SP1 emulation on this small fixture. Eight unified transactions took
+**28.58 s total**, with **two capacity segments for eighty logical interruptions**.
+All four measured receipts verified independently and complete normalized traces
+matched emulation. One sample per case, eight workers, setup/keygen excluded;
+the eight-transaction case is not an SP1 batch comparison.
+See [results and reproduction](docs/benchmarks/2026-12-10-unified-blocks.md).
+
 ## Execution and security scope
 
 All **92 pure opcodes** of the pinned default rWasm ISA are lowered; the separate

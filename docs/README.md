@@ -33,6 +33,7 @@ interface or implementation detail you need.
 ## Performance
 
 - [Benchmark setup and methodology](../benchmarks/README.md).
+- [Unified native block measurements](benchmarks/2026-12-10-unified-blocks.md).
 - [Native aggregation versus SP1 RV32 transaction emulation](benchmarks/2026-12-10-stf-emulation.md).
 - [General-path measurements](benchmarks/2026-12-08-general-path-macos-arm64.md).
 - [Native SP1 RV32 chess comparison](benchmarks/2026-12-09-native-sp1-chess.md).
