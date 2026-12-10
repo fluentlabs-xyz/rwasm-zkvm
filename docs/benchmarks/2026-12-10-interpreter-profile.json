@@ -1,0 +1,60 @@
+{
+  "source_commit": "1a28a7973b6fc12039f60578e443f0daf189a27f",
+  "profiling_only": true,
+  "new_proofs_generated": false,
+  "diagnostic_outputs_match_expected": true,
+  "compute": {
+    "rwasm_instructions": 61703523,
+    "rv32_instructions": 3602939,
+    "instruction_ratio": 17.125886116861817,
+    "rwasm_segments": 29,
+    "rv32_segments": 2,
+    "rwasm_static_instructions": 484421,
+    "rv32_static_instructions": 51765,
+    "rwasm_metered_execution_ms": 364.950125,
+    "rwasm_full_prove_verify_median_s": 341.18621341600004,
+    "rv32_full_prove_verify_median_s": 27.973141500999997,
+    "instruction_categories": {
+      "outer_step_decrements": {
+        "count": 14351125,
+        "percent": 23.25819386358215
+      },
+      "outer_stack_relative_load_store": {
+        "count": 8792628,
+        "percent": 14.24979899445936
+      },
+      "outer_stack_bound_high_bits_materialization": {
+        "count": 3548660,
+        "percent": 5.75114649450405
+      }
+    },
+    "segment_limit": "BaseAlu AIR approaches height 2^20 across segments; instruction percentages are not proving time percentages"
+  },
+  "register_ir_execution_only": {
+    "compute": {
+      "baseline_instructions": 61703523,
+      "ir_instructions": 56384210,
+      "instruction_reduction_percent": 8.620760600654842,
+      "baseline_segments": 29,
+      "ir_segments": 31,
+      "new_proof_generated": false
+    },
+    "storage": {
+      "baseline_instructions": 54915721,
+      "ir_instructions": 51946728,
+      "instruction_reduction_percent": 5.406453645578102,
+      "baseline_segments": 28,
+      "ir_segments": 31,
+      "new_proof_generated": false
+    },
+    "small": {
+      "baseline_instructions": 4348263,
+      "ir_instructions": 4254434,
+      "instruction_reduction_percent": 2.157850157637664,
+      "baseline_segments": 3,
+      "ir_segments": 3,
+      "new_proof_generated": false
+    }
+  },
+  "outer_opcode_attribution_note": "Detailed marker-to-marker block counts include bookkeeping and boundary flushes; use exact native instruction categories above for precise counts."
+}

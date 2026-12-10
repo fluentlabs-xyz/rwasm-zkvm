@@ -390,15 +390,15 @@ One transaction and three app frames, with shared storage and C reverting. The
 compute case runs 1,024 arithmetic rounds per app (3,072 total). The storage case
 runs 128 rounds per app over 32 slots, with 128 reads, 128 writes and **258 logical
 interruptions**. Both use the same app modules and interpreter guests as a matched
-small control.
+small control with zero mix rounds, one storage slot and ten interruptions.
 
-| Architecture | Compute: full prove + verify | Storage: full prove + verify |
-|---|---:|---:|
-| rWasm native interruptions/context switches | **14.63 s** | **23.04 s** |
-| rWasm-over-rWasm interpreter | 341.19 s | 307.89 s |
-| SP1 RV32 + rWasm interpreter | 101.91 s | 155.50 s |
-| OpenVM RV32 + rWasm interpreter | 27.97 s | 44.41 s |
-| powdr-wasm + wasmi (original Wasm apps) | 29.96 s | 49.01 s |
+| Architecture | Control: full prove + verify | Compute: full prove + verify | Storage: full prove + verify |
+|---|---:|---:|---:|
+| rWasm native interruptions/context switches | **13.00 s** | **14.63 s** | **23.04 s** |
+| rWasm-over-rWasm interpreter | 34.09 s | 341.19 s | 307.89 s |
+| SP1 RV32 + rWasm interpreter | 27.85 s | 101.91 s | 155.50 s |
+| OpenVM RV32 + rWasm interpreter | 13.54 s | 27.97 s | 44.41 s |
+| powdr-wasm + wasmi (original Wasm apps) | 19.86 s | 29.96 s | 49.01 s |
 
 Three sequential CPU samples per cell, eight workers; setup/keygen excluded.
 Native is **6.97× faster than SP1** for compute and **6.75×** for storage; against
@@ -409,6 +409,48 @@ three capacity-limited segments under its existing height-20 App parameters.
 
 See the [full report, control and raw samples](docs/benchmarks/2026-12-10-scaled-stf.md)
 and [case definitions](benchmarks/stf-emulation/SCALED.md). Run `make bench-scaled`.
+
+### Interpreter lowering profile (2026-12-10)
+
+The compute case runs the same canonical interpreter and apps through two outer
+compilation paths: Rust → RV32 → OpenVM, and Rust → Wasm → rWasm → our OpenVM
+lowerer. Execution profiling reproduces the instruction/segment counts from the
+proved comparison above:
+
+| Compute case | rWasm-over-rWasm | OpenVM RV32 interpreter |
+|---|---:|---:|
+| Executed VM instructions | 61,703,523 | 3,602,939 |
+| Static program instructions | 484,421 | 51,765 |
+| Physical proof segments | 29 | 2 |
+
+The rWasm path executes **17.13× more instructions** and takes **12.20× longer**
+for full prove + verify. Its standalone metered execution takes about **0.365 s**;
+proving the expanded trace and compressing segment proofs dominate elapsed time.
+The current lowering adds operand-stack traffic, checks and bookkeeping:
+
+| Exact native instruction category, rWasm compute | Instructions | Share of executed instructions |
+|---|---:|---:|
+| Outer execution-step counter decrements | 14,351,125 | 23.26% |
+| Outer operand-stack-relative loads/stores | 8,792,628 | 14.25% |
+| Materializing high bits of stack-bound constants | 3,548,660 | 5.75% |
+
+These are instruction shares, **not percentages of proving time**. Outer fuel is
+already disabled; the separate execution-step budget still updates per canonical
+opcode, while inner application fuel remains enforced. The ALU trace approaches
+its height-20 segment limit repeatedly. The lowerer also implements `br_table` as
+a linear comparison chain and spills cached stack values at control-flow boundaries.
+
+An **execution-only** experiment with the existing register-IR option reduces
+compute instructions by **8.6%** (61.70M → 56.38M), but increases segments
+**29 → 31**. Storage instructions fall **5.4%** (54.92M → 51.95M), with segments
+**28 → 31**. The control saves **2.2%** with three segments unchanged. Outputs match
+in all cases. No new proofs or proving-speed improvements were established for
+this IR experiment; both instruction count and per-AIR segment capacity matter.
+
+[Profiling counts, experiment results and provenance](docs/benchmarks/2026-12-10-interpreter-profile.json)
+are recorded separately from the measured proof timings. Complete execution-only
+profiles, diagnostic source and logs are retained locally under ignored
+`artifacts/stf-emulation/interpreter-profile-20261210/`.
 
 ## Execution and security scope
 
