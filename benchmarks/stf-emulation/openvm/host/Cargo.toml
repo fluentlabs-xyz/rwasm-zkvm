@@ -1,0 +1,17 @@
+[package]
+name = "stf-openvm-emulation-host"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+openvm-sdk = { workspace = true, features = ["parallel"] }
+openvm-sdk-config.workspace = true
+openvm-circuit.workspace = true
+openvm-build.workspace = true
+openvm-stark-backend.workspace = true
+openvm-stark-sdk.workspace = true
+openvm-verify-stark-host.workspace = true
+serde_json.workspace = true
+stf-emulation = { path = "../../runtime" }

@@ -21,3 +21,5 @@
 /crates/stf/unified-guest/target/
 
 /benchmarks/hashing/__pycache__/
+
+/benchmarks/stf-emulation/openvm/__pycache__/

@@ -1,0 +1,29 @@
+[package]
+name = "stf-openvm-emulation-program"
+version = "0.1.0"
+edition = "2021"
+publish = false
+# Share the exact canonical-module embedding/checksum code with the SP1 guest.
+build = "../../sp1/program/build.rs"
+
+[workspace]
+resolver = "2"
+
+[dependencies]
+openvm = { git = "https://github.com/openvm-org/openvm.git", rev = "05f3b73e7294fbb6d38155abafc98f1fe2bcfb73", default-features = false }
+stf-emulation = { path = "../../runtime" }
+rwasm = { git = "https://github.com/fluentlabs-xyz/rwasm.git", rev = "70629413bb4c155945d1010194a24e42c78db7c4", default-features = false }
+
+[build-dependencies]
+serde_json = "1.0"
+sha2 = "0.10"
+
+[patch.crates-io]
+rwasm = { git = "https://github.com/fluentlabs-xyz/rwasm.git", rev = "70629413bb4c155945d1010194a24e42c78db7c4" }
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+debug = 1
