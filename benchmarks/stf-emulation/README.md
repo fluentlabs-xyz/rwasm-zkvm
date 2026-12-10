@@ -76,5 +76,6 @@ interpreter compiled to rWasm, SP1 RV32 and OpenVM RV32. The three interpreter
 guests share the runtime, embedded module loader, canonical modules and output
 digest. A native software-SHA control is optional (`BENCH_ARGS=--software-control`).
 See the [OpenVM RV32 instructions](openvm/README.md),
-[rWasm-over-rWasm instructions](wasm/README.md) and the earlier
+[rWasm-over-rWasm instructions](wasm/README.md),
+[the four-way report](../../docs/benchmarks/2026-12-10-four-way-stf.md) and the earlier
 [RV32-only measured comparison](../../docs/benchmarks/2026-12-10-rv32-interpreters.md).

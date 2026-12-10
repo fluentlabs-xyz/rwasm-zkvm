@@ -361,19 +361,28 @@ See [hashing measurements and reproduction](docs/benchmarks/2026-12-10-native-ha
 and run `make bench-hashing`. Hashing ablations and the paired SP1 comparison are
 separate runs; see the fresh STF rerun above for the current paired comparison.
 
-### RV32 interpreter backend control
+### Four STF execution architectures
 
-The same A → B → C interpreter, with software SHA and identical public output,
-takes **13.93 s on OpenVM** versus **28.90 s on SP1** (**2.08×**).
-In the same run, native OpenVM takes **13.20 s**, or **11.83 s** with the
-software-SHA control. The native-versus-interpreter full-pipeline benefit on OpenVM
-is therefore **1.06×**, or **1.18×** with software SHA held fixed on both.
-Most of this small fixture's earlier SP1 gap comes from the backend.
+The same A → B → C transaction, with shared storage, nested rollback and matching fuel:
 
-Three fresh CPU samples per path, eight workers, complete compressed recursive
-proofs, setup/keygen excluded. All twelve receipts verified independently and all
-eight interpreter tampering cases were rejected. See the
-[controlled comparison](docs/benchmarks/2026-12-10-rv32-interpreters.md) and run
+| Architecture | Full compressed prove + verify, median |
+|---|---:|
+| rWasm with native interruptions/context switches | **13.16 s** |
+| rWasm interpreter compiled to rWasm | **32.03 s** |
+| SP1 RV32 with the rWasm interpreter | **29.01 s** |
+| OpenVM RV32 with the rWasm interpreter | **14.39 s** |
+
+Native context switching is **2.43× faster** than rWasm-over-rWasm,
+**2.20× faster** than SP1 RV32 interpretation, and **1.09× faster** than OpenVM RV32
+interpretation on this small fixture. All three interpreter guests use the same
+canonical engine and software SHA. Native uses its current SHA extension; statement
+wrapping also differs. The rWasm interpreter executes 3.75 million OpenVM
+instructions across two segments, versus 118 thousand in one segment natively.
+
+Three fresh CPU samples per path, eight workers, setup/keygen excluded. All twelve
+receipts verified independently; all twelve interpreter tampering cases were rejected.
+See the [four-way report](docs/benchmarks/2026-12-10-four-way-stf.md), the earlier
+[software-SHA/RV32 control](docs/benchmarks/2026-12-10-rv32-interpreters.md), and run
 `make bench-interpreters`.
 
 ## Execution and security scope
