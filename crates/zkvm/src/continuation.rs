@@ -63,6 +63,12 @@ pub struct ContinuationProgram {
     origin: ContinuationBoundary,
     pauses: BTreeSet<u32>,
 }
+impl ContinuationProgram {
+    /// Validated canonical artifact, for interpreters using the same pinned rWasm ISA.
+    pub fn canonical_module_bytes(&self) -> Vec<u8> {
+        self.program.canonical_module_bytes()
+    }
+}
 type Vm = openvm_circuit::arch::VirtualMachine<
     BabyBearPoseidon2CpuEngine,
     openvm_keccak256_circuit::Keccak256Rv32CpuBuilder,

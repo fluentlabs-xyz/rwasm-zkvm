@@ -303,6 +303,14 @@ fragments and root-only resume. Three fresh-process samples per mode, eight work
 fuel enabled, production 100-bit parameters; setup/keygen excluded. All six receipts
 verified independently. See [measurements and reproduction](docs/benchmarks/2026-12-10-continuations.md).
 
+For the same transaction, a separate comparison puts the actual rWasm interpreter
+and shared storage inside an SP1 RV32 guest. One fresh CPU sample took **27.6 s**
+for SP1 compressed proving and verification versus **116.4 s** for native aggregated
+OpenVM proofs (**4.21× faster on SP1**). Native recursive composition accounts for
+105.3 s of that result. The complete transaction traces match; both receipts verified
+independently and passed statement rejection checks. This small fixture does not
+establish scaling behavior. See [results and reproduction](docs/benchmarks/2026-12-10-stf-emulation.md).
+
 ## Execution and security scope
 
 All **92 pure opcodes** of the pinned default rWasm ISA are lowered; the separate

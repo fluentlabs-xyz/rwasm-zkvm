@@ -1,0 +1,16 @@
+[package]
+name = "stf-native-comparison"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+rwasm-openvm.workspace = true
+rwasm-stf.workspace = true
+rwasm-stf-types.workspace = true
+stf-emulation = { path = "../runtime" }
+shared-state = { path = "../../../examples/shared-state" }
+serde_json.workspace = true
+sha2.workspace = true
+rwasm.workspace = true

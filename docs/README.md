@@ -32,6 +32,7 @@ interface or implementation detail you need.
 ## Performance
 
 - [Benchmark setup and methodology](../benchmarks/README.md).
+- [Native aggregation versus SP1 RV32 transaction emulation](benchmarks/2026-12-10-stf-emulation.md).
 - [General-path measurements](benchmarks/2026-12-08-general-path-macos-arm64.md).
 - [Native SP1 RV32 chess comparison](benchmarks/2026-12-09-native-sp1-chess.md).
 - [Current SP1 interpreter comparison](benchmarks/2026-12-09-openvm-sp1-cpu.md).

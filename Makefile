@@ -1,8 +1,9 @@
 .DEFAULT_GOAL := help
 BENCH_THREADS ?= 8
 POWDR_CHECKOUT ?= artifacts/powdr-app/source
+SP1_STF_TARGET_DIR ?= $(CURDIR)/benchmarks/stf-emulation/sp1/host/target
 BENCH_ARGS ?=
-.PHONY: help build clippy fmt check docs install test test-fast test-proofs check-test-groups fuzz demo bench bench-count bench-general bench-compare bench-app build-bench-app build-bench-openvm build-bench-powdr build-bench-opt bench-opt build-bench-fib32 bench-fib32 e2e e2e-full capacity crypto-full hello-world examples examples-full shared-state stf-kernel bench-continuations
+.PHONY: help build clippy fmt check docs install test test-fast test-proofs check-test-groups fuzz demo bench bench-count bench-general bench-compare bench-app build-bench-app build-bench-openvm build-bench-powdr build-bench-opt bench-opt build-bench-fib32 bench-fib32 e2e e2e-full capacity crypto-full hello-world examples examples-full shared-state stf-kernel bench-continuations build-stf-emulation bench-stf-emulation
 
 help:
 	@echo "rWasm zkVM"
@@ -17,6 +18,7 @@ help:
 	@echo "  make bench-count    General-path instruction counts"
 	@echo "  make bench-general  General-path proof measurements"
 	@echo "  make bench-opt      Chess optimization ablations, with fresh verification"
+	@echo "  make bench-stf-emulation Native OpenVM aggregation vs SP1 RV32 interpreter"
 	@echo "  make bench-continuations  Matched A -> B -> C with authenticated interruptions"
 	@echo "  make bench-fib32    Pure 32-bit Fibonacci, IR/native/powdr comparison"
 	@echo "  make bench-app      Same chess app: rWasm, native OpenVM, SP1 and powdr-wasm"
@@ -38,6 +40,8 @@ fmt:
 	cargo fmt --manifest-path benchmarks/openvm-app/program/Cargo.toml --check
 	cargo fmt --manifest-path benchmarks/powdr-app/program/Cargo.toml --check
 	cargo fmt --manifest-path benchmarks/fib32/openvm/Cargo.toml --check
+	cargo fmt --manifest-path benchmarks/stf-emulation/sp1/program/Cargo.toml --check
+	cargo fmt --manifest-path benchmarks/stf-emulation/sp1/host/Cargo.toml --check
 	rustfmt --edition 2024 --check benchmarks/powdr-app/adapter.rs
 
 check: build clippy fmt check-test-groups
@@ -178,3 +182,13 @@ shared-state:
 bench-continuations: stf-kernel
 	cargo build --release --locked -p continuation-comparison
 	python3 benchmarks/continuations/run.py $(BENCH_ARGS)
+
+# SP1 is optional: both host and guest retain independent v5.2.4 lockfiles.
+build-stf-emulation: stf-kernel
+	cargo build --release --locked -p stf-native-comparison
+	target/release/stf-native-comparison prepare artifacts/stf/continuation.elf artifacts/stf-emulation/fixture
+	CARGO_TARGET_DIR=$(SP1_STF_TARGET_DIR) cargo build --release --locked --manifest-path benchmarks/stf-emulation/sp1/host/Cargo.toml
+	$(SP1_STF_TARGET_DIR)/release/build-stf-sp1
+
+bench-stf-emulation: build-stf-emulation
+	python3 benchmarks/stf-emulation/run.py --threads $(BENCH_THREADS) --sp1-binary $(SP1_STF_TARGET_DIR)/release/stf-sp1-emulation-host $(BENCH_ARGS)

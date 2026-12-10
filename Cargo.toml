@@ -1,7 +1,7 @@
 [workspace]
-members = ["crates/zkvm", "crates/cli", "benchmarks/native", "benchmarks/continuations", "examples/apps", "examples/nested-exec", "crates/continuation-verifier", "crates/stf-types", "crates/stf", "examples/shared-state"]
+members = ["crates/zkvm", "crates/cli", "benchmarks/native", "benchmarks/continuations", "benchmarks/stf-emulation/runtime", "benchmarks/stf-emulation/native", "examples/apps", "examples/nested-exec", "crates/continuation-verifier", "crates/stf-types", "crates/stf", "examples/shared-state"]
 default-members = ["crates/zkvm", "crates/cli"]
-exclude = ["vendor/openvm-circuit", "crates/stf/guest", "examples/apps/guests", "examples/hello-world", "benchmarks/sp1/program", "benchmarks/sp1/host", "benchmarks/sp1-app/host", "benchmarks/sp1-app/program", "benchmarks/openvm-app/program", "benchmarks/powdr-app/program", "benchmarks/fib32/openvm"]
+exclude = ["benchmarks/stf-emulation/sp1/host", "benchmarks/stf-emulation/sp1/program", "vendor/openvm-circuit", "crates/stf/guest", "examples/apps/guests", "examples/hello-world", "benchmarks/sp1/program", "benchmarks/sp1/host", "benchmarks/sp1-app/host", "benchmarks/sp1-app/program", "benchmarks/openvm-app/program", "benchmarks/powdr-app/program", "benchmarks/fib32/openvm"]
 resolver = "2"
 
 [workspace.package]

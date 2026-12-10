@@ -6,6 +6,7 @@ compiler, statement domains or resource profile.
 
 | Record | Scope |
 |---|---|
+| [Native aggregation vs SP1 RV32 emulation](2026-12-10-stf-emulation.md) | Same shared-storage A → B → C; recursive final receipts, complete trace equality and six rejection checks |
 | [Authenticated continuations](2026-12-10-continuations.md) | Same shared-storage A → B → C against whole-frame proving; three matched pairs, six independently verified recursive proofs |
 | [32-bit Fibonacci](2026-12-09-fib32.md) | Iterative wrapping i32, two sizes, IR/fuel/init ablations, native OpenVM and powdr; 64 verified proofs |
 | [Control-flow register IR](2026-12-09-register-ir.md) | Opt-in CFG allocation vs previous lowering and native OpenVM; 40 verified proofs, no useful chess proving gain |

@@ -12,3 +12,6 @@
 /benchmarks/powdr-app/__pycache__/
 
 /benchmarks/continuations/__pycache__/
+
+/benchmarks/stf-emulation/sp1/*/target/
+/benchmarks/stf-emulation/__pycache__/

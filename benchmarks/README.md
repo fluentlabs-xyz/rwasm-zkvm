@@ -153,3 +153,13 @@ lowerer with register IR off/on, native OpenVM and powdr-wasm. It includes meter
 and unmetered profiles plus an initialization ablation, fresh-process verification,
 executed instruction counts and negative checks. See [setup](fib32/README.md) and
 [recorded results](../docs/benchmarks/2026-12-09-fib32.md).
+
+## Shared-state transaction: native aggregation versus emulation
+
+`make bench-stf-emulation` compares the same A → B → C shared-storage transaction:
+native rWasm continuation fragments recursively composed on OpenVM, versus actual
+application interpretation and a shared rollback journal inside an SP1 v5.2.4 RV32
+guest. Both primary receipts use recursive proving and verify in fresh processes.
+The harness checks the complete trace and rejects changed statements and trailing
+receipt data. See [setup](stf-emulation/README.md) and
+[recorded measurements](../docs/benchmarks/2026-12-10-stf-emulation.md).
