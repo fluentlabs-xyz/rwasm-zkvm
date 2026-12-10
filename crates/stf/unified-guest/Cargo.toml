@@ -8,7 +8,7 @@ publish = false
 resolver = "2"
 
 [features]
-default = ["native-sha256", "streaming-hash"]
+default = ["native-sha256"]
 native-sha256 = ["rwasm-stf-types/native-sha256"]
 streaming-hash = ["rwasm-stf-types/streaming-hash"]
 hash-conformance = []

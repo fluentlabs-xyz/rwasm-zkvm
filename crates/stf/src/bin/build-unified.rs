@@ -65,9 +65,17 @@ fn main() -> anyhow::Result<()> {
     for (name, features) in [
         ("unified-software.elf", vec![]),
         ("unified-native-sha.elf", vec!["native-sha256"]),
-        ("unified.elf", vec!["native-sha256", "streaming-hash"]),
+        ("unified.elf", vec!["native-sha256"]),
+        (
+            "unified-streaming.elf",
+            vec!["native-sha256", "streaming-hash"],
+        ),
         (
             "hash-conformance.elf",
+            vec!["native-sha256", "hash-conformance"],
+        ),
+        (
+            "hash-streaming-conformance.elf",
             vec!["native-sha256", "streaming-hash", "hash-conformance"],
         ),
     ] {

@@ -75,8 +75,10 @@ The default kernel uses OpenVM's constrained SHA-256 compression extension rathe
 than emulating SHA rounds with RV32 instructions. Domain separators, postcard
 encoding, initial/final state roots, trace commitment and public statement digest
 retain exactly the existing bytes. The host keeps the software reference backend.
-A bounded 512-byte writer streams serialization into the hash without allocating
-a complete serialized copy. The block audit applies all transaction journal checks
+An optional benchmark profile streams serialization through a bounded 512-byte
+writer. It avoids a serialized allocation but increases instruction counts on the
+measured small blocks, so it is disabled by default. The block audit applies all
+transaction journal checks
 without computing unused standalone transaction statement commitments.
 
 This changes the approved kernel and VM circuit profile, so old receipts require
@@ -85,10 +87,10 @@ the old approved kernel and `UnifiedHashing::SoftwareSha256` profile. The defaul
 receipts cannot select their own backend or verifying key. The software profile
 is retained for explicit benchmark ablations and rejects native SHA instructions.
 
-`make unified-kernel` also builds software, native-only and hash-conformance kernels.
-The conformance kernel checks independent RustCrypto/NIST reference digests across
+`make unified-kernel` also builds software, streaming and hash-conformance variants.
+The conformance kernels check independent RustCrypto/NIST reference digests across
 padding, domain, multi-block and streaming-buffer boundaries inside a real proof.
-It is a test kernel, not the default production kernel. See the
+These are test kernels, separate from the default production kernel. See the
 [hashing benchmark](../../benchmarks/hashing/README.md).
 
 ## Capacity and implementation scope

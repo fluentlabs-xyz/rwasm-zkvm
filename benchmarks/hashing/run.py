@@ -61,8 +61,8 @@ def main():
     assert not any(out.iterdir()), 'output directory must be empty'
     binary = ROOT/'target/release/block-example'
     profiles = [('software', ROOT/'artifacts/stf/unified-software.elf', True),
-                ('native', ROOT/'artifacts/stf/unified-native-sha.elf', False),
-                ('native-streaming', ROOT/'artifacts/stf/unified.elf', False)]
+                ('native', ROOT/'artifacts/stf/unified.elf', False),
+                ('native-streaming', ROOT/'artifacts/stf/unified-streaming.elf', False)]
     if args.baseline_elf:
         profiles.insert(0, ('original', args.baseline_elf.resolve(), True))
     for name, source, _ in profiles:
@@ -85,7 +85,7 @@ def main():
                    'source_files_sha256': fingerprint.hexdigest(), 'source_patch_sha256': sha(out/'source.patch'),
                    'source_archive_sha256': sha(out/'source.tar.gz'),
                    'rustc': command('rustc', '-vV'), 'threads': args.threads, 'samples': args.samples,
-                   'sample_policy': 'original and native-streaming: samples each; software and native: one ablation sample each',
+                   'sample_policy': 'original, native and native-streaming: samples each; software: one ablation sample',
                    'binary_sha256': sha(binary), 'binary_format': command('file', '-b', str(binary)),
                    'elfs': {name: sha(out/(name+'.elf')) for name, _, _ in profiles},
                    'timing': 'sequential fresh processes; prove includes discovery and verification; constructor/keygen and diagnostic execution separate'}
@@ -112,12 +112,12 @@ def main():
         print(f'DONE {name}: {wall:.3f}s wall', flush=True)
         return wall
 
-    # Interleave original and optimized samples to reduce temporal bias. Software
-    # and native-only ablations need one sample; the endpoints get --samples each.
+    # Interleave original and optimized samples to reduce temporal bias. The software-only
+    # ablation needs one sample; all native candidates get --samples each.
     for count in args.transactions:
         for sample in range(args.samples):
             for name, _, software in profiles:
-                if sample and name in ('software', 'native'):
+                if sample and name == 'software':
                     continue
                 folder = out/f'{name}-{count}-{sample}'
                 elf = out/(name+'.elf')

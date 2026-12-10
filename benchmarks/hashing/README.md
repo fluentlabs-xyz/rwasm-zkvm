@@ -3,8 +3,8 @@
 This harness proves the same shared-storage A → B → C blocks using three kernels:
 
 - `software`: removes unused standalone transaction commitments, retaining software SHA and allocated serialization.
-- `native`: adds OpenVM's constrained SHA-256 compression extension.
-- `native-streaming`: also streams postcard encoding through a bounded hash buffer.
+- `native` (default): adds OpenVM's constrained SHA-256 compression extension.
+- `native-streaming`: an optional allocation-saving serialization experiment; it executes more instructions on the measured small blocks and is not the default.
 
 An optional `original` kernel measures the implementation before these changes.
 All kernels retain SHA-256(domain || postcard(value)) and the same block statement.
@@ -26,7 +26,7 @@ before building the current version. Do not use a kernel supplied by a receipt
 as an approved production kernel.
 
 Defaults are eight CPU workers, three fresh proof samples for the original and
-fully optimized endpoints, and one for each intermediate ablation. Profiles are
+both native candidates, and one for the software-only ablation. Profiles are
 interleaved by sample. Constructor/key generation time, full prove API time,
 SDK proving time and fresh verification time are reported separately. Program
 and capacity-segment diagnostics execute separately from all proof timings.
@@ -37,7 +37,7 @@ compression calls each count as one instruction; they also create constrained
 SHA AIR rows. Removing software instructions does not make hashing free or imply
 an equal percentage reduction in proof time.
 
-Reports, complete receipts, copied kernels, hashes, logs, a source patch and a complete source archive are
-saved under ignored `artifacts/hashing/`. The committed benchmark report records
+Reports, complete receipts, copied kernels, hashes, logs, a source patch and a
+complete source archive are saved under ignored `artifacts/hashing/`. The committed benchmark report records
 representative results and hardware. Historical SP1 numbers are a separate
 comparison; this harness does not remeasure SP1 or claim a matched SP1 batch.

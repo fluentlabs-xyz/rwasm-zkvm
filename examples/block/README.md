@@ -34,7 +34,8 @@ linked executable from the approved catalog and expected transaction list.
 The [unified block guide](../../docs/guides/unified-blocks.md) describes code binding,
 memory isolation, witnessed scheduling, capacity bounds and chain-integration scope.
 
-The default kernel uses OpenVM native SHA-256 and buffered streaming serialization.
+The default kernel uses OpenVM native SHA-256 and skips unused transaction commitments.
+Streaming serialization remains an optional benchmark experiment.
 Every compression is constrained by the SHA extension; the commitment bytes remain
 unchanged. See the [hashing benchmark](../../benchmarks/hashing/README.md) for
 software and native ablations. Rebuild the approved kernel and verifier profile

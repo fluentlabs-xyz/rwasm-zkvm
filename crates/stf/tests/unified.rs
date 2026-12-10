@@ -406,56 +406,62 @@ fn unified_apps_cannot_resume_any_frame_even_with_invalid_pointers() -> Result<(
 
 #[test]
 fn unified_native_sha_vectors_are_constrained_in_a_real_proof() -> Result<()> {
-    let (catalog, request, initial) = fixtures::fixture()?;
-    let elf = fs::read(
-        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../artifacts/stf/hash-conformance.elf"),
-    )?;
-    // A native-SHA guest must fail transpilation on the RV32-only profile, never
-    // silently execute a host hash implementation or accept an unconstrained hint.
-    assert!(UnifiedBlockProver::with_hashing(
-        catalog.clone(),
-        Default::default(),
-        Policy::default(),
-        &elf,
-        None,
-        UnifiedHashing::SoftwareSha256
-    )
-    .is_err());
-    let prover =
-        UnifiedBlockProver::new(catalog.clone(), Default::default(), Policy::default(), &elf)?;
-    let txs = vec![transaction(&request, 0x31)];
-    let (receipt, snapshot, _) = prover.prove([0x32; 32], &txs, &initial)?;
-    let input = &receipt.input;
-    check_legacy_block_commitments(input)?;
-    let profile = prover.execution_profile(input)?;
-    assert!(
-        profile.native_sha256_compressions > 400,
-        "must actually execute the native compression vectors"
-    );
-    assert_eq!(
-        profile.total_instructions,
-        profile.kernel_instructions + profile.app_instructions + profile.switch_instructions
-    );
-    assert_eq!(snapshot.cells[0].value[0], 4);
-    let bytes = receipt.to_bytes()?;
-    let restored = UnifiedBlockReceipt::from_bytes(&bytes)?;
-    let verifier = UnifiedBlockProver::new(catalog, Default::default(), Policy::default(), &elf)?;
-    assert_eq!(
-        verifier.verify([0x32; 32], &txs, initial.root(), &restored)?,
-        receipt.statement
-    );
-    let mut bad = restored.clone();
-    bad.proof[100] ^= 1;
-    assert!(verifier
-        .verify([0x32; 32], &txs, initial.root(), &bad)
+    for kernel_name in ["hash-conformance.elf", "hash-streaming-conformance.elf"] {
+        let (catalog, request, initial) = fixtures::fixture()?;
+        let elf = fs::read(
+            PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+                .join("../../artifacts/stf")
+                .join(kernel_name),
+        )?;
+        // A native-SHA guest must fail transpilation on the RV32-only profile, never
+        // silently execute a host hash implementation or accept an unconstrained hint.
+        assert!(UnifiedBlockProver::with_hashing(
+            catalog.clone(),
+            Default::default(),
+            Policy::default(),
+            &elf,
+            None,
+            UnifiedHashing::SoftwareSha256
+        )
         .is_err());
-    let out =
-        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../artifacts/unified/hash-conformance");
-    fs::create_dir_all(&out)?;
-    fs::write(out.join("block.proof"), bytes)?;
-    fs::write(
-        out.join("profile.json"),
-        serde_json::to_vec_pretty(&profile)?,
-    )?;
+        let prover =
+            UnifiedBlockProver::new(catalog.clone(), Default::default(), Policy::default(), &elf)?;
+        let txs = vec![transaction(&request, 0x31)];
+        let (receipt, snapshot, _) = prover.prove([0x32; 32], &txs, &initial)?;
+        let input = &receipt.input;
+        check_legacy_block_commitments(input)?;
+        let profile = prover.execution_profile(input)?;
+        assert!(
+            profile.native_sha256_compressions > 400,
+            "must actually execute the native compression vectors"
+        );
+        assert_eq!(
+            profile.total_instructions,
+            profile.kernel_instructions + profile.app_instructions + profile.switch_instructions
+        );
+        assert_eq!(snapshot.cells[0].value[0], 4);
+        let bytes = receipt.to_bytes()?;
+        let restored = UnifiedBlockReceipt::from_bytes(&bytes)?;
+        let verifier =
+            UnifiedBlockProver::new(catalog, Default::default(), Policy::default(), &elf)?;
+        assert_eq!(
+            verifier.verify([0x32; 32], &txs, initial.root(), &restored)?,
+            receipt.statement
+        );
+        let mut bad = restored.clone();
+        bad.proof[100] ^= 1;
+        assert!(verifier
+            .verify([0x32; 32], &txs, initial.root(), &bad)
+            .is_err());
+        let out = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../artifacts/unified/hash-conformance")
+            .join(kernel_name.trim_end_matches(".elf"));
+        fs::create_dir_all(&out)?;
+        fs::write(out.join("block.proof"), bytes)?;
+        fs::write(
+            out.join("profile.json"),
+            serde_json::to_vec_pretty(&profile)?,
+        )?;
+    }
     Ok(())
 }
