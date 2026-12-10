@@ -33,7 +33,7 @@ fn main() -> Result<()> {
     let args: Vec<_> = env::args().skip(1).collect();
     ensure!(
         args.len() == 3,
-        "usage: stf-rwasm-emulation-host <execute|prove|verify> <Wasm> <output-dir>"
+        "usage: stf-rwasm-emulation-host <execute|prove|verify|prepare-powdr> <Wasm> <output-dir>"
     );
     let dir = PathBuf::from(&args[2]);
     fs::create_dir_all(&dir)?;
@@ -47,6 +47,15 @@ fn main() -> Result<()> {
             && expected.transaction == input.transaction,
         "input/expected statement mismatch"
     );
+    if matches!(args[0].as_str(), "prepare-powdr" | "prepare-powdr-wasmi") {
+        fs::write(
+            dir.join("powdr-input.json"),
+            serde_json::to_vec_pretty(
+                &json!({"input":postcard::to_allocvec(&input)?,"digest":expected.digest(),"engine":if args[0].ends_with("-wasmi") {"wasmi-0.47.2"} else {"rwasm"}}),
+            )?,
+        )?;
+        return Ok(());
+    }
     let wasm = fs::read(&args[1])?;
     let start = Instant::now();
     let limits = ResourceLimits {

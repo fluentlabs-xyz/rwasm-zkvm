@@ -11,8 +11,13 @@ resolver = "2"
 [lib]
 crate-type = ["cdylib"]
 
+[features]
+powdr = []
+wasmi = ["dep:stf-wasm-emulation", "powdr"]
+
 [dependencies]
 stf-emulation = { path = "../../runtime" }
+stf-wasm-emulation = { path = "../../wasmi/runtime", optional = true }
 rwasm = { git = "https://github.com/fluentlabs-xyz/rwasm.git", rev = "70629413bb4c155945d1010194a24e42c78db7c4", default-features = false }
 postcard = { version = "1.1", default-features = false, features = ["alloc"] }
 dlmalloc = { version = "=0.2.11", features = ["global"] }

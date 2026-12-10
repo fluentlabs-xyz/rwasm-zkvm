@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Matched A -> B -> C: native context switches and one interpreter on rWasm/OpenVM/SP1."""
+"""Matched A -> B -> C: native switches, rWasm interpreters and powdr-wasm with wasmi."""
 import argparse
 import datetime
 import hashlib
@@ -29,6 +29,9 @@ def main():
     parser.add_argument('--samples', type=int, default=3)
     parser.add_argument('--software-control', action='store_true', help='also measure native software SHA')
     parser.add_argument('--sp1-binary', type=Path, default=ROOT/'benchmarks/stf-emulation/sp1/host/target/release/stf-sp1-emulation-host')
+    parser.add_argument('--powdr-binary', type=Path, default=ROOT/'artifacts/stf-emulation/powdr/powdr-wasm')
+    parser.add_argument('--skip-powdr', action='store_true', help='run the previous four architectures only')
+    parser.add_argument('--powdr-rwasm-control', action='store_true', help='also run the canonical rWasm interpreter on powdr')
     args = parser.parse_args()
     assert args.threads > 0 and args.samples > 0
     stamp = datetime.datetime.now(datetime.timezone.utc)
@@ -37,6 +40,12 @@ def main():
     assert not any(out.iterdir()), 'output directory must be empty'
     binaries = {'native': ROOT/'target/release/block-example', 'rwasm-over-rwasm': ROOT/'target/release/stf-rwasm-emulation-host', 'openvm-rv32': ROOT/'target/release/stf-openvm-emulation-host', 'sp1-rv32': args.sp1_binary.resolve()}
     sources = {'native': ROOT/'artifacts/stf/unified.elf', 'rwasm-over-rwasm': ROOT/'artifacts/stf-emulation/emulation.wasm', 'sp1-rv32': ROOT/'artifacts/stf-emulation/emulation-rv32.elf', 'openvm-rv32': ROOT/'artifacts/stf-emulation/emulation-openvm-rv32.elf'}
+    if not args.skip_powdr:
+        binaries['powdr-wasm'] = args.powdr_binary.resolve()
+        sources['powdr-wasm'] = ROOT/'artifacts/stf-emulation/emulation-wasmi.wasm'
+        if args.powdr_rwasm_control:
+            binaries['powdr-rwasm-control'] = binaries['powdr-wasm']
+            sources['powdr-rwasm-control'] = ROOT/'artifacts/stf-emulation/emulation-powdr.wasm'
     if args.software_control:
         sources['native-software'] = ROOT/'artifacts/stf/unified-software.elf'
     guests = {name: out/(name+source.suffix) for name, source in sources.items()}
@@ -45,6 +54,19 @@ def main():
     fixture = ROOT/'artifacts/stf-emulation/fixture'
     shutil.copytree(fixture, out/'fixture')
     expected = read(fixture/'expected.json')
+    fixture_dirs = {name: fixture for name in sources}
+    if not args.skip_powdr:
+        wasmi_fixture = ROOT/'artifacts/stf-emulation/fixture-wasmi'
+        fixture_dirs['powdr-wasm'] = wasmi_fixture
+        shutil.copytree(wasmi_fixture, out/'wasmi-fixture')
+        def application_projection(value):
+            if isinstance(value, dict):
+                return {k: application_projection(v) for k, v in value.items() if k not in ('fuel_limit', 'fuel_consumed', 'fuel_remaining')}
+            if isinstance(value, list):
+                return [application_projection(v) for v in value]
+            return value
+        assert application_projection(read(wasmi_fixture/'expected.json')) == application_projection(expected)
+    expected_digests = {name: list((path/'expected.digest').read_bytes()) for name, path in fixture_dirs.items()}
     command = lambda *argv: subprocess.check_output(argv, cwd=ROOT, text=True).strip()
     (out/'source.patch').write_bytes(subprocess.check_output(['git', 'diff', 'HEAD', '--binary'], cwd=ROOT))
     names = sorted(set(n for n in subprocess.check_output(['git', 'ls-files', '--cached', '--others', '--exclude-standard', '-z'], cwd=ROOT).split(b'\0') if n))
@@ -63,6 +85,10 @@ def main():
                    'binaries': {name: {'sha256': sha(path), 'format': command('file', '-b', str(path))} for name, path in binaries.items()},
                    'guests': {name: {'sha256': sha(path), 'filename': path.name} for name, path in guests.items()},
                    'canonical_programs': read(fixture/'programs.json')}
+    environment['trace_comparison'] = {'canonical_rwasm_interpreters': 'complete trace including all fuel fields', 'wasmi': 'same application trace/state/context/rollback; distinct wasmi fuel schedule, committed in full'}
+    if not args.skip_powdr:
+        environment['powdr_build'] = read(ROOT/'artifacts/stf-emulation/powdr/build.json')
+        shutil.copytree(ROOT/'artifacts/stf-emulation/powdr/source', out/'powdr-source')
     (out/'environment.json').write_text(json.dumps(environment, indent=2)+'\n')
     env = dict(os.environ, RUSTC_WRAPPER='', RAYON_NUM_THREADS=str(args.threads))
     env.pop('SP1_DEV_MODE', None)
@@ -83,7 +109,15 @@ def main():
         if name.startswith('native'):
             extra = ['--software-sha256'] if name == 'native-software' else []
             return [binaries['native'], mode, guests[name], folder, 1, *extra]
+        if name.startswith('powdr'):
+            return [binaries[name], 'bench-stf', mode, guests[name], folder]
         return [binaries[name], mode, guests[name], folder]
+
+    def prepare_powdr(name, folder, label):
+        # Serialize the exact expected logical input using the shared host types. This does
+        # not execute any app. Only these original input bytes enter the powdr guest.
+        mode = 'prepare-powdr-wasmi' if name == 'powdr-wasm' else 'prepare-powdr'
+        run(label, [binaries['rwasm-over-rwasm'], mode, guests[name], folder])
 
     def check_native(folder, report):
         inp = read(folder/'input.json')
@@ -99,16 +133,22 @@ def main():
 
     runs, diagnostics = [], {}
     order = ['native', 'rwasm-over-rwasm', 'sp1-rv32', 'openvm-rv32']
+    if not args.skip_powdr:
+        order.append('powdr-wasm')
+        if args.powdr_rwasm_control:
+            order.append('powdr-rwasm-control')
     if args.software_control:
         order.append('native-software')
-    prefixes = {'rwasm-over-rwasm': 'rwasm-', 'openvm-rv32': 'openvm-rv32-', 'sp1-rv32': 'sp1-'}
+    prefixes = {'rwasm-over-rwasm': 'rwasm-', 'openvm-rv32': 'openvm-rv32-', 'sp1-rv32': 'sp1-', 'powdr-wasm': 'powdr-', 'powdr-rwasm-control': 'powdr-'}
     for sample in range(args.samples):
         for name in order:
             folder = out/f'{name}-{sample}'
             folder.mkdir()
             if not name.startswith('native'):
                 for filename in ('input.json', 'expected.json'):
-                    shutil.copyfile(fixture/filename, folder/filename)
+                    shutil.copyfile(fixture_dirs[name]/filename, folder/filename)
+            if name.startswith('powdr'):
+                prepare_powdr(name, folder, f'{name}-{sample}-prepare')
             if sample == 0:
                 run(name+'-execute', argv(name, 'execute', folder))
                 if name.startswith('native'):
@@ -118,7 +158,7 @@ def main():
                 else:
                     prefix = prefixes[name]+('execution' if name == 'sp1-rv32' else 'execute')
                     execution = read(folder/(prefix+'.json'))
-                    assert execution['digest'] == list(expected_digest)
+                    assert execution['digest'] == expected_digests[name]
                     diagnostics[name] = execution
             for mode in ('prove', 'verify'):
                 run(f'{name}-{sample}-{mode}', argv(name, mode, folder))
@@ -128,16 +168,17 @@ def main():
                 assert proving['verified'] and verifying['verified'] and proving['statement'] == verifying['statement']
                 check_native(folder, proving)
             else:
-                assert proving['verified'] and verifying['verified'] and proving['digest'] == verifying['digest'] == list(expected_digest)
+                assert proving['verified'] and verifying['verified'] and proving['digest'] == verifying['digest'] == expected_digests[name]
             runs.append({'profile': name, 'sample': sample, 'proving': proving, 'fresh_verification': verifying})
             (out/'comparison.json').write_text(json.dumps({'environment': environment, 'runs': runs, 'diagnostics': diagnostics,
                 'complete_normalized_traces_match': True, 'process_wall_s': walls}, indent=2)+'\n')
     # Coherent changed expectations must fail cryptographic verification, and receipt
-    # parsers must reject extra or changed proof bytes. Apply to all three interpreter VMs.
-    for name in ('rwasm-over-rwasm', 'sp1-rv32', 'openvm-rv32'):
+    # parsers must reject extra or changed proof bytes. Apply to each interpreter VM.
+    interpreters = [n for n in order if not n.startswith('native')]
+    for name in interpreters:
         source = out/f'{name}-0'
         proof_name = prefixes[name][:-1]+'.proof'
-        for case in ('transaction', 'caller', 'trailing', 'proof-byte'):
+        for case in ('transaction', 'caller', 'output', 'trailing', 'proof-byte'):
             folder = out/'rejections'/name/case
             folder.mkdir(parents=True)
             for filename in ('input.json', 'expected.json', proof_name):
@@ -147,21 +188,25 @@ def main():
                 if case == 'trailing': data.append(0)
                 else: data[len(data)//2] ^= 1
                 (folder/proof_name).write_bytes(data)
+            elif case == 'output':
+                value = read(folder/'expected.json')
+                value['outcome']['output'][0] ^= 1
+                (folder/'expected.json').write_text(json.dumps(value))
             else:
                 for filename in ('input.json', 'expected.json'):
                     value = read(folder/filename)
                     if case == 'transaction': value['transaction'][0] ^= 1
                     else: value['context']['caller'][0] ^= 1
                     (folder/filename).write_text(json.dumps(value))
+            if name.startswith('powdr'):
+                prepare_powdr(name, folder, name+'-prepare-reject-'+case)
             run(name+'-reject-'+case, argv(name, 'verify', folder), must_fail=True)
     result = {'environment': environment, 'runs': runs, 'diagnostics': diagnostics, 'complete_normalized_traces_match': True,
-              'interpreter_rejection_checks_passed': 12, 'process_wall_s': walls}
+              'interpreter_rejection_checks_passed': len(interpreters)*5, 'process_wall_s': walls}
     (out/'comparison.json').write_text(json.dumps(result, indent=2)+'\n')
     (out/'sha256sums.json').write_text(json.dumps({str(p.relative_to(out)): sha(p) for p in out.rglob('*') if p.is_file() and p.name != 'sha256sums.json'}, indent=2)+'\n')
     print(out, flush=True)
 
 
 if __name__ == '__main__':
-    # The fixture's digest is produced by actual canonical execution during preparation.
-    expected_digest = (ROOT/'artifacts/stf-emulation/fixture/expected.digest').read_bytes()
     main()

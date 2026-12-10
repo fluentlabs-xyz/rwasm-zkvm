@@ -32,9 +32,13 @@ RAYON_NUM_THREADS=8 target/release/stf-rwasm-emulation-host verify \
   artifacts/stf-emulation/emulation.wasm artifacts/stf-emulation/fixture
 ```
 
+The optional `wasmi` feature executes original Wasm for the powdr row; its fuel
+schedule and expected digest differ from the canonical rWasm cases.
+
 The guest has its own committed lockfile and reuses the two RV32 guests' exact
 canonical-module embedding/checksum build script. The host inherits root pins.
-`make bench-interpreters` measures all four architectures sequentially, verifies
+`make bench-interpreters` measures all five architectures sequentially, including
+the [powdr Wasm interpreter](../powdr/README.md), verifies
 each receipt in a fresh process, and rejects altered transaction IDs, callers,
-proof bytes and appended bytes on all three interpreter paths. Add
+output expectations, proof bytes and appended bytes on all four interpreter paths. Add
 `BENCH_ARGS=--software-control` to include the native software-SHA control.

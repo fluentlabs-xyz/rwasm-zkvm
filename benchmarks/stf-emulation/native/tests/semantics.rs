@@ -75,6 +75,46 @@ fn actual_nested_interpreter_matches_native_scheduler_fuel_storage_and_rollback(
                 .collect();
             assert_eq!(actual.frames, frames, "revert={revert} static={is_static}");
             assert_eq!(actual.snapshot, expected.final_state);
+            let wasm_programs = modules
+                .iter()
+                .enumerate()
+                .map(|(i, wasm)| stf_wasm_emulation::Program {
+                    code_hash: ids[i],
+                    selector: i as u32,
+                    wasm: wasm.clone(),
+                })
+                .collect::<Vec<_>>();
+            let wasmi = stf_wasm_emulation::execute(wasm_programs.clone(), input.clone())
+                .map_err(anyhow::Error::msg)?;
+            assert_eq!(
+                stf_wasm_emulation::application_projection(wasmi.clone()),
+                stf_wasm_emulation::application_projection(actual.clone()),
+                "wasmi revert={revert} static={is_static}"
+            );
+            assert_ne!(wasmi.outcome.fuel_consumed, actual.outcome.fuel_consumed);
+            for frame in &wasmi.frames {
+                frame
+                    .outcome
+                    .validate(frame.request.fuel_limit)
+                    .map_err(anyhow::Error::msg)?;
+                for call in &frame.calls {
+                    call.outcome
+                        .validate(call.request.fuel_limit)
+                        .map_err(anyhow::Error::msg)?;
+                }
+            }
+            let mut empty_fuel = input.clone();
+            empty_fuel.request.fuel_limit = 0;
+            let exhausted = stf_wasm_emulation::execute(wasm_programs.clone(), empty_fuel)
+                .map_err(anyhow::Error::msg)?;
+            assert_eq!(
+                exhausted.outcome.trap,
+                Some(rwasm_stf_types::abi::OUT_OF_FUEL_TRAP)
+            );
+            assert_eq!(exhausted.snapshot, initial);
+            let mut changed_code = wasm_programs;
+            changed_code[0].wasm.push(0);
+            assert!(stf_wasm_emulation::execute(changed_code, input.clone()).is_err());
             if revert || is_static {
                 assert_eq!(actual.snapshot, initial);
             }

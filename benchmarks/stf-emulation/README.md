@@ -69,13 +69,15 @@ The [2026-12-10 measurements](../../docs/benchmarks/2026-12-10-stf-emulation.md)
 record 116.4 s for native aggregation versus 27.6 s for compressed SP1 emulation
 on the small A → B → C fixture, including independent verification and rejection checks.
 
-## The same interpreter on three targets
+## Interpreter and backend comparison
 
 `make bench-interpreters` compares native rWasm context switches with the same
-interpreter compiled to rWasm, SP1 RV32 and OpenVM RV32. The three interpreter
-guests share the runtime, embedded module loader, canonical modules and output
-digest. A native software-SHA control is optional (`BENCH_ARGS=--software-control`).
+canonical rWasm interpreter compiled to rWasm, SP1 RV32 and OpenVM RV32, plus
+wasmi interpreting the original Wasm apps on powdr-wasm. State, outputs and rollback
+match; Wasmi fuel and its full output digest are tracked separately. The optional
+`--powdr-rwasm-control` also runs the canonical rWasm interpreter on powdr. A native software-SHA control is optional (`BENCH_ARGS=--software-control`).
 See the [OpenVM RV32 instructions](openvm/README.md),
 [rWasm-over-rWasm instructions](wasm/README.md),
+[powdr-wasm instructions](powdr/README.md),
 [the four-way report](../../docs/benchmarks/2026-12-10-four-way-stf.md) and the earlier
 [RV32-only measured comparison](../../docs/benchmarks/2026-12-10-rv32-interpreters.md).

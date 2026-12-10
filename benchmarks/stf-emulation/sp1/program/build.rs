@@ -8,17 +8,31 @@ fn main() {
     )
     .unwrap();
     assert_eq!(entries.len(), 3);
-    let mut code = "pub fn programs() -> Vec<stf_emulation::Program> { vec![\n".to_string();
+    let wasmi = env::var_os("CARGO_FEATURE_WASMI").is_some();
+    let mut code = if wasmi {
+        "pub fn programs() -> Vec<stf_wasm_emulation::Program> { vec![\n"
+    } else {
+        "pub fn programs() -> Vec<stf_emulation::Program> { vec![\n"
+    }
+    .to_string();
     for (i, entry) in entries.iter().enumerate() {
-        let path = fixtures.join(format!("{i}.rwasm")).canonicalize().unwrap();
+        let suffix = if wasmi { "wasm" } else { "rwasm" };
+        let path = fixtures
+            .join(format!("{i}.{suffix}"))
+            .canonicalize()
+            .unwrap();
         let bytes = fs::read(&path).unwrap();
         assert_eq!(
             format!("{:x}", Sha256::digest(&bytes)),
-            entry["rwasm_sha256"].as_str().unwrap()
+            entry[format!("{suffix}_sha256")].as_str().unwrap()
         );
         let hash: Vec<u8> = serde_json::from_value(entry["code_hash"].clone()).unwrap();
         assert_eq!(hash.len(), 32);
-        code.push_str(&format!("stf_emulation::Program {{ code_hash: {:?}, selector: {}, module: rwasm::RwasmModule::new_checked_exact(include_bytes!({:?})).unwrap() }},\n",hash,entry["selector"],path));
+        if wasmi {
+            code.push_str(&format!("stf_wasm_emulation::Program {{ code_hash: {:?}, selector: {}, wasm: include_bytes!({:?}).to_vec() }},\n",hash,entry["selector"],path));
+        } else {
+            code.push_str(&format!("stf_emulation::Program {{ code_hash: {:?}, selector: {}, module: rwasm::RwasmModule::new_checked_exact(include_bytes!({:?})).unwrap() }},\n",hash,entry["selector"],path));
+        }
         println!("cargo:rerun-if-changed={}", path.display());
     }
     code.push_str("] }\n");

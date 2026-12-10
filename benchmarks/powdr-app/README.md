@@ -51,3 +51,8 @@ serialization differ. The same nominal security constructor/height is not proof
 of identical security. This baseline is the Wasm extension without automatically
 generated precompiles; it does not measure powdr's best optimized configuration.
 It also omits rWasm fuel/trap instrumentation and the SDK wrapper.
+
+The separate [STF interpreter benchmark](../stf-emulation/powdr/README.md) uses
+`prepare.py --stf` and the `bench-stf` CLI. It runs the common Wasm interpreter
+with inner app fuel and the full recursive compression pipeline, and stores its
+binary/evidence separately from this unaggregated chess baseline.

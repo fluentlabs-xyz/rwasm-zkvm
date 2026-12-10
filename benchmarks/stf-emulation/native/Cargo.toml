@@ -10,6 +10,7 @@ rwasm-openvm.workspace = true
 rwasm-stf.workspace = true
 rwasm-stf-types.workspace = true
 stf-emulation = { path = "../runtime" }
+stf-wasm-emulation = { path = "../wasmi/runtime" }
 shared-state = { path = "../../../examples/shared-state" }
 serde_json.workspace = true
 sha2.workspace = true

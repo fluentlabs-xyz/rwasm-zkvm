@@ -18,7 +18,8 @@ RUSTC_WRAPPER= make bench-interpreters SP1_STF_TARGET_DIR=/path/to/sp1/cache BEN
 ```
 
 The comparison includes native context switches on OpenVM and the same interpreter
-compiled to rWasm, SP1 RV32 and OpenVM RV32. Add `BENCH_ARGS=--software-control` for
+compiled to rWasm, SP1 RV32 and OpenVM RV32, plus wasmi executing the original
+Wasm on powdr-wasm (its distinct fuel is reported separately). Add `BENCH_ARGS=--software-control` for
 a native software-SHA control. That control uses the same OpenVM opcode/AIR and 100-bit App profile
 as the OpenVM interpreter. Native block statements additionally bind block identity
 and transaction order, so equal application work does not mean identical circuits.
@@ -27,8 +28,8 @@ Guest compilers, input I/O and proof systems differ between the two RV32 backend
 All builds finish before timing. Defaults are three fresh sequential CPU samples,
 eight workers, setup/key generation excluded, and complete compressed recursive
 proof pipelines. Each receipt verifies in a fresh process. Execution-only counts
-are collected separately and are never reported as proofs. All three interpreter
-verifiers must reject coherent changed transaction/caller expectations, appended
+are collected separately and are never reported as proofs. All four interpreter
+verifiers must reject changed transaction/caller/output expectations, appended
 proof bytes and a modified proof byte.
 
 Results, complete receipts, copied ELFs, source snapshots, binary hashes and logs
