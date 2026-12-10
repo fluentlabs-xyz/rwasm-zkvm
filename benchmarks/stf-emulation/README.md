@@ -81,3 +81,10 @@ See the [OpenVM RV32 instructions](openvm/README.md),
 [powdr-wasm instructions](powdr/README.md),
 [the five-way report](../../docs/benchmarks/2026-12-10-five-way-stf.md) and the earlier
 [RV32-only measured comparison](../../docs/benchmarks/2026-12-10-rv32-interpreters.md).
+
+## Larger workloads
+
+`make bench-scaled` builds one shared app catalog and runs a matched small control,
+a 1,024-round-per-frame compute case and a 32-slot storage/rollback case on all five
+backends. See [case definitions and commands](SCALED.md) and the
+[measured results](../../docs/benchmarks/2026-12-10-scaled-stf.md).

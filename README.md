@@ -384,6 +384,32 @@ See the [five-way report](docs/benchmarks/2026-12-10-five-way-stf.md),
 [earlier four-way results](docs/benchmarks/2026-12-10-four-way-stf.md), and run
 `make bench-interpreters`.
 
+### Larger A → B → C workloads
+
+One transaction and three app frames, with shared storage and C reverting. The
+compute case runs 1,024 arithmetic rounds per app (3,072 total). The storage case
+runs 128 rounds per app over 32 slots, with 128 reads, 128 writes and **258 logical
+interruptions**. Both use the same app modules and interpreter guests as a matched
+small control.
+
+| Architecture | Compute: full prove + verify | Storage: full prove + verify |
+|---|---:|---:|
+| rWasm native interruptions/context switches | **14.63 s** | **23.04 s** |
+| rWasm-over-rWasm interpreter | 341.19 s | 307.89 s |
+| SP1 RV32 + rWasm interpreter | 101.91 s | 155.50 s |
+| OpenVM RV32 + rWasm interpreter | 27.97 s | 44.41 s |
+| powdr-wasm + wasmi (original Wasm apps) | 29.96 s | 49.01 s |
+
+Three sequential CPU samples per cell, eight workers; setup/keygen excluded.
+Native is **6.97× faster than SP1** for compute and **6.75×** for storage; against
+OpenVM RV32 emulation, **1.91×** and **1.93×**. All 45 receipts across control and
+larger cases verified independently, with 63 rejection checks. Fuel schedules and
+backend/SHA differences follow the comparison boundaries above. powdr storage uses
+three capacity-limited segments under its existing height-20 App parameters.
+
+See the [full report, control and raw samples](docs/benchmarks/2026-12-10-scaled-stf.md)
+and [case definitions](benchmarks/stf-emulation/SCALED.md). Run `make bench-scaled`.
+
 ## Execution and security scope
 
 All **92 pure opcodes** of the pinned default rWasm ISA are lowered; the separate

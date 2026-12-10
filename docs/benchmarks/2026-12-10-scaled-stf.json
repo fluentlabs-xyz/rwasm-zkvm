@@ -1,0 +1,4695 @@
+{
+  "date": "2026-12-10",
+  "hardware": {
+    "cpu": "Apple M5 Max",
+    "physical_cores": 18,
+    "logical_cores": 18,
+    "memory_bytes": 51539607552
+  },
+  "methodology": {
+    "device": "CPU",
+    "threads": 8,
+    "samples_per_case_and_backend": 3,
+    "proof_type": "full compressed recursive pipeline plus verification",
+    "timed": "operation_ms; native also includes witness discovery/linking",
+    "excluded": [
+      "compilation",
+      "constructor/key generation",
+      "standalone execution diagnostics",
+      "additional fresh-process verification"
+    ],
+    "raw_artifacts": "artifacts/stf-emulation/scaled-20261210",
+    "shared_app_catalog": true,
+    "top_level_fuel_limit": 20000000,
+    "wasmi_fuel_schedule": "wasmi-0.47.2; distinct from canonical rWasm; all original fuel fields committed"
+  },
+  "cases": {
+    "small": {
+      "workload": {
+        "child_reverts": 1,
+        "frames": 3,
+        "fuel_limit": 20000000,
+        "interruptions": 10,
+        "rounds_per_frame": 0,
+        "storage_reads": 4,
+        "storage_slots": 1,
+        "storage_writes": 4,
+        "total_mix_rounds": 0
+      },
+      "environment": {
+        "started_utc": "2026-12-10T13:49:02.571937+00:00",
+        "source_commit": "4abe8fc7e0156a229d0395bdd669b70b6f5b7f2e",
+        "source_files_sha256": "20711cb87c0224186e377c458dd5eea5f9a3e881beaeef2beeb155b44176335f",
+        "source_patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "source_archive_sha256": "4211f0419d80695270103ac184b6badc38ecf5da73c4b12867320224fcc379fc",
+        "threads": 8,
+        "samples_per_profile": 3,
+        "device": "CPU",
+        "rustc": "rustc 1.93.1 (01f6ddf75 2026-02-11)\nbinary: rustc\ncommit-hash: 01f6ddf7588f42ae2d7eb0a2f21d44e8e96674cf\ncommit-date: 2026-02-11\nhost: aarch64-apple-darwin\nrelease: 1.93.1\nLLVM version: 21.1.8",
+        "timing": "sequential fresh processes, full compressed proving plus verification; setup/keygen and execution diagnostics separate",
+        "binaries": {
+          "native": {
+            "sha256": "d35a255b6cc8b800cb2d8d81eaada49ed11aa7c353dc486ab969afbb232a0d2a",
+            "format": "Mach-O 64-bit executable arm64"
+          },
+          "rwasm-over-rwasm": {
+            "sha256": "8e452e3113a3c3b0f2b9ca8d7833077c18df91bc0e25cbe8d4f7c6d49d00337f",
+            "format": "Mach-O 64-bit executable arm64"
+          },
+          "openvm-rv32": {
+            "sha256": "190752655d632276f8681f592970cb38f6af669e29f7759e260bae3de99420d5",
+            "format": "Mach-O 64-bit executable arm64"
+          },
+          "sp1-rv32": {
+            "sha256": "fc8cd37b42dc1a29a569fc8ea67ea002f7f033cb4fe1951f4ce57f7f6dd9458a",
+            "format": "Mach-O 64-bit executable arm64"
+          },
+          "powdr-wasm": {
+            "sha256": "a60a30cec1118ca138d9985ec38d4e955987749575bccb68f957bdb43854b207",
+            "format": "Mach-O 64-bit executable arm64"
+          }
+        },
+        "guests": {
+          "native": {
+            "sha256": "3f1ad4245e4a79b50fcc8b61d88829ce4fccc1d2ee954c91c78cfa6399a0add7",
+            "filename": "native.elf"
+          },
+          "rwasm-over-rwasm": {
+            "sha256": "c20e747a51803308fe7f539dfdcae55943509b2da5791de3402f8961a58ab476",
+            "filename": "rwasm-over-rwasm.wasm"
+          },
+          "sp1-rv32": {
+            "sha256": "de9592860133c23d14f08e3570eae9a5eb120a31af7973b069ca3ae2185fae3b",
+            "filename": "sp1-rv32.elf"
+          },
+          "openvm-rv32": {
+            "sha256": "36be3d6470d36445afbcf0955a48f642f731ae3027900c3dfdd27f1d9a2b078f",
+            "filename": "openvm-rv32.elf"
+          },
+          "powdr-wasm": {
+            "sha256": "72f0040432a2fb95e0607c155f566d15ceeb59b50b4efd20b1d3aa583b5a3e08",
+            "filename": "powdr-wasm.wasm"
+          }
+        },
+        "canonical_programs": [
+          {
+            "code_hash": [
+              11,
+              59,
+              66,
+              223,
+              13,
+              131,
+              36,
+              64,
+              82,
+              96,
+              245,
+              250,
+              169,
+              92,
+              235,
+              72,
+              60,
+              56,
+              149,
+              110,
+              51,
+              164,
+              31,
+              130,
+              141,
+              130,
+              203,
+              107,
+              157,
+              181,
+              1,
+              225
+            ],
+            "rwasm_sha256": "a273bdfd977a7f87947fc887481a891087dcbd62191e85b99c0faf4940cf9f8f",
+            "selector": 0,
+            "wasm_sha256": "6ac39d1ca04fb6ab628497fd7bfd7eae67b053f22fec0ad8b1baae764c3ea178"
+          },
+          {
+            "code_hash": [
+              102,
+              128,
+              74,
+              213,
+              173,
+              202,
+              253,
+              93,
+              30,
+              44,
+              1,
+              138,
+              200,
+              156,
+              221,
+              199,
+              58,
+              237,
+              46,
+              202,
+              246,
+              129,
+              3,
+              198,
+              132,
+              43,
+              69,
+              209,
+              76,
+              73,
+              13,
+              35
+            ],
+            "rwasm_sha256": "5f9f8dc68a4a8947005d3b1079c53f8dbe67dd7a28991d2c7faebedea0bbc0c9",
+            "selector": 1,
+            "wasm_sha256": "08b005a5bfdd7f70eada689c6ea0f85b097e28ba290e2334a5c7808194c642f6"
+          },
+          {
+            "code_hash": [
+              39,
+              171,
+              202,
+              164,
+              137,
+              31,
+              198,
+              198,
+              140,
+              122,
+              104,
+              164,
+              173,
+              171,
+              253,
+              23,
+              53,
+              158,
+              34,
+              25,
+              105,
+              167,
+              130,
+              175,
+              205,
+              60,
+              2,
+              125,
+              191,
+              233,
+              120,
+              150
+            ],
+            "rwasm_sha256": "cca0703419e7a5dbf7d0b1b7e180b294d5a8689385b23214ed9ce320f7ab5e41",
+            "selector": 2,
+            "wasm_sha256": "568c456ebd1c0662f075bb0c7bb9b8a0a2bd8b967044d9720be8c02182e98acb"
+          }
+        ],
+        "workload": {
+          "child_reverts": 1,
+          "frames": 3,
+          "fuel_limit": 20000000,
+          "interruptions": 10,
+          "rounds_per_frame": 0,
+          "storage_reads": 4,
+          "storage_slots": 1,
+          "storage_writes": 4,
+          "total_mix_rounds": 0
+        },
+        "trace_comparison": {
+          "canonical_rwasm_interpreters": "complete trace including all fuel fields",
+          "wasmi": "same application trace/state/context/rollback; distinct wasmi fuel schedule, committed in full"
+        },
+        "powdr_build": {
+          "repository": "https://github.com/powdr-labs/powdr-wasm",
+          "revision": "7c246ef25945140b629f5f03da6d4ba97977f53c",
+          "rust_toolchain": "1.93.1",
+          "upstream_toolchain": "1.91.1",
+          "autoprecompiles": 0,
+          "compilation_threads": 1,
+          "adapter_sha256": "d4e3990af5c627bb59b55bfd234e243b0ddd8b84b35965168499e694d88dfbca",
+          "stf_adapter_sha256": "dada386cccb96a2dfc0b1571082b31e43f15119619a3f86f71758e0175d240f0",
+          "patched_main_sha256": "2fccb08ef5222834007d3a10e76d2e6b14f2c6bcd8599a47a1de21990c591177",
+          "lock_sha256": "25684690048900c156b13c709016ea7b902ec22cfe4c3ad1886b55cedd10a1ca",
+          "binary_sha256": "a60a30cec1118ca138d9985ec38d4e955987749575bccb68f957bdb43854b207"
+        }
+      },
+      "backends": {
+        "native": {
+          "median_s": 13.0036415,
+          "min_s": 12.674620375,
+          "max_s": 13.038982167,
+          "instructions": 130450,
+          "physical_segments": 1,
+          "samples": [
+            {
+              "sample": 0,
+              "environment_generation": 0,
+              "operation_ms": 13003.6415,
+              "proving_ms": 12974.581667,
+              "preparation_ms": 17.229667,
+              "verification_ms": 11.313917,
+              "setup_ms": 1198.193708,
+              "receipt_bytes": 269570,
+              "verified": true,
+              "fresh_process_verification": {
+                "operation_ms": 173.89695799999998,
+                "verified": true
+              }
+            },
+            {
+              "sample": 1,
+              "environment_generation": 0,
+              "operation_ms": 13038.982167,
+              "proving_ms": 13008.295457999999,
+              "preparation_ms": 18.825584,
+              "verification_ms": 11.335542,
+              "setup_ms": 1219.03575,
+              "receipt_bytes": 269570,
+              "verified": true,
+              "fresh_process_verification": {
+                "operation_ms": 175.338084,
+                "verified": true
+              }
+            },
+            {
+              "sample": 2,
+              "environment_generation": 0,
+              "operation_ms": 12674.620375,
+              "proving_ms": 12644.54925,
+              "preparation_ms": 18.154375,
+              "verification_ms": 11.355667,
+              "setup_ms": 1223.6324590000002,
+              "receipt_bytes": 269570,
+              "verified": true,
+              "fresh_process_verification": {
+                "operation_ms": 175.973208,
+                "verified": true
+              }
+            }
+          ]
+        },
+        "rwasm-over-rwasm": {
+          "median_s": 34.094477042,
+          "min_s": 33.745835333,
+          "max_s": 34.513908667,
+          "instructions": 4348263,
+          "physical_segments": 3,
+          "samples": [
+            {
+              "sample": 0,
+              "environment_generation": 0,
+              "operation_ms": 34094.477042,
+              "proving_ms": 34083.320042,
+              "preparation_ms": null,
+              "verification_ms": 11.157,
+              "setup_ms": 1248.757208,
+              "receipt_bytes": 267383,
+              "verified": true,
+              "fresh_process_verification": {
+                "operation_ms": 198.54225,
+                "verified": true
+              }
+            },
+            {
+              "sample": 1,
+              "environment_generation": 0,
+              "operation_ms": 33745.835333,
+              "proving_ms": 33734.293125000004,
+              "preparation_ms": null,
+              "verification_ms": 11.542208,
+              "setup_ms": 1307.686833,
+              "receipt_bytes": 267383,
+              "verified": true,
+              "fresh_process_verification": {
+                "operation_ms": 201.771333,
+                "verified": true
+              }
+            },
+            {
+              "sample": 2,
+              "environment_generation": 0,
+              "operation_ms": 34513.908667,
+              "proving_ms": 34502.3375,
+              "preparation_ms": null,
+              "verification_ms": 11.571167,
+              "setup_ms": 1320.04675,
+              "receipt_bytes": 267383,
+              "verified": true,
+              "fresh_process_verification": {
+                "operation_ms": 201.02775,
+                "verified": true
+              }
+            }
+          ]
+        },
+        "sp1-rv32": {
+          "median_s": 27.850929417,
+          "min_s": 27.65173175,
+          "max_s": 27.961770541,
+          "instructions": 517642,
+          "physical_segments": null,
+          "samples": [
+            {
+              "sample": 0,
+              "environment_generation": 0,
+              "operation_ms": 27651.73175,
+              "proving_ms": 27600.53575,
+              "preparation_ms": null,
+              "verification_ms": 51.196,
+              "setup_ms": 2286.0795829999997,
+              "receipt_bytes": 1315562,
+              "verified": true,
+              "fresh_process_verification": {
+                "operation_ms": 51.711124999999996,
+                "verified": true
+              }
+            },
+            {
+              "sample": 1,
+              "environment_generation": 0,
+              "operation_ms": 27961.770541,
+              "proving_ms": 27910.353166,
+              "preparation_ms": null,
+              "verification_ms": 51.417375,
+              "setup_ms": 2302.556208,
+              "receipt_bytes": 1315562,
+              "verified": true,
+              "fresh_process_verification": {
+                "operation_ms": 52.205834,
+                "verified": true
+              }
+            },
+            {
+              "sample": 2,
+              "environment_generation": 0,
+              "operation_ms": 27850.929417,
+              "proving_ms": 27799.543167,
+              "preparation_ms": null,
+              "verification_ms": 51.386250000000004,
+              "setup_ms": 2300.537459,
+              "receipt_bytes": 1315562,
+              "verified": true,
+              "fresh_process_verification": {
+                "operation_ms": 52.668958,
+                "verified": true
+              }
+            }
+          ]
+        },
+        "openvm-rv32": {
+          "median_s": 13.536348583999999,
+          "min_s": 13.528647666000001,
+          "max_s": 13.752579916999998,
+          "instructions": 524745,
+          "physical_segments": 1,
+          "samples": [
+            {
+              "sample": 0,
+              "environment_generation": 0,
+              "operation_ms": 13528.647666,
+              "proving_ms": 13517.540583,
+              "preparation_ms": null,
+              "verification_ms": 11.107083,
+              "setup_ms": 1187.40175,
+              "receipt_bytes": 267287,
+              "verified": true,
+              "fresh_process_verification": {
+                "operation_ms": 178.85104199999998,
+                "verified": true
+              }
+            },
+            {
+              "sample": 1,
+              "environment_generation": 0,
+              "operation_ms": 13536.348584,
+              "proving_ms": 13524.78625,
+              "preparation_ms": null,
+              "verification_ms": 11.562334,
+              "setup_ms": 1246.75075,
+              "receipt_bytes": 267287,
+              "verified": true,
+              "fresh_process_verification": {
+                "operation_ms": 184.822166,
+                "verified": true
+              }
+            },
+            {
+              "sample": 2,
+              "environment_generation": 0,
+              "operation_ms": 13752.579917,
+              "proving_ms": 13741.43275,
+              "preparation_ms": null,
+              "verification_ms": 11.147167,
+              "setup_ms": 1245.781292,
+              "receipt_bytes": 267287,
+              "verified": true,
+              "fresh_process_verification": {
+                "operation_ms": 178.467916,
+                "verified": true
+              }
+            }
+          ]
+        },
+        "powdr-wasm": {
+          "median_s": 19.859236001000003,
+          "min_s": 19.361983251,
+          "max_s": 20.532379749,
+          "instructions": 1587656,
+          "physical_segments": 1,
+          "samples": [
+            {
+              "sample": 0,
+              "environment_generation": 0,
+              "operation_ms": 19361.983251,
+              "proving_ms": 19351.993209,
+              "preparation_ms": null,
+              "verification_ms": 9.990041999999999,
+              "setup_ms": 2279.5539160000003,
+              "receipt_bytes": 264807,
+              "verified": true,
+              "fresh_process_verification": {
+                "operation_ms": 257.401542,
+                "verified": true
+              }
+            },
+            {
+              "sample": 1,
+              "environment_generation": 0,
+              "operation_ms": 19859.236001,
+              "proving_ms": 19849.201834,
+              "preparation_ms": null,
+              "verification_ms": 10.034167,
+              "setup_ms": 2288.356834,
+              "receipt_bytes": 264807,
+              "verified": true,
+              "fresh_process_verification": {
+                "operation_ms": 256.12508299999996,
+                "verified": true
+              }
+            },
+            {
+              "sample": 2,
+              "environment_generation": 0,
+              "operation_ms": 20532.379749,
+              "proving_ms": 20522.348416,
+              "preparation_ms": null,
+              "verification_ms": 10.031333,
+              "setup_ms": 2286.252,
+              "receipt_bytes": 264807,
+              "verified": true,
+              "fresh_process_verification": {
+                "operation_ms": 256.73975,
+                "verified": true
+              }
+            }
+          ]
+        }
+      },
+      "fuel": {
+        "rwasm": {
+          "total_consumed": 17543,
+          "digest_hex": "c0152221e356e77573f8b563f9549a29e3d2e162eba1b398f5233f8e2a83fff3",
+          "frames": [
+            {
+              "frame": 0,
+              "fuel_limit": 20000000,
+              "consumed": 17543,
+              "remaining": 19982457,
+              "calls": [
+                {
+                  "fuel_limit": 19997751,
+                  "consumed": 1000,
+                  "remaining": 19996751
+                },
+                {
+                  "fuel_limit": 19996600,
+                  "consumed": 12005,
+                  "remaining": 19984595
+                },
+                {
+                  "fuel_limit": 19983993,
+                  "consumed": 100,
+                  "remaining": 19983893
+                }
+              ]
+            },
+            {
+              "frame": 1,
+              "fuel_limit": 19996600,
+              "consumed": 12005,
+              "remaining": 19984595,
+              "calls": [
+                {
+                  "fuel_limit": 19994472,
+                  "consumed": 100,
+                  "remaining": 19994372
+                },
+                {
+                  "fuel_limit": 19993728,
+                  "consumed": 1000,
+                  "remaining": 19992728
+                },
+                {
+                  "fuel_limit": 19992623,
+                  "consumed": 4746,
+                  "remaining": 19987877
+                },
+                {
+                  "fuel_limit": 19987271,
+                  "consumed": 100,
+                  "remaining": 19987171
+                },
+                {
+                  "fuel_limit": 19986527,
+                  "consumed": 1000,
+                  "remaining": 19985527
+                }
+              ]
+            },
+            {
+              "frame": 2,
+              "fuel_limit": 19992623,
+              "consumed": 4746,
+              "remaining": 19987877,
+              "calls": [
+                {
+                  "fuel_limit": 19990557,
+                  "consumed": 100,
+                  "remaining": 19990457
+                },
+                {
+                  "fuel_limit": 19989813,
+                  "consumed": 1000,
+                  "remaining": 19988813
+                }
+              ]
+            }
+          ]
+        },
+        "wasmi": {
+          "total_consumed": 4644,
+          "digest_hex": "8e48e2fb8e83d87c2258a85db1c123030f3e802820fb28a63a9e22ebcd54c8b8",
+          "frames": [
+            {
+              "frame": 0,
+              "fuel_limit": 20000000,
+              "consumed": 4644,
+              "remaining": 19995356,
+              "calls": [
+                {
+                  "fuel_limit": 19999952,
+                  "consumed": 1000,
+                  "remaining": 19998952
+                },
+                {
+                  "fuel_limit": 19998944,
+                  "consumed": 3462,
+                  "remaining": 19995482
+                },
+                {
+                  "fuel_limit": 19995465,
+                  "consumed": 100,
+                  "remaining": 19995365
+                }
+              ]
+            },
+            {
+              "frame": 1,
+              "fuel_limit": 19998944,
+              "consumed": 3462,
+              "remaining": 19995482,
+              "calls": [
+                {
+                  "fuel_limit": 19998890,
+                  "consumed": 100,
+                  "remaining": 19998790
+                },
+                {
+                  "fuel_limit": 19998786,
+                  "consumed": 1000,
+                  "remaining": 19997786
+                },
+                {
+                  "fuel_limit": 19997774,
+                  "consumed": 1158,
+                  "remaining": 19996616
+                },
+                {
+                  "fuel_limit": 19996597,
+                  "consumed": 100,
+                  "remaining": 19996497
+                },
+                {
+                  "fuel_limit": 19996493,
+                  "consumed": 1000,
+                  "remaining": 19995493
+                }
+              ]
+            },
+            {
+              "frame": 2,
+              "fuel_limit": 19997774,
+              "consumed": 1158,
+              "remaining": 19996616,
+              "calls": [
+                {
+                  "fuel_limit": 19997732,
+                  "consumed": 100,
+                  "remaining": 19997632
+                },
+                {
+                  "fuel_limit": 19997628,
+                  "consumed": 1000,
+                  "remaining": 19996628
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "compute": {
+      "workload": {
+        "child_reverts": 1,
+        "frames": 3,
+        "fuel_limit": 20000000,
+        "interruptions": 10,
+        "rounds_per_frame": 1024,
+        "storage_reads": 4,
+        "storage_slots": 1,
+        "storage_writes": 4,
+        "total_mix_rounds": 3072
+      },
+      "environment": {
+        "started_utc": "2026-12-10T12:44:20.450733+00:00",
+        "source_commit": "0c86911836df4018f57a3fb2f23509c432469831",
+        "source_files_sha256": "ed40eefccf133d7b3d892bc4cf731ede2f8eebfe8bd9d81fad43240b30beb919",
+        "source_patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "source_archive_sha256": "0ee94aff6bf7562b0df24322f708219295a89b0fa24ca3d28c7ca3cfb2256de0",
+        "threads": 8,
+        "samples_per_profile": 3,
+        "device": "CPU",
+        "rustc": "rustc 1.93.1 (01f6ddf75 2026-02-11)\nbinary: rustc\ncommit-hash: 01f6ddf7588f42ae2d7eb0a2f21d44e8e96674cf\ncommit-date: 2026-02-11\nhost: aarch64-apple-darwin\nrelease: 1.93.1\nLLVM version: 21.1.8",
+        "timing": "sequential fresh processes, full compressed proving plus verification; setup/keygen and execution diagnostics separate",
+        "binaries": {
+          "native": {
+            "sha256": "d35a255b6cc8b800cb2d8d81eaada49ed11aa7c353dc486ab969afbb232a0d2a",
+            "format": "Mach-O 64-bit executable arm64"
+          },
+          "rwasm-over-rwasm": {
+            "sha256": "8e452e3113a3c3b0f2b9ca8d7833077c18df91bc0e25cbe8d4f7c6d49d00337f",
+            "format": "Mach-O 64-bit executable arm64"
+          },
+          "openvm-rv32": {
+            "sha256": "190752655d632276f8681f592970cb38f6af669e29f7759e260bae3de99420d5",
+            "format": "Mach-O 64-bit executable arm64"
+          },
+          "sp1-rv32": {
+            "sha256": "fc8cd37b42dc1a29a569fc8ea67ea002f7f033cb4fe1951f4ce57f7f6dd9458a",
+            "format": "Mach-O 64-bit executable arm64"
+          },
+          "powdr-wasm": {
+            "sha256": "b3d9d166c9b1b96a1eca664b3f732dbd5d86de5597cd0c628dd1e3b54a0a7c11",
+            "format": "Mach-O 64-bit executable arm64"
+          }
+        },
+        "guests": {
+          "native": {
+            "sha256": "3f1ad4245e4a79b50fcc8b61d88829ce4fccc1d2ee954c91c78cfa6399a0add7",
+            "filename": "native.elf"
+          },
+          "rwasm-over-rwasm": {
+            "sha256": "c20e747a51803308fe7f539dfdcae55943509b2da5791de3402f8961a58ab476",
+            "filename": "rwasm-over-rwasm.wasm"
+          },
+          "sp1-rv32": {
+            "sha256": "de9592860133c23d14f08e3570eae9a5eb120a31af7973b069ca3ae2185fae3b",
+            "filename": "sp1-rv32.elf"
+          },
+          "openvm-rv32": {
+            "sha256": "36be3d6470d36445afbcf0955a48f642f731ae3027900c3dfdd27f1d9a2b078f",
+            "filename": "openvm-rv32.elf"
+          },
+          "powdr-wasm": {
+            "sha256": "72f0040432a2fb95e0607c155f566d15ceeb59b50b4efd20b1d3aa583b5a3e08",
+            "filename": "powdr-wasm.wasm"
+          }
+        },
+        "canonical_programs": [
+          {
+            "code_hash": [
+              11,
+              59,
+              66,
+              223,
+              13,
+              131,
+              36,
+              64,
+              82,
+              96,
+              245,
+              250,
+              169,
+              92,
+              235,
+              72,
+              60,
+              56,
+              149,
+              110,
+              51,
+              164,
+              31,
+              130,
+              141,
+              130,
+              203,
+              107,
+              157,
+              181,
+              1,
+              225
+            ],
+            "rwasm_sha256": "a273bdfd977a7f87947fc887481a891087dcbd62191e85b99c0faf4940cf9f8f",
+            "selector": 0,
+            "wasm_sha256": "6ac39d1ca04fb6ab628497fd7bfd7eae67b053f22fec0ad8b1baae764c3ea178"
+          },
+          {
+            "code_hash": [
+              102,
+              128,
+              74,
+              213,
+              173,
+              202,
+              253,
+              93,
+              30,
+              44,
+              1,
+              138,
+              200,
+              156,
+              221,
+              199,
+              58,
+              237,
+              46,
+              202,
+              246,
+              129,
+              3,
+              198,
+              132,
+              43,
+              69,
+              209,
+              76,
+              73,
+              13,
+              35
+            ],
+            "rwasm_sha256": "5f9f8dc68a4a8947005d3b1079c53f8dbe67dd7a28991d2c7faebedea0bbc0c9",
+            "selector": 1,
+            "wasm_sha256": "08b005a5bfdd7f70eada689c6ea0f85b097e28ba290e2334a5c7808194c642f6"
+          },
+          {
+            "code_hash": [
+              39,
+              171,
+              202,
+              164,
+              137,
+              31,
+              198,
+              198,
+              140,
+              122,
+              104,
+              164,
+              173,
+              171,
+              253,
+              23,
+              53,
+              158,
+              34,
+              25,
+              105,
+              167,
+              130,
+              175,
+              205,
+              60,
+              2,
+              125,
+              191,
+              233,
+              120,
+              150
+            ],
+            "rwasm_sha256": "cca0703419e7a5dbf7d0b1b7e180b294d5a8689385b23214ed9ce320f7ab5e41",
+            "selector": 2,
+            "wasm_sha256": "568c456ebd1c0662f075bb0c7bb9b8a0a2bd8b967044d9720be8c02182e98acb"
+          }
+        ],
+        "workload": {
+          "child_reverts": 1,
+          "frames": 3,
+          "fuel_limit": 20000000,
+          "interruptions": 10,
+          "rounds_per_frame": 1024,
+          "storage_reads": 4,
+          "storage_slots": 1,
+          "storage_writes": 4,
+          "total_mix_rounds": 3072
+        },
+        "trace_comparison": {
+          "canonical_rwasm_interpreters": "complete trace including all fuel fields",
+          "wasmi": "same application trace/state/context/rollback; distinct wasmi fuel schedule, committed in full"
+        },
+        "powdr_build": {
+          "repository": "https://github.com/powdr-labs/powdr-wasm",
+          "revision": "7c246ef25945140b629f5f03da6d4ba97977f53c",
+          "rust_toolchain": "1.93.1",
+          "upstream_toolchain": "1.91.1",
+          "autoprecompiles": 0,
+          "compilation_threads": 1,
+          "adapter_sha256": "d4e3990af5c627bb59b55bfd234e243b0ddd8b84b35965168499e694d88dfbca",
+          "stf_adapter_sha256": "541e6641ed9a9f7d098247a42c34a52c40ebad1237c523ef207db7233c8f4bed",
+          "patched_main_sha256": "2fccb08ef5222834007d3a10e76d2e6b14f2c6bcd8599a47a1de21990c591177",
+          "lock_sha256": "25684690048900c156b13c709016ea7b902ec22cfe4c3ad1886b55cedd10a1ca",
+          "binary_sha256": "b3d9d166c9b1b96a1eca664b3f732dbd5d86de5597cd0c628dd1e3b54a0a7c11"
+        }
+      },
+      "backends": {
+        "native": {
+          "median_s": 14.625198042,
+          "min_s": 14.138302708,
+          "max_s": 14.684350334,
+          "instructions": 379337,
+          "physical_segments": 1,
+          "samples": [
+            {
+              "sample": 0,
+              "environment_generation": 0,
+              "operation_ms": 14138.302708,
+              "proving_ms": 14108.605624999998,
+              "preparation_ms": 17.765416,
+              "verification_ms": 11.407499999999999,
+              "setup_ms": 1289.732208,
+              "receipt_bytes": 269574,
+              "verified": true,
+              "fresh_process_verification": {
+                "operation_ms": 180.719583,
+                "verified": true
+              }
+            },
+            {
+              "sample": 1,
+              "environment_generation": 0,
+              "operation_ms": 14625.198042,
+              "proving_ms": 14585.811749999999,
+              "preparation_ms": 24.458917,
+              "verification_ms": 14.419958,
+              "setup_ms": 1234.2173750000002,
+              "receipt_bytes": 269574,
+              "verified": true,
+              "fresh_process_verification": {
+                "operation_ms": 174.804334,
+                "verified": true
+              }
+            },
+            {
+              "sample": 2,
+              "environment_generation": 0,
+              "operation_ms": 14684.350333999999,
+              "proving_ms": 14643.880166,
+              "preparation_ms": 27.2615,
+              "verification_ms": 12.604958,
+              "setup_ms": 1298.5575000000001,
+              "receipt_bytes": 269574,
+              "verified": true,
+              "fresh_process_verification": {
+                "operation_ms": 178.929958,
+                "verified": true
+              }
+            }
+          ]
+        },
+        "rwasm-over-rwasm": {
+          "median_s": 341.18621341600004,
+          "min_s": 337.13677733300005,
+          "max_s": 360.63473791699994,
+          "instructions": 61703523,
+          "physical_segments": 29,
+          "samples": [
+            {
+              "sample": 0,
+              "environment_generation": 0,
+              "operation_ms": 360634.73791699996,
+              "proving_ms": 360622.646875,
+              "preparation_ms": null,
+              "verification_ms": 12.091042,
+              "setup_ms": 1270.577791,
+              "receipt_bytes": 315431,
+              "verified": true,
+              "fresh_process_verification": {
+                "operation_ms": 208.49979199999999,
+                "verified": true
+              }
+            },
+            {
+              "sample": 1,
+              "environment_generation": 0,
+              "operation_ms": 337136.77733300003,
+              "proving_ms": 337121.776208,
+              "preparation_ms": null,
+              "verification_ms": 15.001125,
+              "setup_ms": 1314.110208,
+              "receipt_bytes": 315431,
+              "verified": true,
+              "fresh_process_verification": {
+                "operation_ms": 205.426417,
+                "verified": true
+              }
+            },
+            {
+              "sample": 2,
+              "environment_generation": 0,
+              "operation_ms": 341186.2134160001,
+              "proving_ms": 341168.50562500005,
+              "preparation_ms": null,
+              "verification_ms": 17.707791,
+              "setup_ms": 1324.5370830000002,
+              "receipt_bytes": 315431,
+              "verified": true,
+              "fresh_process_verification": {
+                "operation_ms": 205.80437500000002,
+                "verified": true
+              }
+            }
+          ]
+        },
+        "sp1-rv32": {
+          "median_s": 101.90725508299998,
+          "min_s": 100.08040041800001,
+          "max_s": 104.092920874,
+          "instructions": 3525180,
+          "physical_segments": null,
+          "samples": [
+            {
+              "sample": 0,
+              "environment_generation": 0,
+              "operation_ms": 101907.25508299998,
+              "proving_ms": 101852.17433299999,
+              "preparation_ms": null,
+              "verification_ms": 55.080749999999995,
+              "setup_ms": 2407.8560820000002,
+              "receipt_bytes": 1315562,
+              "verified": true,
+              "fresh_process_verification": {
+                "operation_ms": 53.833875000000006,
+                "verified": true
+              }
+            },
+            {
+              "sample": 1,
+              "environment_generation": 0,
+              "operation_ms": 100080.400418,
+              "proving_ms": 100028.192209,
+              "preparation_ms": null,
+              "verification_ms": 52.208209,
+              "setup_ms": 2399.2911670000003,
+              "receipt_bytes": 1315562,
+              "verified": true,
+              "fresh_process_verification": {
+                "operation_ms": 52.754334,
+                "verified": true
+              }
+            },
+            {
+              "sample": 2,
+              "environment_generation": 0,
+              "operation_ms": 104092.920874,
+              "proving_ms": 104011.991708,
+              "preparation_ms": null,
+              "verification_ms": 80.929166,
+              "setup_ms": 2386.3148330000004,
+              "receipt_bytes": 1315562,
+              "verified": true,
+              "fresh_process_verification": {
+                "operation_ms": 89.744833,
+                "verified": true
+              }
+            }
+          ]
+        },
+        "openvm-rv32": {
+          "median_s": 27.973141500999997,
+          "min_s": 27.320366624,
+          "max_s": 30.514702542,
+          "instructions": 3602939,
+          "physical_segments": 2,
+          "samples": [
+            {
+              "sample": 0,
+              "environment_generation": 0,
+              "operation_ms": 27973.141501,
+              "proving_ms": 27961.704959,
+              "preparation_ms": null,
+              "verification_ms": 11.436542,
+              "setup_ms": 1295.529375,
+              "receipt_bytes": 267287,
+              "verified": true,
+              "fresh_process_verification": {
+                "operation_ms": 182.471958,
+                "verified": true
+              }
+            },
+            {
+              "sample": 1,
+              "environment_generation": 0,
+              "operation_ms": 27320.366624,
+              "proving_ms": 27303.994541,
+              "preparation_ms": null,
+              "verification_ms": 16.372083,
+              "setup_ms": 1220.283042,
+              "receipt_bytes": 267287,
+              "verified": true,
+              "fresh_process_verification": {
+                "operation_ms": 187.576625,
+                "verified": true
+              }
+            },
+            {
+              "sample": 2,
+              "environment_generation": 0,
+              "operation_ms": 30514.702542,
+              "proving_ms": 30502.827792,
+              "preparation_ms": null,
+              "verification_ms": 11.87475,
+              "setup_ms": 2325.5735,
+              "receipt_bytes": 267287,
+              "verified": true,
+              "fresh_process_verification": {
+                "operation_ms": 197.800958,
+                "verified": true
+              }
+            }
+          ]
+        },
+        "powdr-wasm": {
+          "median_s": 29.96411025,
+          "min_s": 29.620566917,
+          "max_s": 31.1493765,
+          "instructions": 2186792,
+          "physical_segments": 1,
+          "samples": [
+            {
+              "sample": 0,
+              "environment_generation": 0,
+              "operation_ms": 29620.566917,
+              "proving_ms": 29608.399625000002,
+              "preparation_ms": null,
+              "verification_ms": 12.167292,
+              "setup_ms": 2283.389542,
+              "receipt_bytes": 264807,
+              "verified": true,
+              "fresh_process_verification": {
+                "operation_ms": 261.854584,
+                "verified": true
+              }
+            },
+            {
+              "sample": 1,
+              "environment_generation": 0,
+              "operation_ms": 31149.3765,
+              "proving_ms": 31138.844833,
+              "preparation_ms": null,
+              "verification_ms": 10.531667,
+              "setup_ms": 2381.338166,
+              "receipt_bytes": 264807,
+              "verified": true,
+              "fresh_process_verification": {
+                "operation_ms": 290.761667,
+                "verified": true
+              }
+            },
+            {
+              "sample": 2,
+              "environment_generation": 0,
+              "operation_ms": 29964.11025,
+              "proving_ms": 29953.45975,
+              "preparation_ms": null,
+              "verification_ms": 10.650500000000001,
+              "setup_ms": 2359.193708,
+              "receipt_bytes": 264807,
+              "verified": true,
+              "fresh_process_verification": {
+                "operation_ms": 260.505625,
+                "verified": true
+              }
+            }
+          ]
+        }
+      },
+      "fuel": {
+        "rwasm": {
+          "total_consumed": 75911,
+          "digest_hex": "72fac5a4f650416ffc5b05823a2e5aca6387e07f07d5ef02c5b0cc67c5c1bb7b",
+          "frames": [
+            {
+              "frame": 0,
+              "fuel_limit": 20000000,
+              "consumed": 75911,
+              "remaining": 19924089,
+              "calls": [
+                {
+                  "fuel_limit": 19978295,
+                  "consumed": 1000,
+                  "remaining": 19977295
+                },
+                {
+                  "fuel_limit": 19977144,
+                  "consumed": 50917,
+                  "remaining": 19926227
+                },
+                {
+                  "fuel_limit": 19925625,
+                  "consumed": 100,
+                  "remaining": 19925525
+                }
+              ]
+            },
+            {
+              "frame": 1,
+              "fuel_limit": 19977144,
+              "consumed": 50917,
+              "remaining": 19926227,
+              "calls": [
+                {
+                  "fuel_limit": 19955560,
+                  "consumed": 100,
+                  "remaining": 19955460
+                },
+                {
+                  "fuel_limit": 19954816,
+                  "consumed": 1000,
+                  "remaining": 19953816
+                },
+                {
+                  "fuel_limit": 19953711,
+                  "consumed": 24202,
+                  "remaining": 19929509
+                },
+                {
+                  "fuel_limit": 19928903,
+                  "consumed": 100,
+                  "remaining": 19928803
+                },
+                {
+                  "fuel_limit": 19928159,
+                  "consumed": 1000,
+                  "remaining": 19927159
+                }
+              ]
+            },
+            {
+              "frame": 2,
+              "fuel_limit": 19953711,
+              "consumed": 24202,
+              "remaining": 19929509,
+              "calls": [
+                {
+                  "fuel_limit": 19932189,
+                  "consumed": 100,
+                  "remaining": 19932089
+                },
+                {
+                  "fuel_limit": 19931445,
+                  "consumed": 1000,
+                  "remaining": 19930445
+                }
+              ]
+            }
+          ]
+        },
+        "wasmi": {
+          "total_consumed": 29220,
+          "digest_hex": "58c637b02c172c8a745ba641dd847791a3a47630e19507e20e08a7b00075153b",
+          "frames": [
+            {
+              "frame": 0,
+              "fuel_limit": 20000000,
+              "consumed": 29220,
+              "remaining": 19970780,
+              "calls": [
+                {
+                  "fuel_limit": 19991760,
+                  "consumed": 1000,
+                  "remaining": 19990760
+                },
+                {
+                  "fuel_limit": 19990752,
+                  "consumed": 19846,
+                  "remaining": 19970906
+                },
+                {
+                  "fuel_limit": 19970889,
+                  "consumed": 100,
+                  "remaining": 19970789
+                }
+              ]
+            },
+            {
+              "frame": 1,
+              "fuel_limit": 19990752,
+              "consumed": 19846,
+              "remaining": 19970906,
+              "calls": [
+                {
+                  "fuel_limit": 19982506,
+                  "consumed": 100,
+                  "remaining": 19982406
+                },
+                {
+                  "fuel_limit": 19982402,
+                  "consumed": 1000,
+                  "remaining": 19981402
+                },
+                {
+                  "fuel_limit": 19981390,
+                  "consumed": 9350,
+                  "remaining": 19972040
+                },
+                {
+                  "fuel_limit": 19972021,
+                  "consumed": 100,
+                  "remaining": 19971921
+                },
+                {
+                  "fuel_limit": 19971917,
+                  "consumed": 1000,
+                  "remaining": 19970917
+                }
+              ]
+            },
+            {
+              "frame": 2,
+              "fuel_limit": 19981390,
+              "consumed": 9350,
+              "remaining": 19972040,
+              "calls": [
+                {
+                  "fuel_limit": 19973156,
+                  "consumed": 100,
+                  "remaining": 19973056
+                },
+                {
+                  "fuel_limit": 19973052,
+                  "consumed": 1000,
+                  "remaining": 19972052
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "storage": {
+      "workload": {
+        "child_reverts": 1,
+        "frames": 3,
+        "fuel_limit": 20000000,
+        "interruptions": 258,
+        "rounds_per_frame": 128,
+        "storage_reads": 128,
+        "storage_slots": 32,
+        "storage_writes": 128,
+        "total_mix_rounds": 384
+      },
+      "environment": {
+        "started_utc": "2026-12-10T13:12:21.833038+00:00",
+        "source_commit": "0c86911836df4018f57a3fb2f23509c432469831",
+        "source_files_sha256": "ed40eefccf133d7b3d892bc4cf731ede2f8eebfe8bd9d81fad43240b30beb919",
+        "source_patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "source_archive_sha256": "4bc07d678105d29b0aed5791980450151586f3f0b100b48f25f53de025a0e1d6",
+        "threads": 8,
+        "samples_per_profile": 3,
+        "device": "CPU",
+        "rustc": "rustc 1.93.1 (01f6ddf75 2026-02-11)\nbinary: rustc\ncommit-hash: 01f6ddf7588f42ae2d7eb0a2f21d44e8e96674cf\ncommit-date: 2026-02-11\nhost: aarch64-apple-darwin\nrelease: 1.93.1\nLLVM version: 21.1.8",
+        "timing": "sequential fresh processes, full compressed proving plus verification; setup/keygen and execution diagnostics separate",
+        "binaries": {
+          "native": {
+            "sha256": "d35a255b6cc8b800cb2d8d81eaada49ed11aa7c353dc486ab969afbb232a0d2a",
+            "format": "Mach-O 64-bit executable arm64"
+          },
+          "rwasm-over-rwasm": {
+            "sha256": "8e452e3113a3c3b0f2b9ca8d7833077c18df91bc0e25cbe8d4f7c6d49d00337f",
+            "format": "Mach-O 64-bit executable arm64"
+          },
+          "openvm-rv32": {
+            "sha256": "190752655d632276f8681f592970cb38f6af669e29f7759e260bae3de99420d5",
+            "format": "Mach-O 64-bit executable arm64"
+          },
+          "sp1-rv32": {
+            "sha256": "fc8cd37b42dc1a29a569fc8ea67ea002f7f033cb4fe1951f4ce57f7f6dd9458a",
+            "format": "Mach-O 64-bit executable arm64"
+          },
+          "powdr-wasm": {
+            "sha256": "b3d9d166c9b1b96a1eca664b3f732dbd5d86de5597cd0c628dd1e3b54a0a7c11",
+            "format": "Mach-O 64-bit executable arm64"
+          }
+        },
+        "guests": {
+          "native": {
+            "sha256": "3f1ad4245e4a79b50fcc8b61d88829ce4fccc1d2ee954c91c78cfa6399a0add7",
+            "filename": "native.elf"
+          },
+          "rwasm-over-rwasm": {
+            "sha256": "c20e747a51803308fe7f539dfdcae55943509b2da5791de3402f8961a58ab476",
+            "filename": "rwasm-over-rwasm.wasm"
+          },
+          "sp1-rv32": {
+            "sha256": "de9592860133c23d14f08e3570eae9a5eb120a31af7973b069ca3ae2185fae3b",
+            "filename": "sp1-rv32.elf"
+          },
+          "openvm-rv32": {
+            "sha256": "36be3d6470d36445afbcf0955a48f642f731ae3027900c3dfdd27f1d9a2b078f",
+            "filename": "openvm-rv32.elf"
+          },
+          "powdr-wasm": {
+            "sha256": "72f0040432a2fb95e0607c155f566d15ceeb59b50b4efd20b1d3aa583b5a3e08",
+            "filename": "powdr-wasm.wasm"
+          }
+        },
+        "canonical_programs": [
+          {
+            "code_hash": [
+              11,
+              59,
+              66,
+              223,
+              13,
+              131,
+              36,
+              64,
+              82,
+              96,
+              245,
+              250,
+              169,
+              92,
+              235,
+              72,
+              60,
+              56,
+              149,
+              110,
+              51,
+              164,
+              31,
+              130,
+              141,
+              130,
+              203,
+              107,
+              157,
+              181,
+              1,
+              225
+            ],
+            "rwasm_sha256": "a273bdfd977a7f87947fc887481a891087dcbd62191e85b99c0faf4940cf9f8f",
+            "selector": 0,
+            "wasm_sha256": "6ac39d1ca04fb6ab628497fd7bfd7eae67b053f22fec0ad8b1baae764c3ea178"
+          },
+          {
+            "code_hash": [
+              102,
+              128,
+              74,
+              213,
+              173,
+              202,
+              253,
+              93,
+              30,
+              44,
+              1,
+              138,
+              200,
+              156,
+              221,
+              199,
+              58,
+              237,
+              46,
+              202,
+              246,
+              129,
+              3,
+              198,
+              132,
+              43,
+              69,
+              209,
+              76,
+              73,
+              13,
+              35
+            ],
+            "rwasm_sha256": "5f9f8dc68a4a8947005d3b1079c53f8dbe67dd7a28991d2c7faebedea0bbc0c9",
+            "selector": 1,
+            "wasm_sha256": "08b005a5bfdd7f70eada689c6ea0f85b097e28ba290e2334a5c7808194c642f6"
+          },
+          {
+            "code_hash": [
+              39,
+              171,
+              202,
+              164,
+              137,
+              31,
+              198,
+              198,
+              140,
+              122,
+              104,
+              164,
+              173,
+              171,
+              253,
+              23,
+              53,
+              158,
+              34,
+              25,
+              105,
+              167,
+              130,
+              175,
+              205,
+              60,
+              2,
+              125,
+              191,
+              233,
+              120,
+              150
+            ],
+            "rwasm_sha256": "cca0703419e7a5dbf7d0b1b7e180b294d5a8689385b23214ed9ce320f7ab5e41",
+            "selector": 2,
+            "wasm_sha256": "568c456ebd1c0662f075bb0c7bb9b8a0a2bd8b967044d9720be8c02182e98acb"
+          }
+        ],
+        "workload": {
+          "child_reverts": 1,
+          "frames": 3,
+          "fuel_limit": 20000000,
+          "interruptions": 258,
+          "rounds_per_frame": 128,
+          "storage_reads": 128,
+          "storage_slots": 32,
+          "storage_writes": 128,
+          "total_mix_rounds": 384
+        },
+        "trace_comparison": {
+          "canonical_rwasm_interpreters": "complete trace including all fuel fields",
+          "wasmi": "same application trace/state/context/rollback; distinct wasmi fuel schedule, committed in full"
+        },
+        "powdr_build": {
+          "repository": "https://github.com/powdr-labs/powdr-wasm",
+          "revision": "7c246ef25945140b629f5f03da6d4ba97977f53c",
+          "rust_toolchain": "1.93.1",
+          "upstream_toolchain": "1.91.1",
+          "autoprecompiles": 0,
+          "compilation_threads": 1,
+          "adapter_sha256": "d4e3990af5c627bb59b55bfd234e243b0ddd8b84b35965168499e694d88dfbca",
+          "stf_adapter_sha256": "541e6641ed9a9f7d098247a42c34a52c40ebad1237c523ef207db7233c8f4bed",
+          "patched_main_sha256": "2fccb08ef5222834007d3a10e76d2e6b14f2c6bcd8599a47a1de21990c591177",
+          "lock_sha256": "25684690048900c156b13c709016ea7b902ec22cfe4c3ad1886b55cedd10a1ca",
+          "binary_sha256": "b3d9d166c9b1b96a1eca664b3f732dbd5d86de5597cd0c628dd1e3b54a0a7c11"
+        },
+        "resumes": [
+          {
+            "started_utc": "2026-12-10T13:27:38.784404+00:00",
+            "source_commit": "4abe8fc7e0156a229d0395bdd669b70b6f5b7f2e",
+            "source_files_sha256": "20711cb87c0224186e377c458dd5eea5f9a3e881beaeef2beeb155b44176335f",
+            "source_patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "source_archive_sha256": "d5c59315d9601975e47d41b3ba36ff2f150b4dbbe92b94b59acc3d274dacf3f8",
+            "threads": 8,
+            "samples_per_profile": 3,
+            "device": "CPU",
+            "rustc": "rustc 1.93.1 (01f6ddf75 2026-02-11)\nbinary: rustc\ncommit-hash: 01f6ddf7588f42ae2d7eb0a2f21d44e8e96674cf\ncommit-date: 2026-02-11\nhost: aarch64-apple-darwin\nrelease: 1.93.1\nLLVM version: 21.1.8",
+            "timing": "sequential fresh processes, full compressed proving plus verification; setup/keygen and execution diagnostics separate",
+            "binaries": {
+              "native": {
+                "sha256": "d35a255b6cc8b800cb2d8d81eaada49ed11aa7c353dc486ab969afbb232a0d2a",
+                "format": "Mach-O 64-bit executable arm64"
+              },
+              "rwasm-over-rwasm": {
+                "sha256": "8e452e3113a3c3b0f2b9ca8d7833077c18df91bc0e25cbe8d4f7c6d49d00337f",
+                "format": "Mach-O 64-bit executable arm64"
+              },
+              "openvm-rv32": {
+                "sha256": "190752655d632276f8681f592970cb38f6af669e29f7759e260bae3de99420d5",
+                "format": "Mach-O 64-bit executable arm64"
+              },
+              "sp1-rv32": {
+                "sha256": "fc8cd37b42dc1a29a569fc8ea67ea002f7f033cb4fe1951f4ce57f7f6dd9458a",
+                "format": "Mach-O 64-bit executable arm64"
+              },
+              "powdr-wasm": {
+                "sha256": "a60a30cec1118ca138d9985ec38d4e955987749575bccb68f957bdb43854b207",
+                "format": "Mach-O 64-bit executable arm64"
+              }
+            },
+            "guests": {
+              "native": {
+                "sha256": "3f1ad4245e4a79b50fcc8b61d88829ce4fccc1d2ee954c91c78cfa6399a0add7",
+                "filename": "native.elf"
+              },
+              "rwasm-over-rwasm": {
+                "sha256": "c20e747a51803308fe7f539dfdcae55943509b2da5791de3402f8961a58ab476",
+                "filename": "rwasm-over-rwasm.wasm"
+              },
+              "sp1-rv32": {
+                "sha256": "de9592860133c23d14f08e3570eae9a5eb120a31af7973b069ca3ae2185fae3b",
+                "filename": "sp1-rv32.elf"
+              },
+              "openvm-rv32": {
+                "sha256": "36be3d6470d36445afbcf0955a48f642f731ae3027900c3dfdd27f1d9a2b078f",
+                "filename": "openvm-rv32.elf"
+              },
+              "powdr-wasm": {
+                "sha256": "72f0040432a2fb95e0607c155f566d15ceeb59b50b4efd20b1d3aa583b5a3e08",
+                "filename": "powdr-wasm.wasm"
+              }
+            },
+            "canonical_programs": [
+              {
+                "code_hash": [
+                  11,
+                  59,
+                  66,
+                  223,
+                  13,
+                  131,
+                  36,
+                  64,
+                  82,
+                  96,
+                  245,
+                  250,
+                  169,
+                  92,
+                  235,
+                  72,
+                  60,
+                  56,
+                  149,
+                  110,
+                  51,
+                  164,
+                  31,
+                  130,
+                  141,
+                  130,
+                  203,
+                  107,
+                  157,
+                  181,
+                  1,
+                  225
+                ],
+                "rwasm_sha256": "a273bdfd977a7f87947fc887481a891087dcbd62191e85b99c0faf4940cf9f8f",
+                "selector": 0,
+                "wasm_sha256": "6ac39d1ca04fb6ab628497fd7bfd7eae67b053f22fec0ad8b1baae764c3ea178"
+              },
+              {
+                "code_hash": [
+                  102,
+                  128,
+                  74,
+                  213,
+                  173,
+                  202,
+                  253,
+                  93,
+                  30,
+                  44,
+                  1,
+                  138,
+                  200,
+                  156,
+                  221,
+                  199,
+                  58,
+                  237,
+                  46,
+                  202,
+                  246,
+                  129,
+                  3,
+                  198,
+                  132,
+                  43,
+                  69,
+                  209,
+                  76,
+                  73,
+                  13,
+                  35
+                ],
+                "rwasm_sha256": "5f9f8dc68a4a8947005d3b1079c53f8dbe67dd7a28991d2c7faebedea0bbc0c9",
+                "selector": 1,
+                "wasm_sha256": "08b005a5bfdd7f70eada689c6ea0f85b097e28ba290e2334a5c7808194c642f6"
+              },
+              {
+                "code_hash": [
+                  39,
+                  171,
+                  202,
+                  164,
+                  137,
+                  31,
+                  198,
+                  198,
+                  140,
+                  122,
+                  104,
+                  164,
+                  173,
+                  171,
+                  253,
+                  23,
+                  53,
+                  158,
+                  34,
+                  25,
+                  105,
+                  167,
+                  130,
+                  175,
+                  205,
+                  60,
+                  2,
+                  125,
+                  191,
+                  233,
+                  120,
+                  150
+                ],
+                "rwasm_sha256": "cca0703419e7a5dbf7d0b1b7e180b294d5a8689385b23214ed9ce320f7ab5e41",
+                "selector": 2,
+                "wasm_sha256": "568c456ebd1c0662f075bb0c7bb9b8a0a2bd8b967044d9720be8c02182e98acb"
+              }
+            ],
+            "workload": {
+              "child_reverts": 1,
+              "frames": 3,
+              "fuel_limit": 20000000,
+              "interruptions": 258,
+              "rounds_per_frame": 128,
+              "storage_reads": 128,
+              "storage_slots": 32,
+              "storage_writes": 128,
+              "total_mix_rounds": 384
+            },
+            "trace_comparison": {
+              "canonical_rwasm_interpreters": "complete trace including all fuel fields",
+              "wasmi": "same application trace/state/context/rollback; distinct wasmi fuel schedule, committed in full"
+            },
+            "powdr_build": {
+              "repository": "https://github.com/powdr-labs/powdr-wasm",
+              "revision": "7c246ef25945140b629f5f03da6d4ba97977f53c",
+              "rust_toolchain": "1.93.1",
+              "upstream_toolchain": "1.91.1",
+              "autoprecompiles": 0,
+              "compilation_threads": 1,
+              "adapter_sha256": "d4e3990af5c627bb59b55bfd234e243b0ddd8b84b35965168499e694d88dfbca",
+              "stf_adapter_sha256": "dada386cccb96a2dfc0b1571082b31e43f15119619a3f86f71758e0175d240f0",
+              "patched_main_sha256": "2fccb08ef5222834007d3a10e76d2e6b14f2c6bcd8599a47a1de21990c591177",
+              "lock_sha256": "25684690048900c156b13c709016ea7b902ec22cfe4c3ad1886b55cedd10a1ca",
+              "binary_sha256": "a60a30cec1118ca138d9985ec38d4e955987749575bccb68f957bdb43854b207"
+            }
+          }
+        ]
+      },
+      "backends": {
+        "native": {
+          "median_s": 23.044192083,
+          "min_s": 23.022822333,
+          "max_s": 23.218139584,
+          "instructions": 2766419,
+          "physical_segments": 1,
+          "samples": [
+            {
+              "sample": 0,
+              "environment_generation": 0,
+              "operation_ms": 23218.139584,
+              "proving_ms": 23089.656291,
+              "preparation_ms": 116.51362499999999,
+              "verification_ms": 11.322792,
+              "setup_ms": 1224.1860419999998,
+              "receipt_bytes": 300327,
+              "verified": true,
+              "fresh_process_verification": {
+                "operation_ms": 186.155959,
+                "verified": true
+              }
+            },
+            {
+              "sample": 1,
+              "environment_generation": 1,
+              "operation_ms": 23044.192082999998,
+              "proving_ms": 22910.082875,
+              "preparation_ms": 118.776584,
+              "verification_ms": 14.718,
+              "setup_ms": 1276.371333,
+              "receipt_bytes": 300327,
+              "verified": true,
+              "fresh_process_verification": {
+                "operation_ms": 180.970459,
+                "verified": true
+              }
+            },
+            {
+              "sample": 2,
+              "environment_generation": 1,
+              "operation_ms": 23022.822333,
+              "proving_ms": 22894.371625,
+              "preparation_ms": 113.62254200000001,
+              "verification_ms": 14.256417,
+              "setup_ms": 1249.659084,
+              "receipt_bytes": 300327,
+              "verified": true,
+              "fresh_process_verification": {
+                "operation_ms": 178.54125000000002,
+                "verified": true
+              }
+            }
+          ]
+        },
+        "rwasm-over-rwasm": {
+          "median_s": 307.892128625,
+          "min_s": 297.703053375,
+          "max_s": 322.9918015,
+          "instructions": 54915721,
+          "physical_segments": 28,
+          "samples": [
+            {
+              "sample": 0,
+              "environment_generation": 0,
+              "operation_ms": 322991.8015,
+              "proving_ms": 322974.793167,
+              "preparation_ms": null,
+              "verification_ms": 17.008333,
+              "setup_ms": 1318.333125,
+              "receipt_bytes": 315431,
+              "verified": true,
+              "fresh_process_verification": {
+                "operation_ms": 200.4475,
+                "verified": true
+              }
+            },
+            {
+              "sample": 1,
+              "environment_generation": 1,
+              "operation_ms": 307892.128625,
+              "proving_ms": 307875.25025000004,
+              "preparation_ms": null,
+              "verification_ms": 16.878375000000002,
+              "setup_ms": 1357.685417,
+              "receipt_bytes": 315431,
+              "verified": true,
+              "fresh_process_verification": {
+                "operation_ms": 200.973916,
+                "verified": true
+              }
+            },
+            {
+              "sample": 2,
+              "environment_generation": 1,
+              "operation_ms": 297703.053375,
+              "proving_ms": 297685.980125,
+              "preparation_ms": null,
+              "verification_ms": 17.07325,
+              "setup_ms": 1341.987,
+              "receipt_bytes": 315431,
+              "verified": true,
+              "fresh_process_verification": {
+                "operation_ms": 200.283042,
+                "verified": true
+              }
+            }
+          ]
+        },
+        "sp1-rv32": {
+          "median_s": 155.495982624,
+          "min_s": 154.89805387500002,
+          "max_s": 158.71248633399998,
+          "instructions": 6010762,
+          "physical_segments": null,
+          "samples": [
+            {
+              "sample": 0,
+              "environment_generation": 0,
+              "operation_ms": 158712.486334,
+              "proving_ms": 158660.40791699997,
+              "preparation_ms": null,
+              "verification_ms": 52.078417,
+              "setup_ms": 2308.328209,
+              "receipt_bytes": 1315562,
+              "verified": true,
+              "fresh_process_verification": {
+                "operation_ms": 65.589542,
+                "verified": true
+              }
+            },
+            {
+              "sample": 1,
+              "environment_generation": 1,
+              "operation_ms": 154898.053875,
+              "proving_ms": 154846.485542,
+              "preparation_ms": null,
+              "verification_ms": 51.568333,
+              "setup_ms": 2348.480125,
+              "receipt_bytes": 1315562,
+              "verified": true,
+              "fresh_process_verification": {
+                "operation_ms": 51.632541999999994,
+                "verified": true
+              }
+            },
+            {
+              "sample": 2,
+              "environment_generation": 1,
+              "operation_ms": 155495.982624,
+              "proving_ms": 155444.273208,
+              "preparation_ms": null,
+              "verification_ms": 51.709416000000004,
+              "setup_ms": 2373.543291,
+              "receipt_bytes": 1315562,
+              "verified": true,
+              "fresh_process_verification": {
+                "operation_ms": 51.406875,
+                "verified": true
+              }
+            }
+          ]
+        },
+        "openvm-rv32": {
+          "median_s": 44.407501249,
+          "min_s": 43.408817416000005,
+          "max_s": 45.9373315,
+          "instructions": 6197185,
+          "physical_segments": 3,
+          "samples": [
+            {
+              "sample": 0,
+              "environment_generation": 0,
+              "operation_ms": 45937.3315,
+              "proving_ms": 45921.475167,
+              "preparation_ms": null,
+              "verification_ms": 15.856333,
+              "setup_ms": 1216.8363749999999,
+              "receipt_bytes": 267287,
+              "verified": true,
+              "fresh_process_verification": {
+                "operation_ms": 416.76883399999997,
+                "verified": true
+              }
+            },
+            {
+              "sample": 1,
+              "environment_generation": 1,
+              "operation_ms": 43408.817416000005,
+              "proving_ms": 43394.586666,
+              "preparation_ms": null,
+              "verification_ms": 14.23075,
+              "setup_ms": 1244.2015410000001,
+              "receipt_bytes": 267287,
+              "verified": true,
+              "fresh_process_verification": {
+                "operation_ms": 177.853292,
+                "verified": true
+              }
+            },
+            {
+              "sample": 2,
+              "environment_generation": 1,
+              "operation_ms": 44407.501249,
+              "proving_ms": 44391.094458,
+              "preparation_ms": null,
+              "verification_ms": 16.406791000000002,
+              "setup_ms": 1202.915542,
+              "receipt_bytes": 267287,
+              "verified": true,
+              "fresh_process_verification": {
+                "operation_ms": 181.521458,
+                "verified": true
+              }
+            }
+          ]
+        },
+        "powdr-wasm": {
+          "median_s": 49.008011376,
+          "min_s": 48.237760042000005,
+          "max_s": 49.57650625000001,
+          "instructions": 6836282,
+          "physical_segments": 3,
+          "samples": [
+            {
+              "sample": 0,
+              "environment_generation": 1,
+              "operation_ms": 49576.506250000006,
+              "proving_ms": 49566.291833,
+              "preparation_ms": null,
+              "verification_ms": 10.214417,
+              "setup_ms": 2192.880291,
+              "receipt_bytes": 264807,
+              "verified": true,
+              "fresh_process_verification": {
+                "operation_ms": 268.095167,
+                "verified": true
+              }
+            },
+            {
+              "sample": 1,
+              "environment_generation": 1,
+              "operation_ms": 49008.011376,
+              "proving_ms": 48997.758209,
+              "preparation_ms": null,
+              "verification_ms": 10.253167000000001,
+              "setup_ms": 2280.615167,
+              "receipt_bytes": 264807,
+              "verified": true,
+              "fresh_process_verification": {
+                "operation_ms": 256.54591700000003,
+                "verified": true
+              }
+            },
+            {
+              "sample": 2,
+              "environment_generation": 1,
+              "operation_ms": 48237.760042,
+              "proving_ms": 48227.428375,
+              "preparation_ms": null,
+              "verification_ms": 10.331667,
+              "setup_ms": 2281.674958,
+              "receipt_bytes": 264807,
+              "verified": true,
+              "fresh_process_verification": {
+                "operation_ms": 255.941458,
+                "verified": true
+              }
+            }
+          ]
+        }
+      },
+      "fuel": {
+        "rwasm": {
+          "total_consumed": 256967,
+          "digest_hex": "84ef3d7edeb12df3cec7ff6109379d3c7e1076d5027cf5cdfa166f6da2bc6184",
+          "frames": [
+            {
+              "frame": 0,
+              "fuel_limit": 20000000,
+              "consumed": 256967,
+              "remaining": 19743033,
+              "calls": [
+                {
+                  "fuel_limit": 19995319,
+                  "consumed": 1000,
+                  "remaining": 19994319
+                },
+                {
+                  "fuel_limit": 19994131,
+                  "consumed": 1000,
+                  "remaining": 19993131
+                },
+                {
+                  "fuel_limit": 19992943,
+                  "consumed": 1000,
+                  "remaining": 19991943
+                },
+                {
+                  "fuel_limit": 19991755,
+                  "consumed": 1000,
+                  "remaining": 19990755
+                },
+                {
+                  "fuel_limit": 19990567,
+                  "consumed": 1000,
+                  "remaining": 19989567
+                },
+                {
+                  "fuel_limit": 19989379,
+                  "consumed": 1000,
+                  "remaining": 19988379
+                },
+                {
+                  "fuel_limit": 19988191,
+                  "consumed": 1000,
+                  "remaining": 19987191
+                },
+                {
+                  "fuel_limit": 19987003,
+                  "consumed": 1000,
+                  "remaining": 19986003
+                },
+                {
+                  "fuel_limit": 19985815,
+                  "consumed": 1000,
+                  "remaining": 19984815
+                },
+                {
+                  "fuel_limit": 19984627,
+                  "consumed": 1000,
+                  "remaining": 19983627
+                },
+                {
+                  "fuel_limit": 19983439,
+                  "consumed": 1000,
+                  "remaining": 19982439
+                },
+                {
+                  "fuel_limit": 19982251,
+                  "consumed": 1000,
+                  "remaining": 19981251
+                },
+                {
+                  "fuel_limit": 19981063,
+                  "consumed": 1000,
+                  "remaining": 19980063
+                },
+                {
+                  "fuel_limit": 19979875,
+                  "consumed": 1000,
+                  "remaining": 19978875
+                },
+                {
+                  "fuel_limit": 19978687,
+                  "consumed": 1000,
+                  "remaining": 19977687
+                },
+                {
+                  "fuel_limit": 19977499,
+                  "consumed": 1000,
+                  "remaining": 19976499
+                },
+                {
+                  "fuel_limit": 19976311,
+                  "consumed": 1000,
+                  "remaining": 19975311
+                },
+                {
+                  "fuel_limit": 19975123,
+                  "consumed": 1000,
+                  "remaining": 19974123
+                },
+                {
+                  "fuel_limit": 19973935,
+                  "consumed": 1000,
+                  "remaining": 19972935
+                },
+                {
+                  "fuel_limit": 19972747,
+                  "consumed": 1000,
+                  "remaining": 19971747
+                },
+                {
+                  "fuel_limit": 19971559,
+                  "consumed": 1000,
+                  "remaining": 19970559
+                },
+                {
+                  "fuel_limit": 19970371,
+                  "consumed": 1000,
+                  "remaining": 19969371
+                },
+                {
+                  "fuel_limit": 19969183,
+                  "consumed": 1000,
+                  "remaining": 19968183
+                },
+                {
+                  "fuel_limit": 19967995,
+                  "consumed": 1000,
+                  "remaining": 19966995
+                },
+                {
+                  "fuel_limit": 19966807,
+                  "consumed": 1000,
+                  "remaining": 19965807
+                },
+                {
+                  "fuel_limit": 19965619,
+                  "consumed": 1000,
+                  "remaining": 19964619
+                },
+                {
+                  "fuel_limit": 19964431,
+                  "consumed": 1000,
+                  "remaining": 19963431
+                },
+                {
+                  "fuel_limit": 19963243,
+                  "consumed": 1000,
+                  "remaining": 19962243
+                },
+                {
+                  "fuel_limit": 19962055,
+                  "consumed": 1000,
+                  "remaining": 19961055
+                },
+                {
+                  "fuel_limit": 19960867,
+                  "consumed": 1000,
+                  "remaining": 19959867
+                },
+                {
+                  "fuel_limit": 19959679,
+                  "consumed": 1000,
+                  "remaining": 19958679
+                },
+                {
+                  "fuel_limit": 19958491,
+                  "consumed": 1000,
+                  "remaining": 19957491
+                },
+                {
+                  "fuel_limit": 19957340,
+                  "consumed": 190345,
+                  "remaining": 19766995
+                },
+                {
+                  "fuel_limit": 19766393,
+                  "consumed": 100,
+                  "remaining": 19766293
+                },
+                {
+                  "fuel_limit": 19765689,
+                  "consumed": 100,
+                  "remaining": 19765589
+                },
+                {
+                  "fuel_limit": 19764985,
+                  "consumed": 100,
+                  "remaining": 19764885
+                },
+                {
+                  "fuel_limit": 19764281,
+                  "consumed": 100,
+                  "remaining": 19764181
+                },
+                {
+                  "fuel_limit": 19763577,
+                  "consumed": 100,
+                  "remaining": 19763477
+                },
+                {
+                  "fuel_limit": 19762873,
+                  "consumed": 100,
+                  "remaining": 19762773
+                },
+                {
+                  "fuel_limit": 19762169,
+                  "consumed": 100,
+                  "remaining": 19762069
+                },
+                {
+                  "fuel_limit": 19761465,
+                  "consumed": 100,
+                  "remaining": 19761365
+                },
+                {
+                  "fuel_limit": 19760761,
+                  "consumed": 100,
+                  "remaining": 19760661
+                },
+                {
+                  "fuel_limit": 19760057,
+                  "consumed": 100,
+                  "remaining": 19759957
+                },
+                {
+                  "fuel_limit": 19759353,
+                  "consumed": 100,
+                  "remaining": 19759253
+                },
+                {
+                  "fuel_limit": 19758649,
+                  "consumed": 100,
+                  "remaining": 19758549
+                },
+                {
+                  "fuel_limit": 19757945,
+                  "consumed": 100,
+                  "remaining": 19757845
+                },
+                {
+                  "fuel_limit": 19757241,
+                  "consumed": 100,
+                  "remaining": 19757141
+                },
+                {
+                  "fuel_limit": 19756537,
+                  "consumed": 100,
+                  "remaining": 19756437
+                },
+                {
+                  "fuel_limit": 19755833,
+                  "consumed": 100,
+                  "remaining": 19755733
+                },
+                {
+                  "fuel_limit": 19755129,
+                  "consumed": 100,
+                  "remaining": 19755029
+                },
+                {
+                  "fuel_limit": 19754425,
+                  "consumed": 100,
+                  "remaining": 19754325
+                },
+                {
+                  "fuel_limit": 19753721,
+                  "consumed": 100,
+                  "remaining": 19753621
+                },
+                {
+                  "fuel_limit": 19753017,
+                  "consumed": 100,
+                  "remaining": 19752917
+                },
+                {
+                  "fuel_limit": 19752313,
+                  "consumed": 100,
+                  "remaining": 19752213
+                },
+                {
+                  "fuel_limit": 19751609,
+                  "consumed": 100,
+                  "remaining": 19751509
+                },
+                {
+                  "fuel_limit": 19750905,
+                  "consumed": 100,
+                  "remaining": 19750805
+                },
+                {
+                  "fuel_limit": 19750201,
+                  "consumed": 100,
+                  "remaining": 19750101
+                },
+                {
+                  "fuel_limit": 19749497,
+                  "consumed": 100,
+                  "remaining": 19749397
+                },
+                {
+                  "fuel_limit": 19748793,
+                  "consumed": 100,
+                  "remaining": 19748693
+                },
+                {
+                  "fuel_limit": 19748089,
+                  "consumed": 100,
+                  "remaining": 19747989
+                },
+                {
+                  "fuel_limit": 19747385,
+                  "consumed": 100,
+                  "remaining": 19747285
+                },
+                {
+                  "fuel_limit": 19746681,
+                  "consumed": 100,
+                  "remaining": 19746581
+                },
+                {
+                  "fuel_limit": 19745977,
+                  "consumed": 100,
+                  "remaining": 19745877
+                },
+                {
+                  "fuel_limit": 19745273,
+                  "consumed": 100,
+                  "remaining": 19745173
+                },
+                {
+                  "fuel_limit": 19744569,
+                  "consumed": 100,
+                  "remaining": 19744469
+                }
+              ]
+            },
+            {
+              "frame": 1,
+              "fuel_limit": 19957340,
+              "consumed": 190345,
+              "remaining": 19766995,
+              "calls": [
+                {
+                  "fuel_limit": 19952780,
+                  "consumed": 100,
+                  "remaining": 19952680
+                },
+                {
+                  "fuel_limit": 19952036,
+                  "consumed": 1000,
+                  "remaining": 19951036
+                },
+                {
+                  "fuel_limit": 19950914,
+                  "consumed": 100,
+                  "remaining": 19950814
+                },
+                {
+                  "fuel_limit": 19950170,
+                  "consumed": 1000,
+                  "remaining": 19949170
+                },
+                {
+                  "fuel_limit": 19949048,
+                  "consumed": 100,
+                  "remaining": 19948948
+                },
+                {
+                  "fuel_limit": 19948304,
+                  "consumed": 1000,
+                  "remaining": 19947304
+                },
+                {
+                  "fuel_limit": 19947182,
+                  "consumed": 100,
+                  "remaining": 19947082
+                },
+                {
+                  "fuel_limit": 19946438,
+                  "consumed": 1000,
+                  "remaining": 19945438
+                },
+                {
+                  "fuel_limit": 19945316,
+                  "consumed": 100,
+                  "remaining": 19945216
+                },
+                {
+                  "fuel_limit": 19944572,
+                  "consumed": 1000,
+                  "remaining": 19943572
+                },
+                {
+                  "fuel_limit": 19943450,
+                  "consumed": 100,
+                  "remaining": 19943350
+                },
+                {
+                  "fuel_limit": 19942706,
+                  "consumed": 1000,
+                  "remaining": 19941706
+                },
+                {
+                  "fuel_limit": 19941584,
+                  "consumed": 100,
+                  "remaining": 19941484
+                },
+                {
+                  "fuel_limit": 19940840,
+                  "consumed": 1000,
+                  "remaining": 19939840
+                },
+                {
+                  "fuel_limit": 19939718,
+                  "consumed": 100,
+                  "remaining": 19939618
+                },
+                {
+                  "fuel_limit": 19938974,
+                  "consumed": 1000,
+                  "remaining": 19937974
+                },
+                {
+                  "fuel_limit": 19937852,
+                  "consumed": 100,
+                  "remaining": 19937752
+                },
+                {
+                  "fuel_limit": 19937108,
+                  "consumed": 1000,
+                  "remaining": 19936108
+                },
+                {
+                  "fuel_limit": 19935986,
+                  "consumed": 100,
+                  "remaining": 19935886
+                },
+                {
+                  "fuel_limit": 19935242,
+                  "consumed": 1000,
+                  "remaining": 19934242
+                },
+                {
+                  "fuel_limit": 19934120,
+                  "consumed": 100,
+                  "remaining": 19934020
+                },
+                {
+                  "fuel_limit": 19933376,
+                  "consumed": 1000,
+                  "remaining": 19932376
+                },
+                {
+                  "fuel_limit": 19932254,
+                  "consumed": 100,
+                  "remaining": 19932154
+                },
+                {
+                  "fuel_limit": 19931510,
+                  "consumed": 1000,
+                  "remaining": 19930510
+                },
+                {
+                  "fuel_limit": 19930388,
+                  "consumed": 100,
+                  "remaining": 19930288
+                },
+                {
+                  "fuel_limit": 19929644,
+                  "consumed": 1000,
+                  "remaining": 19928644
+                },
+                {
+                  "fuel_limit": 19928522,
+                  "consumed": 100,
+                  "remaining": 19928422
+                },
+                {
+                  "fuel_limit": 19927778,
+                  "consumed": 1000,
+                  "remaining": 19926778
+                },
+                {
+                  "fuel_limit": 19926656,
+                  "consumed": 100,
+                  "remaining": 19926556
+                },
+                {
+                  "fuel_limit": 19925912,
+                  "consumed": 1000,
+                  "remaining": 19924912
+                },
+                {
+                  "fuel_limit": 19924790,
+                  "consumed": 100,
+                  "remaining": 19924690
+                },
+                {
+                  "fuel_limit": 19924046,
+                  "consumed": 1000,
+                  "remaining": 19923046
+                },
+                {
+                  "fuel_limit": 19922924,
+                  "consumed": 100,
+                  "remaining": 19922824
+                },
+                {
+                  "fuel_limit": 19922180,
+                  "consumed": 1000,
+                  "remaining": 19921180
+                },
+                {
+                  "fuel_limit": 19921058,
+                  "consumed": 100,
+                  "remaining": 19920958
+                },
+                {
+                  "fuel_limit": 19920314,
+                  "consumed": 1000,
+                  "remaining": 19919314
+                },
+                {
+                  "fuel_limit": 19919192,
+                  "consumed": 100,
+                  "remaining": 19919092
+                },
+                {
+                  "fuel_limit": 19918448,
+                  "consumed": 1000,
+                  "remaining": 19917448
+                },
+                {
+                  "fuel_limit": 19917326,
+                  "consumed": 100,
+                  "remaining": 19917226
+                },
+                {
+                  "fuel_limit": 19916582,
+                  "consumed": 1000,
+                  "remaining": 19915582
+                },
+                {
+                  "fuel_limit": 19915460,
+                  "consumed": 100,
+                  "remaining": 19915360
+                },
+                {
+                  "fuel_limit": 19914716,
+                  "consumed": 1000,
+                  "remaining": 19913716
+                },
+                {
+                  "fuel_limit": 19913594,
+                  "consumed": 100,
+                  "remaining": 19913494
+                },
+                {
+                  "fuel_limit": 19912850,
+                  "consumed": 1000,
+                  "remaining": 19911850
+                },
+                {
+                  "fuel_limit": 19911728,
+                  "consumed": 100,
+                  "remaining": 19911628
+                },
+                {
+                  "fuel_limit": 19910984,
+                  "consumed": 1000,
+                  "remaining": 19909984
+                },
+                {
+                  "fuel_limit": 19909862,
+                  "consumed": 100,
+                  "remaining": 19909762
+                },
+                {
+                  "fuel_limit": 19909118,
+                  "consumed": 1000,
+                  "remaining": 19908118
+                },
+                {
+                  "fuel_limit": 19907996,
+                  "consumed": 100,
+                  "remaining": 19907896
+                },
+                {
+                  "fuel_limit": 19907252,
+                  "consumed": 1000,
+                  "remaining": 19906252
+                },
+                {
+                  "fuel_limit": 19906130,
+                  "consumed": 100,
+                  "remaining": 19906030
+                },
+                {
+                  "fuel_limit": 19905386,
+                  "consumed": 1000,
+                  "remaining": 19904386
+                },
+                {
+                  "fuel_limit": 19904264,
+                  "consumed": 100,
+                  "remaining": 19904164
+                },
+                {
+                  "fuel_limit": 19903520,
+                  "consumed": 1000,
+                  "remaining": 19902520
+                },
+                {
+                  "fuel_limit": 19902398,
+                  "consumed": 100,
+                  "remaining": 19902298
+                },
+                {
+                  "fuel_limit": 19901654,
+                  "consumed": 1000,
+                  "remaining": 19900654
+                },
+                {
+                  "fuel_limit": 19900532,
+                  "consumed": 100,
+                  "remaining": 19900432
+                },
+                {
+                  "fuel_limit": 19899788,
+                  "consumed": 1000,
+                  "remaining": 19898788
+                },
+                {
+                  "fuel_limit": 19898666,
+                  "consumed": 100,
+                  "remaining": 19898566
+                },
+                {
+                  "fuel_limit": 19897922,
+                  "consumed": 1000,
+                  "remaining": 19896922
+                },
+                {
+                  "fuel_limit": 19896800,
+                  "consumed": 100,
+                  "remaining": 19896700
+                },
+                {
+                  "fuel_limit": 19896056,
+                  "consumed": 1000,
+                  "remaining": 19895056
+                },
+                {
+                  "fuel_limit": 19894934,
+                  "consumed": 100,
+                  "remaining": 19894834
+                },
+                {
+                  "fuel_limit": 19894190,
+                  "consumed": 1000,
+                  "remaining": 19893190
+                },
+                {
+                  "fuel_limit": 19893085,
+                  "consumed": 65024,
+                  "remaining": 19828061
+                },
+                {
+                  "fuel_limit": 19827455,
+                  "consumed": 100,
+                  "remaining": 19827355
+                },
+                {
+                  "fuel_limit": 19826711,
+                  "consumed": 1000,
+                  "remaining": 19825711
+                },
+                {
+                  "fuel_limit": 19825591,
+                  "consumed": 100,
+                  "remaining": 19825491
+                },
+                {
+                  "fuel_limit": 19824847,
+                  "consumed": 1000,
+                  "remaining": 19823847
+                },
+                {
+                  "fuel_limit": 19823727,
+                  "consumed": 100,
+                  "remaining": 19823627
+                },
+                {
+                  "fuel_limit": 19822983,
+                  "consumed": 1000,
+                  "remaining": 19821983
+                },
+                {
+                  "fuel_limit": 19821863,
+                  "consumed": 100,
+                  "remaining": 19821763
+                },
+                {
+                  "fuel_limit": 19821119,
+                  "consumed": 1000,
+                  "remaining": 19820119
+                },
+                {
+                  "fuel_limit": 19819999,
+                  "consumed": 100,
+                  "remaining": 19819899
+                },
+                {
+                  "fuel_limit": 19819255,
+                  "consumed": 1000,
+                  "remaining": 19818255
+                },
+                {
+                  "fuel_limit": 19818135,
+                  "consumed": 100,
+                  "remaining": 19818035
+                },
+                {
+                  "fuel_limit": 19817391,
+                  "consumed": 1000,
+                  "remaining": 19816391
+                },
+                {
+                  "fuel_limit": 19816271,
+                  "consumed": 100,
+                  "remaining": 19816171
+                },
+                {
+                  "fuel_limit": 19815527,
+                  "consumed": 1000,
+                  "remaining": 19814527
+                },
+                {
+                  "fuel_limit": 19814407,
+                  "consumed": 100,
+                  "remaining": 19814307
+                },
+                {
+                  "fuel_limit": 19813663,
+                  "consumed": 1000,
+                  "remaining": 19812663
+                },
+                {
+                  "fuel_limit": 19812543,
+                  "consumed": 100,
+                  "remaining": 19812443
+                },
+                {
+                  "fuel_limit": 19811799,
+                  "consumed": 1000,
+                  "remaining": 19810799
+                },
+                {
+                  "fuel_limit": 19810679,
+                  "consumed": 100,
+                  "remaining": 19810579
+                },
+                {
+                  "fuel_limit": 19809935,
+                  "consumed": 1000,
+                  "remaining": 19808935
+                },
+                {
+                  "fuel_limit": 19808815,
+                  "consumed": 100,
+                  "remaining": 19808715
+                },
+                {
+                  "fuel_limit": 19808071,
+                  "consumed": 1000,
+                  "remaining": 19807071
+                },
+                {
+                  "fuel_limit": 19806951,
+                  "consumed": 100,
+                  "remaining": 19806851
+                },
+                {
+                  "fuel_limit": 19806207,
+                  "consumed": 1000,
+                  "remaining": 19805207
+                },
+                {
+                  "fuel_limit": 19805087,
+                  "consumed": 100,
+                  "remaining": 19804987
+                },
+                {
+                  "fuel_limit": 19804343,
+                  "consumed": 1000,
+                  "remaining": 19803343
+                },
+                {
+                  "fuel_limit": 19803223,
+                  "consumed": 100,
+                  "remaining": 19803123
+                },
+                {
+                  "fuel_limit": 19802479,
+                  "consumed": 1000,
+                  "remaining": 19801479
+                },
+                {
+                  "fuel_limit": 19801359,
+                  "consumed": 100,
+                  "remaining": 19801259
+                },
+                {
+                  "fuel_limit": 19800615,
+                  "consumed": 1000,
+                  "remaining": 19799615
+                },
+                {
+                  "fuel_limit": 19799495,
+                  "consumed": 100,
+                  "remaining": 19799395
+                },
+                {
+                  "fuel_limit": 19798751,
+                  "consumed": 1000,
+                  "remaining": 19797751
+                },
+                {
+                  "fuel_limit": 19797631,
+                  "consumed": 100,
+                  "remaining": 19797531
+                },
+                {
+                  "fuel_limit": 19796887,
+                  "consumed": 1000,
+                  "remaining": 19795887
+                },
+                {
+                  "fuel_limit": 19795767,
+                  "consumed": 100,
+                  "remaining": 19795667
+                },
+                {
+                  "fuel_limit": 19795023,
+                  "consumed": 1000,
+                  "remaining": 19794023
+                },
+                {
+                  "fuel_limit": 19793903,
+                  "consumed": 100,
+                  "remaining": 19793803
+                },
+                {
+                  "fuel_limit": 19793159,
+                  "consumed": 1000,
+                  "remaining": 19792159
+                },
+                {
+                  "fuel_limit": 19792039,
+                  "consumed": 100,
+                  "remaining": 19791939
+                },
+                {
+                  "fuel_limit": 19791295,
+                  "consumed": 1000,
+                  "remaining": 19790295
+                },
+                {
+                  "fuel_limit": 19790175,
+                  "consumed": 100,
+                  "remaining": 19790075
+                },
+                {
+                  "fuel_limit": 19789431,
+                  "consumed": 1000,
+                  "remaining": 19788431
+                },
+                {
+                  "fuel_limit": 19788311,
+                  "consumed": 100,
+                  "remaining": 19788211
+                },
+                {
+                  "fuel_limit": 19787567,
+                  "consumed": 1000,
+                  "remaining": 19786567
+                },
+                {
+                  "fuel_limit": 19786447,
+                  "consumed": 100,
+                  "remaining": 19786347
+                },
+                {
+                  "fuel_limit": 19785703,
+                  "consumed": 1000,
+                  "remaining": 19784703
+                },
+                {
+                  "fuel_limit": 19784583,
+                  "consumed": 100,
+                  "remaining": 19784483
+                },
+                {
+                  "fuel_limit": 19783839,
+                  "consumed": 1000,
+                  "remaining": 19782839
+                },
+                {
+                  "fuel_limit": 19782719,
+                  "consumed": 100,
+                  "remaining": 19782619
+                },
+                {
+                  "fuel_limit": 19781975,
+                  "consumed": 1000,
+                  "remaining": 19780975
+                },
+                {
+                  "fuel_limit": 19780855,
+                  "consumed": 100,
+                  "remaining": 19780755
+                },
+                {
+                  "fuel_limit": 19780111,
+                  "consumed": 1000,
+                  "remaining": 19779111
+                },
+                {
+                  "fuel_limit": 19778991,
+                  "consumed": 100,
+                  "remaining": 19778891
+                },
+                {
+                  "fuel_limit": 19778247,
+                  "consumed": 1000,
+                  "remaining": 19777247
+                },
+                {
+                  "fuel_limit": 19777127,
+                  "consumed": 100,
+                  "remaining": 19777027
+                },
+                {
+                  "fuel_limit": 19776383,
+                  "consumed": 1000,
+                  "remaining": 19775383
+                },
+                {
+                  "fuel_limit": 19775263,
+                  "consumed": 100,
+                  "remaining": 19775163
+                },
+                {
+                  "fuel_limit": 19774519,
+                  "consumed": 1000,
+                  "remaining": 19773519
+                },
+                {
+                  "fuel_limit": 19773399,
+                  "consumed": 100,
+                  "remaining": 19773299
+                },
+                {
+                  "fuel_limit": 19772655,
+                  "consumed": 1000,
+                  "remaining": 19771655
+                },
+                {
+                  "fuel_limit": 19771535,
+                  "consumed": 100,
+                  "remaining": 19771435
+                },
+                {
+                  "fuel_limit": 19770791,
+                  "consumed": 1000,
+                  "remaining": 19769791
+                },
+                {
+                  "fuel_limit": 19769671,
+                  "consumed": 100,
+                  "remaining": 19769571
+                },
+                {
+                  "fuel_limit": 19768927,
+                  "consumed": 1000,
+                  "remaining": 19767927
+                }
+              ]
+            },
+            {
+              "frame": 2,
+              "fuel_limit": 19893085,
+              "consumed": 65024,
+              "remaining": 19828061,
+              "calls": [
+                {
+                  "fuel_limit": 19888587,
+                  "consumed": 100,
+                  "remaining": 19888487
+                },
+                {
+                  "fuel_limit": 19887843,
+                  "consumed": 1000,
+                  "remaining": 19886843
+                },
+                {
+                  "fuel_limit": 19886721,
+                  "consumed": 100,
+                  "remaining": 19886621
+                },
+                {
+                  "fuel_limit": 19885977,
+                  "consumed": 1000,
+                  "remaining": 19884977
+                },
+                {
+                  "fuel_limit": 19884855,
+                  "consumed": 100,
+                  "remaining": 19884755
+                },
+                {
+                  "fuel_limit": 19884111,
+                  "consumed": 1000,
+                  "remaining": 19883111
+                },
+                {
+                  "fuel_limit": 19882989,
+                  "consumed": 100,
+                  "remaining": 19882889
+                },
+                {
+                  "fuel_limit": 19882245,
+                  "consumed": 1000,
+                  "remaining": 19881245
+                },
+                {
+                  "fuel_limit": 19881123,
+                  "consumed": 100,
+                  "remaining": 19881023
+                },
+                {
+                  "fuel_limit": 19880379,
+                  "consumed": 1000,
+                  "remaining": 19879379
+                },
+                {
+                  "fuel_limit": 19879257,
+                  "consumed": 100,
+                  "remaining": 19879157
+                },
+                {
+                  "fuel_limit": 19878513,
+                  "consumed": 1000,
+                  "remaining": 19877513
+                },
+                {
+                  "fuel_limit": 19877391,
+                  "consumed": 100,
+                  "remaining": 19877291
+                },
+                {
+                  "fuel_limit": 19876647,
+                  "consumed": 1000,
+                  "remaining": 19875647
+                },
+                {
+                  "fuel_limit": 19875525,
+                  "consumed": 100,
+                  "remaining": 19875425
+                },
+                {
+                  "fuel_limit": 19874781,
+                  "consumed": 1000,
+                  "remaining": 19873781
+                },
+                {
+                  "fuel_limit": 19873659,
+                  "consumed": 100,
+                  "remaining": 19873559
+                },
+                {
+                  "fuel_limit": 19872915,
+                  "consumed": 1000,
+                  "remaining": 19871915
+                },
+                {
+                  "fuel_limit": 19871793,
+                  "consumed": 100,
+                  "remaining": 19871693
+                },
+                {
+                  "fuel_limit": 19871049,
+                  "consumed": 1000,
+                  "remaining": 19870049
+                },
+                {
+                  "fuel_limit": 19869927,
+                  "consumed": 100,
+                  "remaining": 19869827
+                },
+                {
+                  "fuel_limit": 19869183,
+                  "consumed": 1000,
+                  "remaining": 19868183
+                },
+                {
+                  "fuel_limit": 19868061,
+                  "consumed": 100,
+                  "remaining": 19867961
+                },
+                {
+                  "fuel_limit": 19867317,
+                  "consumed": 1000,
+                  "remaining": 19866317
+                },
+                {
+                  "fuel_limit": 19866195,
+                  "consumed": 100,
+                  "remaining": 19866095
+                },
+                {
+                  "fuel_limit": 19865451,
+                  "consumed": 1000,
+                  "remaining": 19864451
+                },
+                {
+                  "fuel_limit": 19864329,
+                  "consumed": 100,
+                  "remaining": 19864229
+                },
+                {
+                  "fuel_limit": 19863585,
+                  "consumed": 1000,
+                  "remaining": 19862585
+                },
+                {
+                  "fuel_limit": 19862463,
+                  "consumed": 100,
+                  "remaining": 19862363
+                },
+                {
+                  "fuel_limit": 19861719,
+                  "consumed": 1000,
+                  "remaining": 19860719
+                },
+                {
+                  "fuel_limit": 19860597,
+                  "consumed": 100,
+                  "remaining": 19860497
+                },
+                {
+                  "fuel_limit": 19859853,
+                  "consumed": 1000,
+                  "remaining": 19858853
+                },
+                {
+                  "fuel_limit": 19858731,
+                  "consumed": 100,
+                  "remaining": 19858631
+                },
+                {
+                  "fuel_limit": 19857987,
+                  "consumed": 1000,
+                  "remaining": 19856987
+                },
+                {
+                  "fuel_limit": 19856865,
+                  "consumed": 100,
+                  "remaining": 19856765
+                },
+                {
+                  "fuel_limit": 19856121,
+                  "consumed": 1000,
+                  "remaining": 19855121
+                },
+                {
+                  "fuel_limit": 19854999,
+                  "consumed": 100,
+                  "remaining": 19854899
+                },
+                {
+                  "fuel_limit": 19854255,
+                  "consumed": 1000,
+                  "remaining": 19853255
+                },
+                {
+                  "fuel_limit": 19853133,
+                  "consumed": 100,
+                  "remaining": 19853033
+                },
+                {
+                  "fuel_limit": 19852389,
+                  "consumed": 1000,
+                  "remaining": 19851389
+                },
+                {
+                  "fuel_limit": 19851267,
+                  "consumed": 100,
+                  "remaining": 19851167
+                },
+                {
+                  "fuel_limit": 19850523,
+                  "consumed": 1000,
+                  "remaining": 19849523
+                },
+                {
+                  "fuel_limit": 19849401,
+                  "consumed": 100,
+                  "remaining": 19849301
+                },
+                {
+                  "fuel_limit": 19848657,
+                  "consumed": 1000,
+                  "remaining": 19847657
+                },
+                {
+                  "fuel_limit": 19847535,
+                  "consumed": 100,
+                  "remaining": 19847435
+                },
+                {
+                  "fuel_limit": 19846791,
+                  "consumed": 1000,
+                  "remaining": 19845791
+                },
+                {
+                  "fuel_limit": 19845669,
+                  "consumed": 100,
+                  "remaining": 19845569
+                },
+                {
+                  "fuel_limit": 19844925,
+                  "consumed": 1000,
+                  "remaining": 19843925
+                },
+                {
+                  "fuel_limit": 19843803,
+                  "consumed": 100,
+                  "remaining": 19843703
+                },
+                {
+                  "fuel_limit": 19843059,
+                  "consumed": 1000,
+                  "remaining": 19842059
+                },
+                {
+                  "fuel_limit": 19841937,
+                  "consumed": 100,
+                  "remaining": 19841837
+                },
+                {
+                  "fuel_limit": 19841193,
+                  "consumed": 1000,
+                  "remaining": 19840193
+                },
+                {
+                  "fuel_limit": 19840071,
+                  "consumed": 100,
+                  "remaining": 19839971
+                },
+                {
+                  "fuel_limit": 19839327,
+                  "consumed": 1000,
+                  "remaining": 19838327
+                },
+                {
+                  "fuel_limit": 19838205,
+                  "consumed": 100,
+                  "remaining": 19838105
+                },
+                {
+                  "fuel_limit": 19837461,
+                  "consumed": 1000,
+                  "remaining": 19836461
+                },
+                {
+                  "fuel_limit": 19836339,
+                  "consumed": 100,
+                  "remaining": 19836239
+                },
+                {
+                  "fuel_limit": 19835595,
+                  "consumed": 1000,
+                  "remaining": 19834595
+                },
+                {
+                  "fuel_limit": 19834473,
+                  "consumed": 100,
+                  "remaining": 19834373
+                },
+                {
+                  "fuel_limit": 19833729,
+                  "consumed": 1000,
+                  "remaining": 19832729
+                },
+                {
+                  "fuel_limit": 19832607,
+                  "consumed": 100,
+                  "remaining": 19832507
+                },
+                {
+                  "fuel_limit": 19831863,
+                  "consumed": 1000,
+                  "remaining": 19830863
+                },
+                {
+                  "fuel_limit": 19830741,
+                  "consumed": 100,
+                  "remaining": 19830641
+                },
+                {
+                  "fuel_limit": 19829997,
+                  "consumed": 1000,
+                  "remaining": 19828997
+                }
+              ]
+            }
+          ]
+        },
+        "wasmi": {
+          "total_consumed": 147309,
+          "digest_hex": "00d35e422dcfaa8306015882c69444b19475cff01421d6f76af5d0cad96656b0",
+          "frames": [
+            {
+              "frame": 0,
+              "fuel_limit": 20000000,
+              "consumed": 147309,
+              "remaining": 19852691,
+              "calls": [
+                {
+                  "fuel_limit": 19998928,
+                  "consumed": 1000,
+                  "remaining": 19997928
+                },
+                {
+                  "fuel_limit": 19997913,
+                  "consumed": 1000,
+                  "remaining": 19996913
+                },
+                {
+                  "fuel_limit": 19996898,
+                  "consumed": 1000,
+                  "remaining": 19995898
+                },
+                {
+                  "fuel_limit": 19995883,
+                  "consumed": 1000,
+                  "remaining": 19994883
+                },
+                {
+                  "fuel_limit": 19994868,
+                  "consumed": 1000,
+                  "remaining": 19993868
+                },
+                {
+                  "fuel_limit": 19993853,
+                  "consumed": 1000,
+                  "remaining": 19992853
+                },
+                {
+                  "fuel_limit": 19992838,
+                  "consumed": 1000,
+                  "remaining": 19991838
+                },
+                {
+                  "fuel_limit": 19991823,
+                  "consumed": 1000,
+                  "remaining": 19990823
+                },
+                {
+                  "fuel_limit": 19990808,
+                  "consumed": 1000,
+                  "remaining": 19989808
+                },
+                {
+                  "fuel_limit": 19989793,
+                  "consumed": 1000,
+                  "remaining": 19988793
+                },
+                {
+                  "fuel_limit": 19988778,
+                  "consumed": 1000,
+                  "remaining": 19987778
+                },
+                {
+                  "fuel_limit": 19987763,
+                  "consumed": 1000,
+                  "remaining": 19986763
+                },
+                {
+                  "fuel_limit": 19986748,
+                  "consumed": 1000,
+                  "remaining": 19985748
+                },
+                {
+                  "fuel_limit": 19985733,
+                  "consumed": 1000,
+                  "remaining": 19984733
+                },
+                {
+                  "fuel_limit": 19984718,
+                  "consumed": 1000,
+                  "remaining": 19983718
+                },
+                {
+                  "fuel_limit": 19983703,
+                  "consumed": 1000,
+                  "remaining": 19982703
+                },
+                {
+                  "fuel_limit": 19982688,
+                  "consumed": 1000,
+                  "remaining": 19981688
+                },
+                {
+                  "fuel_limit": 19981673,
+                  "consumed": 1000,
+                  "remaining": 19980673
+                },
+                {
+                  "fuel_limit": 19980658,
+                  "consumed": 1000,
+                  "remaining": 19979658
+                },
+                {
+                  "fuel_limit": 19979643,
+                  "consumed": 1000,
+                  "remaining": 19978643
+                },
+                {
+                  "fuel_limit": 19978628,
+                  "consumed": 1000,
+                  "remaining": 19977628
+                },
+                {
+                  "fuel_limit": 19977613,
+                  "consumed": 1000,
+                  "remaining": 19976613
+                },
+                {
+                  "fuel_limit": 19976598,
+                  "consumed": 1000,
+                  "remaining": 19975598
+                },
+                {
+                  "fuel_limit": 19975583,
+                  "consumed": 1000,
+                  "remaining": 19974583
+                },
+                {
+                  "fuel_limit": 19974568,
+                  "consumed": 1000,
+                  "remaining": 19973568
+                },
+                {
+                  "fuel_limit": 19973553,
+                  "consumed": 1000,
+                  "remaining": 19972553
+                },
+                {
+                  "fuel_limit": 19972538,
+                  "consumed": 1000,
+                  "remaining": 19971538
+                },
+                {
+                  "fuel_limit": 19971523,
+                  "consumed": 1000,
+                  "remaining": 19970523
+                },
+                {
+                  "fuel_limit": 19970508,
+                  "consumed": 1000,
+                  "remaining": 19969508
+                },
+                {
+                  "fuel_limit": 19969493,
+                  "consumed": 1000,
+                  "remaining": 19968493
+                },
+                {
+                  "fuel_limit": 19968478,
+                  "consumed": 1000,
+                  "remaining": 19967478
+                },
+                {
+                  "fuel_limit": 19967463,
+                  "consumed": 1000,
+                  "remaining": 19966463
+                },
+                {
+                  "fuel_limit": 19966455,
+                  "consumed": 110011,
+                  "remaining": 19856444
+                },
+                {
+                  "fuel_limit": 19856427,
+                  "consumed": 100,
+                  "remaining": 19856327
+                },
+                {
+                  "fuel_limit": 19856310,
+                  "consumed": 100,
+                  "remaining": 19856210
+                },
+                {
+                  "fuel_limit": 19856193,
+                  "consumed": 100,
+                  "remaining": 19856093
+                },
+                {
+                  "fuel_limit": 19856076,
+                  "consumed": 100,
+                  "remaining": 19855976
+                },
+                {
+                  "fuel_limit": 19855959,
+                  "consumed": 100,
+                  "remaining": 19855859
+                },
+                {
+                  "fuel_limit": 19855842,
+                  "consumed": 100,
+                  "remaining": 19855742
+                },
+                {
+                  "fuel_limit": 19855725,
+                  "consumed": 100,
+                  "remaining": 19855625
+                },
+                {
+                  "fuel_limit": 19855608,
+                  "consumed": 100,
+                  "remaining": 19855508
+                },
+                {
+                  "fuel_limit": 19855491,
+                  "consumed": 100,
+                  "remaining": 19855391
+                },
+                {
+                  "fuel_limit": 19855374,
+                  "consumed": 100,
+                  "remaining": 19855274
+                },
+                {
+                  "fuel_limit": 19855257,
+                  "consumed": 100,
+                  "remaining": 19855157
+                },
+                {
+                  "fuel_limit": 19855140,
+                  "consumed": 100,
+                  "remaining": 19855040
+                },
+                {
+                  "fuel_limit": 19855023,
+                  "consumed": 100,
+                  "remaining": 19854923
+                },
+                {
+                  "fuel_limit": 19854906,
+                  "consumed": 100,
+                  "remaining": 19854806
+                },
+                {
+                  "fuel_limit": 19854789,
+                  "consumed": 100,
+                  "remaining": 19854689
+                },
+                {
+                  "fuel_limit": 19854672,
+                  "consumed": 100,
+                  "remaining": 19854572
+                },
+                {
+                  "fuel_limit": 19854555,
+                  "consumed": 100,
+                  "remaining": 19854455
+                },
+                {
+                  "fuel_limit": 19854438,
+                  "consumed": 100,
+                  "remaining": 19854338
+                },
+                {
+                  "fuel_limit": 19854321,
+                  "consumed": 100,
+                  "remaining": 19854221
+                },
+                {
+                  "fuel_limit": 19854204,
+                  "consumed": 100,
+                  "remaining": 19854104
+                },
+                {
+                  "fuel_limit": 19854087,
+                  "consumed": 100,
+                  "remaining": 19853987
+                },
+                {
+                  "fuel_limit": 19853970,
+                  "consumed": 100,
+                  "remaining": 19853870
+                },
+                {
+                  "fuel_limit": 19853853,
+                  "consumed": 100,
+                  "remaining": 19853753
+                },
+                {
+                  "fuel_limit": 19853736,
+                  "consumed": 100,
+                  "remaining": 19853636
+                },
+                {
+                  "fuel_limit": 19853619,
+                  "consumed": 100,
+                  "remaining": 19853519
+                },
+                {
+                  "fuel_limit": 19853502,
+                  "consumed": 100,
+                  "remaining": 19853402
+                },
+                {
+                  "fuel_limit": 19853385,
+                  "consumed": 100,
+                  "remaining": 19853285
+                },
+                {
+                  "fuel_limit": 19853268,
+                  "consumed": 100,
+                  "remaining": 19853168
+                },
+                {
+                  "fuel_limit": 19853151,
+                  "consumed": 100,
+                  "remaining": 19853051
+                },
+                {
+                  "fuel_limit": 19853034,
+                  "consumed": 100,
+                  "remaining": 19852934
+                },
+                {
+                  "fuel_limit": 19852917,
+                  "consumed": 100,
+                  "remaining": 19852817
+                },
+                {
+                  "fuel_limit": 19852800,
+                  "consumed": 100,
+                  "remaining": 19852700
+                }
+              ]
+            },
+            {
+              "frame": 1,
+              "fuel_limit": 19966455,
+              "consumed": 110011,
+              "remaining": 19856444,
+              "calls": [
+                {
+                  "fuel_limit": 19965377,
+                  "consumed": 100,
+                  "remaining": 19965277
+                },
+                {
+                  "fuel_limit": 19965273,
+                  "consumed": 1000,
+                  "remaining": 19964273
+                },
+                {
+                  "fuel_limit": 19964253,
+                  "consumed": 100,
+                  "remaining": 19964153
+                },
+                {
+                  "fuel_limit": 19964149,
+                  "consumed": 1000,
+                  "remaining": 19963149
+                },
+                {
+                  "fuel_limit": 19963129,
+                  "consumed": 100,
+                  "remaining": 19963029
+                },
+                {
+                  "fuel_limit": 19963025,
+                  "consumed": 1000,
+                  "remaining": 19962025
+                },
+                {
+                  "fuel_limit": 19962005,
+                  "consumed": 100,
+                  "remaining": 19961905
+                },
+                {
+                  "fuel_limit": 19961901,
+                  "consumed": 1000,
+                  "remaining": 19960901
+                },
+                {
+                  "fuel_limit": 19960881,
+                  "consumed": 100,
+                  "remaining": 19960781
+                },
+                {
+                  "fuel_limit": 19960777,
+                  "consumed": 1000,
+                  "remaining": 19959777
+                },
+                {
+                  "fuel_limit": 19959757,
+                  "consumed": 100,
+                  "remaining": 19959657
+                },
+                {
+                  "fuel_limit": 19959653,
+                  "consumed": 1000,
+                  "remaining": 19958653
+                },
+                {
+                  "fuel_limit": 19958633,
+                  "consumed": 100,
+                  "remaining": 19958533
+                },
+                {
+                  "fuel_limit": 19958529,
+                  "consumed": 1000,
+                  "remaining": 19957529
+                },
+                {
+                  "fuel_limit": 19957509,
+                  "consumed": 100,
+                  "remaining": 19957409
+                },
+                {
+                  "fuel_limit": 19957405,
+                  "consumed": 1000,
+                  "remaining": 19956405
+                },
+                {
+                  "fuel_limit": 19956385,
+                  "consumed": 100,
+                  "remaining": 19956285
+                },
+                {
+                  "fuel_limit": 19956281,
+                  "consumed": 1000,
+                  "remaining": 19955281
+                },
+                {
+                  "fuel_limit": 19955261,
+                  "consumed": 100,
+                  "remaining": 19955161
+                },
+                {
+                  "fuel_limit": 19955157,
+                  "consumed": 1000,
+                  "remaining": 19954157
+                },
+                {
+                  "fuel_limit": 19954137,
+                  "consumed": 100,
+                  "remaining": 19954037
+                },
+                {
+                  "fuel_limit": 19954033,
+                  "consumed": 1000,
+                  "remaining": 19953033
+                },
+                {
+                  "fuel_limit": 19953013,
+                  "consumed": 100,
+                  "remaining": 19952913
+                },
+                {
+                  "fuel_limit": 19952909,
+                  "consumed": 1000,
+                  "remaining": 19951909
+                },
+                {
+                  "fuel_limit": 19951889,
+                  "consumed": 100,
+                  "remaining": 19951789
+                },
+                {
+                  "fuel_limit": 19951785,
+                  "consumed": 1000,
+                  "remaining": 19950785
+                },
+                {
+                  "fuel_limit": 19950765,
+                  "consumed": 100,
+                  "remaining": 19950665
+                },
+                {
+                  "fuel_limit": 19950661,
+                  "consumed": 1000,
+                  "remaining": 19949661
+                },
+                {
+                  "fuel_limit": 19949641,
+                  "consumed": 100,
+                  "remaining": 19949541
+                },
+                {
+                  "fuel_limit": 19949537,
+                  "consumed": 1000,
+                  "remaining": 19948537
+                },
+                {
+                  "fuel_limit": 19948517,
+                  "consumed": 100,
+                  "remaining": 19948417
+                },
+                {
+                  "fuel_limit": 19948413,
+                  "consumed": 1000,
+                  "remaining": 19947413
+                },
+                {
+                  "fuel_limit": 19947393,
+                  "consumed": 100,
+                  "remaining": 19947293
+                },
+                {
+                  "fuel_limit": 19947289,
+                  "consumed": 1000,
+                  "remaining": 19946289
+                },
+                {
+                  "fuel_limit": 19946269,
+                  "consumed": 100,
+                  "remaining": 19946169
+                },
+                {
+                  "fuel_limit": 19946165,
+                  "consumed": 1000,
+                  "remaining": 19945165
+                },
+                {
+                  "fuel_limit": 19945145,
+                  "consumed": 100,
+                  "remaining": 19945045
+                },
+                {
+                  "fuel_limit": 19945041,
+                  "consumed": 1000,
+                  "remaining": 19944041
+                },
+                {
+                  "fuel_limit": 19944021,
+                  "consumed": 100,
+                  "remaining": 19943921
+                },
+                {
+                  "fuel_limit": 19943917,
+                  "consumed": 1000,
+                  "remaining": 19942917
+                },
+                {
+                  "fuel_limit": 19942897,
+                  "consumed": 100,
+                  "remaining": 19942797
+                },
+                {
+                  "fuel_limit": 19942793,
+                  "consumed": 1000,
+                  "remaining": 19941793
+                },
+                {
+                  "fuel_limit": 19941773,
+                  "consumed": 100,
+                  "remaining": 19941673
+                },
+                {
+                  "fuel_limit": 19941669,
+                  "consumed": 1000,
+                  "remaining": 19940669
+                },
+                {
+                  "fuel_limit": 19940649,
+                  "consumed": 100,
+                  "remaining": 19940549
+                },
+                {
+                  "fuel_limit": 19940545,
+                  "consumed": 1000,
+                  "remaining": 19939545
+                },
+                {
+                  "fuel_limit": 19939525,
+                  "consumed": 100,
+                  "remaining": 19939425
+                },
+                {
+                  "fuel_limit": 19939421,
+                  "consumed": 1000,
+                  "remaining": 19938421
+                },
+                {
+                  "fuel_limit": 19938401,
+                  "consumed": 100,
+                  "remaining": 19938301
+                },
+                {
+                  "fuel_limit": 19938297,
+                  "consumed": 1000,
+                  "remaining": 19937297
+                },
+                {
+                  "fuel_limit": 19937277,
+                  "consumed": 100,
+                  "remaining": 19937177
+                },
+                {
+                  "fuel_limit": 19937173,
+                  "consumed": 1000,
+                  "remaining": 19936173
+                },
+                {
+                  "fuel_limit": 19936153,
+                  "consumed": 100,
+                  "remaining": 19936053
+                },
+                {
+                  "fuel_limit": 19936049,
+                  "consumed": 1000,
+                  "remaining": 19935049
+                },
+                {
+                  "fuel_limit": 19935029,
+                  "consumed": 100,
+                  "remaining": 19934929
+                },
+                {
+                  "fuel_limit": 19934925,
+                  "consumed": 1000,
+                  "remaining": 19933925
+                },
+                {
+                  "fuel_limit": 19933905,
+                  "consumed": 100,
+                  "remaining": 19933805
+                },
+                {
+                  "fuel_limit": 19933801,
+                  "consumed": 1000,
+                  "remaining": 19932801
+                },
+                {
+                  "fuel_limit": 19932781,
+                  "consumed": 100,
+                  "remaining": 19932681
+                },
+                {
+                  "fuel_limit": 19932677,
+                  "consumed": 1000,
+                  "remaining": 19931677
+                },
+                {
+                  "fuel_limit": 19931657,
+                  "consumed": 100,
+                  "remaining": 19931557
+                },
+                {
+                  "fuel_limit": 19931553,
+                  "consumed": 1000,
+                  "remaining": 19930553
+                },
+                {
+                  "fuel_limit": 19930533,
+                  "consumed": 100,
+                  "remaining": 19930433
+                },
+                {
+                  "fuel_limit": 19930429,
+                  "consumed": 1000,
+                  "remaining": 19929429
+                },
+                {
+                  "fuel_limit": 19929417,
+                  "consumed": 37026,
+                  "remaining": 19892391
+                },
+                {
+                  "fuel_limit": 19892372,
+                  "consumed": 100,
+                  "remaining": 19892272
+                },
+                {
+                  "fuel_limit": 19892268,
+                  "consumed": 1000,
+                  "remaining": 19891268
+                },
+                {
+                  "fuel_limit": 19891249,
+                  "consumed": 100,
+                  "remaining": 19891149
+                },
+                {
+                  "fuel_limit": 19891145,
+                  "consumed": 1000,
+                  "remaining": 19890145
+                },
+                {
+                  "fuel_limit": 19890126,
+                  "consumed": 100,
+                  "remaining": 19890026
+                },
+                {
+                  "fuel_limit": 19890022,
+                  "consumed": 1000,
+                  "remaining": 19889022
+                },
+                {
+                  "fuel_limit": 19889003,
+                  "consumed": 100,
+                  "remaining": 19888903
+                },
+                {
+                  "fuel_limit": 19888899,
+                  "consumed": 1000,
+                  "remaining": 19887899
+                },
+                {
+                  "fuel_limit": 19887880,
+                  "consumed": 100,
+                  "remaining": 19887780
+                },
+                {
+                  "fuel_limit": 19887776,
+                  "consumed": 1000,
+                  "remaining": 19886776
+                },
+                {
+                  "fuel_limit": 19886757,
+                  "consumed": 100,
+                  "remaining": 19886657
+                },
+                {
+                  "fuel_limit": 19886653,
+                  "consumed": 1000,
+                  "remaining": 19885653
+                },
+                {
+                  "fuel_limit": 19885634,
+                  "consumed": 100,
+                  "remaining": 19885534
+                },
+                {
+                  "fuel_limit": 19885530,
+                  "consumed": 1000,
+                  "remaining": 19884530
+                },
+                {
+                  "fuel_limit": 19884511,
+                  "consumed": 100,
+                  "remaining": 19884411
+                },
+                {
+                  "fuel_limit": 19884407,
+                  "consumed": 1000,
+                  "remaining": 19883407
+                },
+                {
+                  "fuel_limit": 19883388,
+                  "consumed": 100,
+                  "remaining": 19883288
+                },
+                {
+                  "fuel_limit": 19883284,
+                  "consumed": 1000,
+                  "remaining": 19882284
+                },
+                {
+                  "fuel_limit": 19882265,
+                  "consumed": 100,
+                  "remaining": 19882165
+                },
+                {
+                  "fuel_limit": 19882161,
+                  "consumed": 1000,
+                  "remaining": 19881161
+                },
+                {
+                  "fuel_limit": 19881142,
+                  "consumed": 100,
+                  "remaining": 19881042
+                },
+                {
+                  "fuel_limit": 19881038,
+                  "consumed": 1000,
+                  "remaining": 19880038
+                },
+                {
+                  "fuel_limit": 19880019,
+                  "consumed": 100,
+                  "remaining": 19879919
+                },
+                {
+                  "fuel_limit": 19879915,
+                  "consumed": 1000,
+                  "remaining": 19878915
+                },
+                {
+                  "fuel_limit": 19878896,
+                  "consumed": 100,
+                  "remaining": 19878796
+                },
+                {
+                  "fuel_limit": 19878792,
+                  "consumed": 1000,
+                  "remaining": 19877792
+                },
+                {
+                  "fuel_limit": 19877773,
+                  "consumed": 100,
+                  "remaining": 19877673
+                },
+                {
+                  "fuel_limit": 19877669,
+                  "consumed": 1000,
+                  "remaining": 19876669
+                },
+                {
+                  "fuel_limit": 19876650,
+                  "consumed": 100,
+                  "remaining": 19876550
+                },
+                {
+                  "fuel_limit": 19876546,
+                  "consumed": 1000,
+                  "remaining": 19875546
+                },
+                {
+                  "fuel_limit": 19875527,
+                  "consumed": 100,
+                  "remaining": 19875427
+                },
+                {
+                  "fuel_limit": 19875423,
+                  "consumed": 1000,
+                  "remaining": 19874423
+                },
+                {
+                  "fuel_limit": 19874404,
+                  "consumed": 100,
+                  "remaining": 19874304
+                },
+                {
+                  "fuel_limit": 19874300,
+                  "consumed": 1000,
+                  "remaining": 19873300
+                },
+                {
+                  "fuel_limit": 19873281,
+                  "consumed": 100,
+                  "remaining": 19873181
+                },
+                {
+                  "fuel_limit": 19873177,
+                  "consumed": 1000,
+                  "remaining": 19872177
+                },
+                {
+                  "fuel_limit": 19872158,
+                  "consumed": 100,
+                  "remaining": 19872058
+                },
+                {
+                  "fuel_limit": 19872054,
+                  "consumed": 1000,
+                  "remaining": 19871054
+                },
+                {
+                  "fuel_limit": 19871035,
+                  "consumed": 100,
+                  "remaining": 19870935
+                },
+                {
+                  "fuel_limit": 19870931,
+                  "consumed": 1000,
+                  "remaining": 19869931
+                },
+                {
+                  "fuel_limit": 19869912,
+                  "consumed": 100,
+                  "remaining": 19869812
+                },
+                {
+                  "fuel_limit": 19869808,
+                  "consumed": 1000,
+                  "remaining": 19868808
+                },
+                {
+                  "fuel_limit": 19868789,
+                  "consumed": 100,
+                  "remaining": 19868689
+                },
+                {
+                  "fuel_limit": 19868685,
+                  "consumed": 1000,
+                  "remaining": 19867685
+                },
+                {
+                  "fuel_limit": 19867666,
+                  "consumed": 100,
+                  "remaining": 19867566
+                },
+                {
+                  "fuel_limit": 19867562,
+                  "consumed": 1000,
+                  "remaining": 19866562
+                },
+                {
+                  "fuel_limit": 19866543,
+                  "consumed": 100,
+                  "remaining": 19866443
+                },
+                {
+                  "fuel_limit": 19866439,
+                  "consumed": 1000,
+                  "remaining": 19865439
+                },
+                {
+                  "fuel_limit": 19865420,
+                  "consumed": 100,
+                  "remaining": 19865320
+                },
+                {
+                  "fuel_limit": 19865316,
+                  "consumed": 1000,
+                  "remaining": 19864316
+                },
+                {
+                  "fuel_limit": 19864297,
+                  "consumed": 100,
+                  "remaining": 19864197
+                },
+                {
+                  "fuel_limit": 19864193,
+                  "consumed": 1000,
+                  "remaining": 19863193
+                },
+                {
+                  "fuel_limit": 19863174,
+                  "consumed": 100,
+                  "remaining": 19863074
+                },
+                {
+                  "fuel_limit": 19863070,
+                  "consumed": 1000,
+                  "remaining": 19862070
+                },
+                {
+                  "fuel_limit": 19862051,
+                  "consumed": 100,
+                  "remaining": 19861951
+                },
+                {
+                  "fuel_limit": 19861947,
+                  "consumed": 1000,
+                  "remaining": 19860947
+                },
+                {
+                  "fuel_limit": 19860928,
+                  "consumed": 100,
+                  "remaining": 19860828
+                },
+                {
+                  "fuel_limit": 19860824,
+                  "consumed": 1000,
+                  "remaining": 19859824
+                },
+                {
+                  "fuel_limit": 19859805,
+                  "consumed": 100,
+                  "remaining": 19859705
+                },
+                {
+                  "fuel_limit": 19859701,
+                  "consumed": 1000,
+                  "remaining": 19858701
+                },
+                {
+                  "fuel_limit": 19858682,
+                  "consumed": 100,
+                  "remaining": 19858582
+                },
+                {
+                  "fuel_limit": 19858578,
+                  "consumed": 1000,
+                  "remaining": 19857578
+                },
+                {
+                  "fuel_limit": 19857559,
+                  "consumed": 100,
+                  "remaining": 19857459
+                },
+                {
+                  "fuel_limit": 19857455,
+                  "consumed": 1000,
+                  "remaining": 19856455
+                }
+              ]
+            },
+            {
+              "frame": 2,
+              "fuel_limit": 19929417,
+              "consumed": 37026,
+              "remaining": 19892391,
+              "calls": [
+                {
+                  "fuel_limit": 19928351,
+                  "consumed": 100,
+                  "remaining": 19928251
+                },
+                {
+                  "fuel_limit": 19928247,
+                  "consumed": 1000,
+                  "remaining": 19927247
+                },
+                {
+                  "fuel_limit": 19927227,
+                  "consumed": 100,
+                  "remaining": 19927127
+                },
+                {
+                  "fuel_limit": 19927123,
+                  "consumed": 1000,
+                  "remaining": 19926123
+                },
+                {
+                  "fuel_limit": 19926103,
+                  "consumed": 100,
+                  "remaining": 19926003
+                },
+                {
+                  "fuel_limit": 19925999,
+                  "consumed": 1000,
+                  "remaining": 19924999
+                },
+                {
+                  "fuel_limit": 19924979,
+                  "consumed": 100,
+                  "remaining": 19924879
+                },
+                {
+                  "fuel_limit": 19924875,
+                  "consumed": 1000,
+                  "remaining": 19923875
+                },
+                {
+                  "fuel_limit": 19923855,
+                  "consumed": 100,
+                  "remaining": 19923755
+                },
+                {
+                  "fuel_limit": 19923751,
+                  "consumed": 1000,
+                  "remaining": 19922751
+                },
+                {
+                  "fuel_limit": 19922731,
+                  "consumed": 100,
+                  "remaining": 19922631
+                },
+                {
+                  "fuel_limit": 19922627,
+                  "consumed": 1000,
+                  "remaining": 19921627
+                },
+                {
+                  "fuel_limit": 19921607,
+                  "consumed": 100,
+                  "remaining": 19921507
+                },
+                {
+                  "fuel_limit": 19921503,
+                  "consumed": 1000,
+                  "remaining": 19920503
+                },
+                {
+                  "fuel_limit": 19920483,
+                  "consumed": 100,
+                  "remaining": 19920383
+                },
+                {
+                  "fuel_limit": 19920379,
+                  "consumed": 1000,
+                  "remaining": 19919379
+                },
+                {
+                  "fuel_limit": 19919359,
+                  "consumed": 100,
+                  "remaining": 19919259
+                },
+                {
+                  "fuel_limit": 19919255,
+                  "consumed": 1000,
+                  "remaining": 19918255
+                },
+                {
+                  "fuel_limit": 19918235,
+                  "consumed": 100,
+                  "remaining": 19918135
+                },
+                {
+                  "fuel_limit": 19918131,
+                  "consumed": 1000,
+                  "remaining": 19917131
+                },
+                {
+                  "fuel_limit": 19917111,
+                  "consumed": 100,
+                  "remaining": 19917011
+                },
+                {
+                  "fuel_limit": 19917007,
+                  "consumed": 1000,
+                  "remaining": 19916007
+                },
+                {
+                  "fuel_limit": 19915987,
+                  "consumed": 100,
+                  "remaining": 19915887
+                },
+                {
+                  "fuel_limit": 19915883,
+                  "consumed": 1000,
+                  "remaining": 19914883
+                },
+                {
+                  "fuel_limit": 19914863,
+                  "consumed": 100,
+                  "remaining": 19914763
+                },
+                {
+                  "fuel_limit": 19914759,
+                  "consumed": 1000,
+                  "remaining": 19913759
+                },
+                {
+                  "fuel_limit": 19913739,
+                  "consumed": 100,
+                  "remaining": 19913639
+                },
+                {
+                  "fuel_limit": 19913635,
+                  "consumed": 1000,
+                  "remaining": 19912635
+                },
+                {
+                  "fuel_limit": 19912615,
+                  "consumed": 100,
+                  "remaining": 19912515
+                },
+                {
+                  "fuel_limit": 19912511,
+                  "consumed": 1000,
+                  "remaining": 19911511
+                },
+                {
+                  "fuel_limit": 19911491,
+                  "consumed": 100,
+                  "remaining": 19911391
+                },
+                {
+                  "fuel_limit": 19911387,
+                  "consumed": 1000,
+                  "remaining": 19910387
+                },
+                {
+                  "fuel_limit": 19910367,
+                  "consumed": 100,
+                  "remaining": 19910267
+                },
+                {
+                  "fuel_limit": 19910263,
+                  "consumed": 1000,
+                  "remaining": 19909263
+                },
+                {
+                  "fuel_limit": 19909243,
+                  "consumed": 100,
+                  "remaining": 19909143
+                },
+                {
+                  "fuel_limit": 19909139,
+                  "consumed": 1000,
+                  "remaining": 19908139
+                },
+                {
+                  "fuel_limit": 19908119,
+                  "consumed": 100,
+                  "remaining": 19908019
+                },
+                {
+                  "fuel_limit": 19908015,
+                  "consumed": 1000,
+                  "remaining": 19907015
+                },
+                {
+                  "fuel_limit": 19906995,
+                  "consumed": 100,
+                  "remaining": 19906895
+                },
+                {
+                  "fuel_limit": 19906891,
+                  "consumed": 1000,
+                  "remaining": 19905891
+                },
+                {
+                  "fuel_limit": 19905871,
+                  "consumed": 100,
+                  "remaining": 19905771
+                },
+                {
+                  "fuel_limit": 19905767,
+                  "consumed": 1000,
+                  "remaining": 19904767
+                },
+                {
+                  "fuel_limit": 19904747,
+                  "consumed": 100,
+                  "remaining": 19904647
+                },
+                {
+                  "fuel_limit": 19904643,
+                  "consumed": 1000,
+                  "remaining": 19903643
+                },
+                {
+                  "fuel_limit": 19903623,
+                  "consumed": 100,
+                  "remaining": 19903523
+                },
+                {
+                  "fuel_limit": 19903519,
+                  "consumed": 1000,
+                  "remaining": 19902519
+                },
+                {
+                  "fuel_limit": 19902499,
+                  "consumed": 100,
+                  "remaining": 19902399
+                },
+                {
+                  "fuel_limit": 19902395,
+                  "consumed": 1000,
+                  "remaining": 19901395
+                },
+                {
+                  "fuel_limit": 19901375,
+                  "consumed": 100,
+                  "remaining": 19901275
+                },
+                {
+                  "fuel_limit": 19901271,
+                  "consumed": 1000,
+                  "remaining": 19900271
+                },
+                {
+                  "fuel_limit": 19900251,
+                  "consumed": 100,
+                  "remaining": 19900151
+                },
+                {
+                  "fuel_limit": 19900147,
+                  "consumed": 1000,
+                  "remaining": 19899147
+                },
+                {
+                  "fuel_limit": 19899127,
+                  "consumed": 100,
+                  "remaining": 19899027
+                },
+                {
+                  "fuel_limit": 19899023,
+                  "consumed": 1000,
+                  "remaining": 19898023
+                },
+                {
+                  "fuel_limit": 19898003,
+                  "consumed": 100,
+                  "remaining": 19897903
+                },
+                {
+                  "fuel_limit": 19897899,
+                  "consumed": 1000,
+                  "remaining": 19896899
+                },
+                {
+                  "fuel_limit": 19896879,
+                  "consumed": 100,
+                  "remaining": 19896779
+                },
+                {
+                  "fuel_limit": 19896775,
+                  "consumed": 1000,
+                  "remaining": 19895775
+                },
+                {
+                  "fuel_limit": 19895755,
+                  "consumed": 100,
+                  "remaining": 19895655
+                },
+                {
+                  "fuel_limit": 19895651,
+                  "consumed": 1000,
+                  "remaining": 19894651
+                },
+                {
+                  "fuel_limit": 19894631,
+                  "consumed": 100,
+                  "remaining": 19894531
+                },
+                {
+                  "fuel_limit": 19894527,
+                  "consumed": 1000,
+                  "remaining": 19893527
+                },
+                {
+                  "fuel_limit": 19893507,
+                  "consumed": 100,
+                  "remaining": 19893407
+                },
+                {
+                  "fuel_limit": 19893403,
+                  "consumed": 1000,
+                  "remaining": 19892403
+                }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  },
+  "validation": {
+    "verified_measured_receipts": 45,
+    "rejected_interpreter_tampering_cases": 60,
+    "rejected_native_workload_changes": 3,
+    "differential_cases": [
+      [
+        0,
+        1
+      ],
+      [
+        4096,
+        1
+      ],
+      [
+        128,
+        32
+      ]
+    ],
+    "production_suite_rerun": false,
+    "make_check": true,
+    "make_docs": true,
+    "external_powdr_clippy": true,
+    "targeted_differential_tests_passed": 2,
+    "shared_catalog_and_guest_hashes_verified": true,
+    "case_archive_checksums_verified": true
+  },
+  "provenance_notes": [
+    "Compute and the first four storage samples were measured at 0c86911836df4018f57a3fb2f23509c432469831 with a clean tree.",
+    "Remaining storage samples and the small control were measured after the powdr capacity/resume fix at 4abe8fc; exact source hashes and separate resumed environments are included.",
+    "Guest binaries, app catalog, input fixtures, App proof parameters and interpreter circuits were unchanged by the capacity fix; only powdr physical segmentation was capped at its configured 2^20 trace height.",
+    "The failed pre-fix powdr storage attempt is excluded. Old compute receipts also verified under the corrected adapter."
+  ]
+}
