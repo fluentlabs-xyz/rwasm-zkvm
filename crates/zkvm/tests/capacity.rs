@@ -235,11 +235,11 @@ fn configured_policies_are_validated_bound_and_reproduce_canonical_memory_limits
     }
     for invalid in [
         ResourceLimits {
-            max_wasm_bytes: 16 * 1024 * 1024 + 1,
+            max_wasm_bytes: 128 * 1024 * 1024 + 1,
             ..Default::default()
         },
         ResourceLimits {
-            max_memory_pages: 1025,
+            max_memory_pages: 4097,
             ..Default::default()
         },
         ResourceLimits {

@@ -1,0 +1,16 @@
+[package]
+name = "fluentbase-runtime"
+version = "1.5.1"
+edition = "2021"
+publish = false
+
+[dependencies]
+upstream = { package = "fluentbase-runtime", path = "../../../artifacts/fluent-stf/general-fluentbase/crates/runtime", version = "=1.5.2", default-features = false, features = ["std"] }
+fluentbase-types = { path = "../../../artifacts/fluent-stf/general-fluentbase/crates/types", default-features = false, features = ["std"] }
+rwasm = { git = "https://github.com/fluentlabs-xyz/rwasm.git", rev = "70629413bb4c155945d1010194a24e42c78db7c4", default-features = false, features = ["std"] }
+
+[features]
+default = ["std"]
+std = []
+rwasm = []
+wasmtime = ["upstream/wasmtime"]

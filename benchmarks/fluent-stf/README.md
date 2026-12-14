@@ -27,7 +27,7 @@ After generating a rwasm-storage proof, run the real-receipt adversarial test:
 FLUENT_STF_PROOF_DIR="$PWD/artifacts/fluent-stf/proofs/rwasm-storage-proof" RUSTC_WRAPPER= CARGO_TARGET_DIR="$PWD/target" cargo +stable test --release --locked --offline --manifest-path benchmarks/fluent-stf/host/Cargo.toml --test proof_rejections -- --ignored
 ```
 
-Output directories must be new. The proof runner executes all eight fixtures three times, then proves empty, transfer-10, nested-abc and rwasm-storage once each, with independent verification processes. `--proof-cases` selects a different set, including transfer-1/100 and the EVM storage cases if desired. `--phase execute` and `--phase prove` allow the two stages in one output directory. Execution samples generate no proofs. Proving is CPU only, with eight Rayon threads by default.
+Output directories must be new. The proof runner executes all nine fixtures three times, then proves empty, transfer-10, nested-abc and rwasm-storage once each, with independent verification processes. `--proof-cases` selects a different set, including transfer-1/100 and the EVM storage cases if desired. `--phase execute` and `--phase prove` allow the two stages in one output directory. Execution samples generate no proofs. Proving is CPU only, with eight Rayon threads by default.
 
 For an already built guest:
 
@@ -50,8 +50,43 @@ Keccak in the Rust root and admitted frames’ `_keccak256`/`_keccakf` imports u
 
 ## Bounds and unsupported cases
 
-The benchmark profile supports these eight fixtures; it is not complete production network support. Application code must already have chain admission. Hash and bytecode decoding do not establish Wasm validation by themselves. Privileged system Wasm hints must come from the approved chain runtime policy.
+The benchmark profile supports these nine fixtures; it is not complete production network support. Application code must already have chain admission. Hash and bytecode decoding do not establish Wasm validation by themselves. Privileged system Wasm hints must come from the approved chain runtime policy.
 
 Discovery is bounded to 64 MiB, 4,096 bridge operations and 64 modules. Each preimage is bounded by the chain's 12 MiB limit, bridge I/O by 2 MiB, native program length by 2^22 instructions, and live application placement by the reserved arena. Decode limits apply before vector allocation. Ordinary contract traps/refunds, privileged deployment and engine-metered precompiles are rejected by the full-proof linker. Normal system-runtime reverts and the nested fixture's rollback are supported. The CPU adapter supports additional trap outcomes, which must not be confused with full-proof coverage.
 
 Proving uses the pinned SDK's 100-bit application parameter profile, maximum trace height 22, sparse initial memory, native Keccak and compressed recursive proofs. Proving timings exclude discovery, ELF/link preparation, key generation and independent verification; all those measurements are recorded separately. Existing SP1 measurements use their own circuit/parameter profile. Comparisons are end-to-end implementation measurements, not isolated measurements of context-switch cost or matched security parameters.
+
+## Full-block four-backend comparison
+
+`fixtures/fluent-block` is a deterministic synthetic Fluent block, not a recorded network block. Its eight signed transactions include four transfers, A → B → C delegate calls with C rollback, EVM storage commit and revert, and a direct rWasm storage interruption. The reference generator computes the real transaction/receipt/state tries and checks balances, nonce, gas, receipt statuses and storage independently. No golden result is supplied to a proof guest.
+
+The comparison labels mean:
+
+| Label | Proved root and application execution |
+|---|---|
+| rWasm OpenVM General | Full production STF compiled through Wasm/rWasm; canonical rWasm application interpreter inside |
+| rWasm OpenVM Interruptions | RV32 production STF root; admitted rWasm application frames lowered natively, `_exec` interruptions and root-only `_resume` |
+| RISC-V SP1 General | Full production STF compiled to SP1 RV64; canonical rWasm application interpreter inside |
+| RISC-V OpenVM General | Full production STF compiled to OpenVM RV32; canonical rWasm application interpreter inside |
+
+All rows use identical serialized input blocks and check the same production 128-byte core-STF prefix. OpenVM exposes its SHA-256 digest; the rWasm General output ABI additionally commits that digest with Keccak. SP1 exposes the prefix itself. These are distinct proof configurations, with no assertion of matched security or crypto acceleration. Historical EVM bytecode is still interpreted in all rows.
+
+Build the general guests and standalone hosts before measuring:
+
+```sh
+make -C benchmarks/fluent-stf build-general
+python3 benchmarks/fluent-stf/run-matrix.py --backends rv32 rwasm --cases fluent-block --threads 8 --output artifacts/fluent-stf/general-matrix
+```
+
+For SP1, pass `--sp1-binary /absolute/path/to/stf-sp1-bench --sp1-elf /absolute/path/to/stf.elf`. Use the CPU CLI and locked RV64 ELF from the pinned sibling fixture suite. Each selected cell executes once, creates a compressed proof and verifies it in a fresh process. Runs are sequential; binaries, source hashes and separate setup/proving/verification metrics are retained. Run without other builds or proofs. `--resume` skips only completed verified cells after checking all source and binary fingerprints; it refuses incomplete cells for inspection.
+
+`prepare-general.py` prepares an isolated source clone at the same Fluentbase revision and disables only wall-clock Prometheus metrics for proof targets. It never edits the primary clone or a developer checkout. Both General guests retain the canonical interpreter. A small aHash patch selects fixed non-cryptographic cache seeds on proof targets; other Wasm entropy requests fail explicitly. Floating-point support is not enabled. The Wasm build uses Rust 1.96.0, fat LTO and Binaryen 116 `-Oz --gufa-optimizing`; build metadata records the actual versions and binary hashes.
+
+The General Wasm profile explicitly selects 128 MiB source, 4,194,304 canonical instructions, 256 MiB linear memory and 16,777,216 emitted native instructions. Shared defaults stay 16 MiB, 65,536 instructions and 64 MiB respectively. All layout, opcode and native-program checks remain enforced, and verifier reconstruction selects the same policy. This full Wasm guest requires the height-24 OpenVM parameter profile; the RV32 General and Interruptions roots use height 22.
+
+Regenerate the mixed fixture into a new directory and compare before replacing anything:
+
+```sh
+target/release/generate-fluent-block /tmp/fluent-block-regenerated
+RUSTC_WRAPPER= CARGO_TARGET_DIR="$PWD/target" cargo +1.96.0 test --release --locked --offline --manifest-path benchmarks/fluent-stf/host/Cargo.toml --test fluent_block
+```

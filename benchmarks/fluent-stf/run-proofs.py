@@ -42,7 +42,7 @@ def main():
     def invoke(mode, case, directory, label):
         start = time.monotonic()
         with (output / (label + '.log')).open('w') as log:
-            common.command([str(binary), mode, str(stf / 'fixtures/stf' / case), str(directory)],
+            common.command([str(binary), mode, str(common.fixture_dir(case)), str(directory)],
                            cwd=root, env=env, stdout=log, stderr=subprocess.STDOUT)
         result = json.loads((directory / (mode + '.json')).read_text())
         result['process_wall_ms'] = (time.monotonic() - start) * 1000

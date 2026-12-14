@@ -2,11 +2,13 @@
 use anyhow::{ensure, Result};
 use serde::{Deserialize, Serialize};
 
-pub const MAX_WASM_BYTES: u32 = 16 * 1024 * 1024;
+pub const MAX_WASM_BYTES: u32 = 128 * 1024 * 1024;
+pub const DEFAULT_WASM_BYTES: u32 = 16 * 1024 * 1024;
 /// Largest selectable canonical code size, and the default.
-pub const MAX_CODE_LEN: u32 = 1 << 20;
+pub const MAX_CODE_LEN: u32 = 1 << 22;
 pub const DEFAULT_CODE_LEN: u32 = 65536;
-pub const MAX_MEMORY_PAGES: u32 = 1024;
+pub const MAX_MEMORY_PAGES: u32 = 4096;
+pub const DEFAULT_MEMORY_PAGES: u32 = 1024;
 /// Largest selectable execution budget. The proved step counter is a signed 32-bit word that is
 /// decremented once per canonical instruction and checked at every control transfer.
 pub const MAX_EXECUTION_STEPS: u32 = i32::MAX as u32;
@@ -36,9 +38,9 @@ pub struct ResourceLimits {
 impl Default for ResourceLimits {
     fn default() -> Self {
         Self {
-            max_wasm_bytes: MAX_WASM_BYTES,
+            max_wasm_bytes: DEFAULT_WASM_BYTES,
             max_compiled_instructions: DEFAULT_CODE_LEN,
-            max_memory_pages: MAX_MEMORY_PAGES,
+            max_memory_pages: DEFAULT_MEMORY_PAGES,
             max_execution_steps: DEFAULT_EXECUTION_STEPS,
             max_native_instructions: DEFAULT_NATIVE_INSTRUCTIONS,
         }
@@ -102,5 +104,52 @@ impl ResourceLimits {
             bytes[i * 4..i * 4 + 4].copy_from_slice(&word.to_le_bytes());
         }
         bytes
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn selectable_capacity_preserves_defaults_and_rejects_one_past_each_ceiling() {
+        let defaults = ResourceLimits::default();
+        assert_eq!(defaults.max_wasm_bytes, 16 * 1024 * 1024);
+        assert_eq!(defaults.max_compiled_instructions, 65_536);
+        assert_eq!(defaults.max_memory_pages, 1024);
+        assert_eq!(defaults.max_native_instructions, 1 << 20);
+        defaults.validate().unwrap();
+        let maximum = ResourceLimits {
+            max_wasm_bytes: MAX_WASM_BYTES,
+            max_compiled_instructions: MAX_CODE_LEN,
+            max_memory_pages: MAX_MEMORY_PAGES,
+            max_execution_steps: MAX_EXECUTION_STEPS,
+            max_native_instructions: MAX_NATIVE_INSTRUCTIONS,
+        };
+        maximum.validate().unwrap();
+        assert_eq!(maximum.memory_bytes(), 256 * 1024 * 1024);
+        assert_eq!(maximum.log_trace_height(), 24);
+        for invalid in [
+            ResourceLimits {
+                max_wasm_bytes: MAX_WASM_BYTES + 1,
+                ..maximum
+            },
+            ResourceLimits {
+                max_compiled_instructions: MAX_CODE_LEN + 1,
+                ..maximum
+            },
+            ResourceLimits {
+                max_memory_pages: MAX_MEMORY_PAGES + 1,
+                ..maximum
+            },
+            ResourceLimits {
+                max_native_instructions: MAX_NATIVE_INSTRUCTIONS + 1,
+                ..maximum
+            },
+        ] {
+            assert!(invalid.validate().is_err());
+            assert_ne!(invalid.statement_bytes(), maximum.statement_bytes());
+        }
+        assert_ne!(maximum.statement_bytes(), defaults.statement_bytes());
     }
 }

@@ -10,6 +10,26 @@ default-run = "fluent-openvm-stf-bench"
 resolver = "2"
 
 [dependencies]
+bincode = "1.3.3"
+# Match the pinned Reth HashBuilder API.
+alloy-trie = "=0.9.5"
+alloy-consensus = { version = "2.0.4", default-features = false, features = ["serde", "serde-bincode-compat"] }
+alloy-network = { version = "2.0.4", default-features = false }
+alloy-primitives = { version = "1.5.7", default-features = false, features = ["sha3-keccak", "map-foldhash", "getrandom"] }
+alloy-signer-local = { version = "2.0.4", default-features = false }
+alloy-rlp = "0.3.10"
+reth-ethereum-primitives = { git = "https://github.com/fluentlabs-xyz/reth", default-features = false, features = ["serde"], branch = "v2.2-patched-tree-escrow" }
+reth-evm = { git = "https://github.com/fluentlabs-xyz/reth", default-features = false, branch = "v2.2-patched-tree-escrow" }
+reth-primitives-traits = { git = "https://github.com/fluentlabs-xyz/reth-core-rwasm", branch = "v0.3.1-patched" }
+reth-trie = { git = "https://github.com/fluentlabs-xyz/reth", default-features = false, branch = "v2.2-patched-tree-escrow" }
+revm = { git = "https://github.com/fluentlabs-xyz/revm-rwasm.git", branch = "v107-patched" }
+rsp-client-executor = { path = "../../../../fluent-stf-sp1/crates/executor/client" }
+rsp-mpt = { path = "../../../../fluent-stf-sp1/crates/mpt" }
+fluent-stf-primitives = { path = "../../../../fluent-stf-sp1/crates/primitives" }
+serde_with = "3.12.0"
+fluentbase-evm = { git = "https://github.com/fluentlabs-xyz/fluentbase", tag = "v1.5.1", default-features = false }
+fluentbase-sdk = { path = "../../../artifacts/fluent-stf/fluentbase/crates/sdk" }
+wat = "1"
 rwasm-openvm = { path = "../../../crates/zkvm" }
 elf = "=0.7.4"
 openvm-circuit = { git = "https://github.com/openvm-org/openvm.git", rev = "05f3b73e7294fbb6d38155abafc98f1fe2bcfb73", default-features = false, features = ["parallel"] }
@@ -59,7 +79,3 @@ openvm-circuit = { path = "../../../vendor/openvm-circuit" }
 fluentbase-runtime = { path = "../runtime" }
 fluentbase-types = { path = "../../../artifacts/fluent-stf/fluentbase/crates/types" }
 fluentbase-sdk = { path = "../../../artifacts/fluent-stf/fluentbase/crates/sdk" }
-
-
-[dev-dependencies]
-wat = "1"

@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[2]
 FLUENTBASE_REV = '5f1012a7294f73b5b290e0fa92046e99c00906fe'
 STF_REV = '634ae0269e747e3708afbc98710bd7a4531fc97b'
 CASES = ['empty', 'transfer-1', 'transfer-10', 'transfer-100',
-         'storage-write', 'storage-revert', 'nested-abc', 'rwasm-storage']
+         'storage-write', 'storage-revert', 'nested-abc', 'rwasm-storage', 'fluent-block']
 
 
 def command(args, **kwargs):
@@ -41,6 +41,12 @@ def fingerprint():
               if name.endswith(('.rs', '.toml', '.lock', '.py'))}
     return {'source_files_sha256': hashes,
             'source_fingerprint_sha256': hashlib.sha256(json.dumps(hashes, sort_keys=True).encode()).hexdigest()}
+
+
+def fixture_dir(case):
+    if case == 'fluent-block':
+        return ROOT / 'benchmarks/fluent-stf/fixtures/fluent-block'
+    return ROOT.parent / 'fluent-stf-sp1/fixtures/stf' / case
 
 
 def prepare_sources():
@@ -89,7 +95,7 @@ def main():
                 started = time.monotonic()
                 with (output / (stem + '.log')).open('w') as log:
                     command([str(ROOT / 'target/release/fluent-openvm-stf-bench'), backend,
-                             str(stf / 'fixtures/stf' / case), str(report)],
+                             str(fixture_dir(case)), str(report)],
                             cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT)
                 data = json.loads(report.read_text())
                 data['process_wall_ms'] = (time.monotonic() - started) * 1000

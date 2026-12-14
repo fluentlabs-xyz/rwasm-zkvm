@@ -4,11 +4,13 @@ The default profile admits a 16 MiB module, 65,536 canonical instructions and 1,
 
 | Field | Default | Upper bound | Unit |
 |---|---:|---:|---|
-| `max_wasm_bytes` | 16,777,216 | 16,777,216 | Input binary bytes, including custom sections |
-| `max_compiled_instructions` | 65,536 | 1,048,576 | Whole canonical module, including initializer/snippets |
-| `max_memory_pages` | 1,024 | 1,024 | 64 KiB pages; zero is allowed |
+| `max_wasm_bytes` | 16,777,216 | 134,217,728 | Input binary bytes, including custom sections |
+| `max_compiled_instructions` | 65,536 | 4,194,304 | Whole canonical module, including initializer/snippets |
+| `max_memory_pages` | 1,024 | 4,096 | 64 KiB pages; zero is allowed |
 | `max_execution_steps` | 67,108,864 | 2,147,483,647 | Canonical instructions executed on the general path |
 | `max_native_instructions` | 1,048,576 | 16,777,216 | Emitted native instructions |
+
+The larger selectable ceilings admit the full core-STF Wasm benchmark; defaults remain unchanged. Admission is also bounded by emitted native code and the checked 512 MiB layout.
 
 All caps except memory pages must be positive. Larger values are rejected by this capacity envelope. The pure i32 invocation ABI, canonical value-stack/headroom and 1,024-call recursion limits remain unchanged. The separate [Fluentbase profile](syscalls.md) adds bounded byte I/O and selected imports; FPU remains outside scope.
 
