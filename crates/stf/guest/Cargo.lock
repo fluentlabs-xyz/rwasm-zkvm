@@ -1561,8 +1561,8 @@ checksum = "0ce7134b9999ecaf8bcd65542e436736ef32ddca1b3e06094cb6ec5755203b80"
 
 [[package]]
 name = "fluentbase-codec"
-version = "1.6.0-rc.1"
-source = "git+https://github.com/fluentlabs-xyz/fluentbase.git?rev=2a0687b2a5ea09a086e9e04d910b8425174630ab#2a0687b2a5ea09a086e9e04d910b8425174630ab"
+version = "1.5.2"
+source = "git+https://github.com/fluentlabs-xyz/fluentbase.git?rev=5f1012a7294f73b5b290e0fa92046e99c00906fe#5f1012a7294f73b5b290e0fa92046e99c00906fe"
 dependencies = [
  "alloy-primitives",
  "byteorder",
@@ -1574,8 +1574,8 @@ dependencies = [
 
 [[package]]
 name = "fluentbase-codec-derive"
-version = "1.6.0-rc.1"
-source = "git+https://github.com/fluentlabs-xyz/fluentbase.git?rev=2a0687b2a5ea09a086e9e04d910b8425174630ab#2a0687b2a5ea09a086e9e04d910b8425174630ab"
+version = "1.5.2"
+source = "git+https://github.com/fluentlabs-xyz/fluentbase.git?rev=5f1012a7294f73b5b290e0fa92046e99c00906fe#5f1012a7294f73b5b290e0fa92046e99c00906fe"
 dependencies = [
  "convert_case 0.6.0",
  "crypto-hashes",
@@ -1587,8 +1587,8 @@ dependencies = [
 
 [[package]]
 name = "fluentbase-crypto"
-version = "1.6.0-rc.1"
-source = "git+https://github.com/fluentlabs-xyz/fluentbase.git?rev=2a0687b2a5ea09a086e9e04d910b8425174630ab#2a0687b2a5ea09a086e9e04d910b8425174630ab"
+version = "1.5.2"
+source = "git+https://github.com/fluentlabs-xyz/fluentbase.git?rev=5f1012a7294f73b5b290e0fa92046e99c00906fe#5f1012a7294f73b5b290e0fa92046e99c00906fe"
 dependencies = [
  "bytemuck",
  "cfg-if",
@@ -1600,8 +1600,8 @@ dependencies = [
 
 [[package]]
 name = "fluentbase-runtime"
-version = "1.6.0-rc.1"
-source = "git+https://github.com/fluentlabs-xyz/fluentbase.git?rev=2a0687b2a5ea09a086e9e04d910b8425174630ab#2a0687b2a5ea09a086e9e04d910b8425174630ab"
+version = "1.5.2"
+source = "git+https://github.com/fluentlabs-xyz/fluentbase.git?rev=5f1012a7294f73b5b290e0fa92046e99c00906fe#5f1012a7294f73b5b290e0fa92046e99c00906fe"
 dependencies = [
  "blake3",
  "bytemuck",
@@ -1621,8 +1621,8 @@ dependencies = [
 
 [[package]]
 name = "fluentbase-sdk"
-version = "1.6.0-rc.1"
-source = "git+https://github.com/fluentlabs-xyz/fluentbase.git?rev=2a0687b2a5ea09a086e9e04d910b8425174630ab#2a0687b2a5ea09a086e9e04d910b8425174630ab"
+version = "1.5.2"
+source = "git+https://github.com/fluentlabs-xyz/fluentbase.git?rev=5f1012a7294f73b5b290e0fa92046e99c00906fe#5f1012a7294f73b5b290e0fa92046e99c00906fe"
 dependencies = [
  "alloy-rlp",
  "alloy-sol-types",
@@ -1639,8 +1639,8 @@ dependencies = [
 
 [[package]]
 name = "fluentbase-sdk-derive"
-version = "1.6.0-rc.1"
-source = "git+https://github.com/fluentlabs-xyz/fluentbase.git?rev=2a0687b2a5ea09a086e9e04d910b8425174630ab#2a0687b2a5ea09a086e9e04d910b8425174630ab"
+version = "1.5.2"
+source = "git+https://github.com/fluentlabs-xyz/fluentbase.git?rev=5f1012a7294f73b5b290e0fa92046e99c00906fe#5f1012a7294f73b5b290e0fa92046e99c00906fe"
 dependencies = [
  "alloy-sol-macro-input",
  "crypto-hashes",
@@ -1653,8 +1653,8 @@ dependencies = [
 
 [[package]]
 name = "fluentbase-sdk-derive-core"
-version = "1.6.0-rc.1"
-source = "git+https://github.com/fluentlabs-xyz/fluentbase.git?rev=2a0687b2a5ea09a086e9e04d910b8425174630ab#2a0687b2a5ea09a086e9e04d910b8425174630ab"
+version = "1.5.2"
+source = "git+https://github.com/fluentlabs-xyz/fluentbase.git?rev=5f1012a7294f73b5b290e0fa92046e99c00906fe#5f1012a7294f73b5b290e0fa92046e99c00906fe"
 dependencies = [
  "alloy-sol-macro-input",
  "anyhow",
@@ -1676,8 +1676,8 @@ dependencies = [
 
 [[package]]
 name = "fluentbase-types"
-version = "1.6.0-rc.1"
-source = "git+https://github.com/fluentlabs-xyz/fluentbase.git?rev=2a0687b2a5ea09a086e9e04d910b8425174630ab#2a0687b2a5ea09a086e9e04d910b8425174630ab"
+version = "1.5.2"
+source = "git+https://github.com/fluentlabs-xyz/fluentbase.git?rev=5f1012a7294f73b5b290e0fa92046e99c00906fe#5f1012a7294f73b5b290e0fa92046e99c00906fe"
 dependencies = [
  "alloy-primitives",
  "bincode 2.0.1",

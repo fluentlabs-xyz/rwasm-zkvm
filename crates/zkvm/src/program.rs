@@ -33,6 +33,8 @@ pub struct RwasmProgram {
     pub(crate) exec: Option<Vec<crate::exec::Call>>,
     pub(crate) continuations: bool,
     pub(crate) result_count: usize,
+    pub(crate) system_runtime: bool,
+    pub(crate) admitted: bool,
 }
 
 pub(crate) fn compilation_config(entrypoint: &str, limits: ResourceLimits) -> CompilationConfig {
@@ -48,6 +50,135 @@ pub(crate) fn compilation_config(entrypoint: &str, limits: ResourceLimits) -> Co
 }
 
 impl RwasmProgram {
+    /// Lower an already admitted chain module, authenticated by its canonical bytecode hash.
+    ///
+    /// The caller must establish chain admission independently. Hash/encoding checks do not
+    /// validate arbitrary handwritten rWasm. This uses the contract ABI (no Wasm arguments or
+    /// results), preserves the existing initializer and fuel instructions, and enables conditional
+    /// `_exec` responses. A composition verifier must authenticate those external responses.
+    pub fn from_admitted_rwasm(
+        raw: &[u8],
+        expected_hash: [u8; 32],
+        context: crate::FluentContext,
+        limits: ResourceLimits,
+        calls: Vec<crate::FrameCall>,
+    ) -> Result<Self> {
+        limits.validate()?;
+        context.validate()?;
+        ensure!(
+            raw.len() <= fluentbase_types::RWASM_MAX_CODE_SIZE,
+            "admitted bytecode exceeds chain limit"
+        );
+        ensure!(
+            crate::syscall::keccak256(raw) == expected_hash,
+            "admitted bytecode hash mismatch"
+        );
+        let (inner, used): (rwasm::RwasmModuleInner, usize) =
+            fluentbase_types::bincode::decode_from_slice(
+                raw,
+                fluentbase_types::bincode::config::legacy().with_limit::<{ 192 * 1024 * 1024 }>(),
+            )
+            .context("admitted bytecode encoding")?;
+        ensure!(used == raw.len(), "trailing admitted bytecode");
+        let module: RwasmModule = inner.into();
+        ensure!(
+            module.code_section.len() <= limits.max_compiled_instructions as usize,
+            "admitted code exceeds instruction limit"
+        );
+        ensure!(
+            (module.source_pc as usize) < module.code_section.len(),
+            "invalid admitted entrypoint"
+        );
+        for (pc, opcode) in module.code_section.iter().enumerate() {
+            ensure!(
+                supported(*opcode)
+                    || matches!(opcode, Opcode::Call(id) | Opcode::ReturnCall(id) if crate::syscall::import_linker_for_profile(true, true).resolve_by_func_idx(*id).is_some()),
+                "unsupported admitted opcode at {pc}: {opcode:?}"
+            );
+            ensure!(
+                !matches!(
+                    opcode,
+                    Opcode::Trap(
+                        rwasm::TrapCode::InterruptionCalled | rwasm::TrapCode::ExecutionHalted
+                    )
+                ),
+                "raw host trap in admitted bytecode"
+            );
+        }
+        let options = CompilerOptions::default();
+        let mut hash = Sha256::new();
+        hash.update(b"rwasm-openvm/admitted-contract/v2\0");
+        hash.update(expected_hash);
+        hash.update(options.identity());
+        hash.update(limits.statement_bytes());
+        hash.update(RUNTIME_REVISION.as_bytes());
+        hash.update(crate::syscall::FLUENTBASE_REVISION.as_bytes());
+        let mut layout = MemoryLayout::new(&module, limits)?;
+        layout.add_fluent()?;
+        layout.add_exec()?;
+        Ok(Self {
+            module,
+            options,
+            can_write_output: true,
+            wasm: Vec::new(),
+            entrypoint: "main".into(),
+            input_count: 0,
+            code_hash: hash.finalize().into(),
+            memory: None,
+            general: true,
+            limits,
+            layout,
+            fluent: Some(context),
+            exec: Some(calls),
+            continuations: false,
+            result_count: 0,
+            system_runtime: false,
+            admitted: true,
+        })
+    }
+
+    /// Rebuilds the selected self-metered system runtime from its authenticated Wasm hint.
+    /// Address routing and runtime admission belong to the STF, independently of this compiler.
+    pub(crate) fn from_system_runtime(
+        module: &RwasmModule,
+        expected_hash: [u8; 32],
+        context: crate::FluentContext,
+        limits: ResourceLimits,
+    ) -> Result<Self> {
+        ensure!(
+            crate::syscall::keccak256(&module.serialize()) == expected_hash,
+            "system runtime hash mismatch"
+        );
+        let config = CompilationConfig::default()
+            .with_allow_malformed_entrypoint_func_type(true)
+            .with_consume_fuel(false)
+            .with_builtins_consume_fuel(false)
+            .with_consume_fuel_for_bulk_ops(false)
+            .with_consume_fuel_for_params_and_locals(false)
+            .with_max_allowed_memory_pages(limits.max_memory_pages)
+            .with_state_router(rwasm::StateRouterConfig {
+                states: Box::new([
+                    ("deploy".into(), fluentbase_types::STATE_DEPLOY),
+                    ("main".into(), fluentbase_types::STATE_MAIN),
+                ]),
+                opcode: Some(Opcode::Call(fluentbase_types::SysFuncIdx::STATE as u32)),
+            })
+            .with_import_linker(fluentbase_types::import_linker_v1_preview());
+        let (compiled, _) = RwasmModule::compile(config, &module.hint_section)?;
+        let raw = compiled.serialize();
+        let hash = crate::syscall::keccak256(&raw);
+        let mut program = Self::from_admitted_rwasm(&raw, hash, context, limits, vec![])?;
+        let mut identity = Sha256::new();
+        identity.update(b"rwasm-openvm/self-metered-system/v2\0");
+        identity.update(expected_hash);
+        identity.update(program.code_hash);
+        program.code_hash = identity.finalize().into();
+        program.input_count = 2;
+        program.result_count = 1;
+        program.system_runtime = true;
+        Ok(program)
+    }
+
     /// Lower this validated invocation to an OpenVM executable, without running the guest.
     ///
     /// This supports SDK execution and recursive compression of standalone rWasm programs.
@@ -438,6 +569,8 @@ impl RwasmProgram {
             entrypoint: entrypoint.into(),
             code_hash: hash.finalize().into(),
             result_count: signature.results().len(),
+            system_runtime: false,
+            admitted: false,
             fluent,
             exec,
             continuations,

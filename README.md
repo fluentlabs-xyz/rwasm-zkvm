@@ -23,13 +23,13 @@ run as native proved instructions, without a guest rWasm interpreter.
 
 ## Quick start
 
-Requires Rust **1.93.1**, Python 3 and a C/C++ build environment with Clang and
+Requires Rust **1.96.0**, Python 3 and a C/C++ build environment with Clang and
 pkg-config. On Linux, install `clang libclang-dev pkg-config`. The first build
 fetches pinned dependencies; normal proving needs no GPU, API key or external prover.
 
 ```sh
-rustup toolchain install 1.93.1 --profile minimal --component clippy --component rustfmt
-rustup target add wasm32-unknown-unknown --toolchain 1.93.1
+rustup toolchain install 1.96.0 --profile minimal --component clippy --component rustfmt
+rustup target add wasm32-unknown-unknown --toolchain 1.96.0
 make demo
 ```
 

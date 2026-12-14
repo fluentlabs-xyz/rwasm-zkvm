@@ -5,6 +5,9 @@ edition.workspace = true
 publish.workspace = true
 
 [dependencies]
+fluentbase-runtime.workspace = true
+fluentbase-types.workspace = true
+rwasm.workspace = true
 anyhow.workspace = true
 rwasm-openvm.workspace = true
 rwasm-stf-types.workspace = true

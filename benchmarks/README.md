@@ -1,5 +1,7 @@
 # Benchmarks
 
+The [full Fluent STF benchmark](fluent-stf/README.md) runs the production core STF on offline block fixtures, with native application interruption/resume and real compressed OpenVM proofs. It uses the same blocks as the separate native/SP1 suite.
+
 `make bench-app` compares the same chess application through four compilation paths:
 
 | Backend | Guest path | Integration |
@@ -66,7 +68,7 @@ make bench-opt BENCH_THREADS=8 BENCH_ARGS="--output artifacts/register-ir-compar
 ```
 
 Fuel is enabled by default. `--no-fuel` removes instrumentation; it is not an
-unlimited-fuel setting. Precomputed initialization is eligible only without fuel;
+unlimited-fuel setting. Source-Wasm precomputed initialization is eligible only without fuel;
 the other optimizations also apply to metered programs. The separate proved
 execution budget remains active. See [optimization details](../docs/architecture/optimizations.md).
 

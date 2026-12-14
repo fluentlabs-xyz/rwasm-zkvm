@@ -1,6 +1,6 @@
 # Development
 
-Use Rust 1.93.1, rustfmt, Clippy and the `wasm32-unknown-unknown` target. Linux
+Use Rust 1.96.0, rustfmt, Clippy and the `wasm32-unknown-unknown` target. Linux
 builds also need Clang, libclang development files and pkg-config.
 
 ## Workspace

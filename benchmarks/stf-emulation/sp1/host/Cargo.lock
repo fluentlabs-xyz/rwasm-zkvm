@@ -2068,8 +2068,8 @@ checksum = "0ce7134b9999ecaf8bcd65542e436736ef32ddca1b3e06094cb6ec5755203b80"
 
 [[package]]
 name = "fluentbase-codec"
-version = "1.6.0-rc.1"
-source = "git+https://github.com/fluentlabs-xyz/fluentbase.git?rev=2a0687b2a5ea09a086e9e04d910b8425174630ab#2a0687b2a5ea09a086e9e04d910b8425174630ab"
+version = "1.5.2"
+source = "git+https://github.com/fluentlabs-xyz/fluentbase.git?rev=5f1012a7294f73b5b290e0fa92046e99c00906fe#5f1012a7294f73b5b290e0fa92046e99c00906fe"
 dependencies = [
  "alloy-primitives",
  "byteorder",
@@ -2081,8 +2081,8 @@ dependencies = [
 
 [[package]]
 name = "fluentbase-codec-derive"
-version = "1.6.0-rc.1"
-source = "git+https://github.com/fluentlabs-xyz/fluentbase.git?rev=2a0687b2a5ea09a086e9e04d910b8425174630ab#2a0687b2a5ea09a086e9e04d910b8425174630ab"
+version = "1.5.2"
+source = "git+https://github.com/fluentlabs-xyz/fluentbase.git?rev=5f1012a7294f73b5b290e0fa92046e99c00906fe#5f1012a7294f73b5b290e0fa92046e99c00906fe"
 dependencies = [
  "convert_case 0.6.0",
  "crypto-hashes",
@@ -2094,25 +2094,25 @@ dependencies = [
 
 [[package]]
 name = "fluentbase-crypto"
-version = "1.6.0-rc.1"
-source = "git+https://github.com/fluentlabs-xyz/fluentbase.git?rev=2a0687b2a5ea09a086e9e04d910b8425174630ab#2a0687b2a5ea09a086e9e04d910b8425174630ab"
+version = "1.5.2"
+source = "git+https://github.com/fluentlabs-xyz/fluentbase.git?rev=5f1012a7294f73b5b290e0fa92046e99c00906fe#5f1012a7294f73b5b290e0fa92046e99c00906fe"
 dependencies = [
  "bytemuck",
  "cfg-if",
  "elliptic-curve",
  "fluentbase-runtime",
- "fluentbase-types",
+ "fluentbase-types 1.5.2",
  "tiny-keccak",
 ]
 
 [[package]]
 name = "fluentbase-runtime"
-version = "1.6.0-rc.1"
-source = "git+https://github.com/fluentlabs-xyz/fluentbase.git?rev=2a0687b2a5ea09a086e9e04d910b8425174630ab#2a0687b2a5ea09a086e9e04d910b8425174630ab"
+version = "1.5.2"
+source = "git+https://github.com/fluentlabs-xyz/fluentbase.git?rev=5f1012a7294f73b5b290e0fa92046e99c00906fe#5f1012a7294f73b5b290e0fa92046e99c00906fe"
 dependencies = [
  "blake3",
  "bytemuck",
- "fluentbase-types",
+ "fluentbase-types 1.5.2",
  "k256",
  "metrics",
  "num",
@@ -2128,8 +2128,8 @@ dependencies = [
 
 [[package]]
 name = "fluentbase-sdk"
-version = "1.6.0-rc.1"
-source = "git+https://github.com/fluentlabs-xyz/fluentbase.git?rev=2a0687b2a5ea09a086e9e04d910b8425174630ab#2a0687b2a5ea09a086e9e04d910b8425174630ab"
+version = "1.5.2"
+source = "git+https://github.com/fluentlabs-xyz/fluentbase.git?rev=5f1012a7294f73b5b290e0fa92046e99c00906fe#5f1012a7294f73b5b290e0fa92046e99c00906fe"
 dependencies = [
  "alloy-rlp",
  "alloy-sol-types",
@@ -2138,7 +2138,7 @@ dependencies = [
  "fluentbase-codec",
  "fluentbase-crypto",
  "fluentbase-sdk-derive",
- "fluentbase-types",
+ "fluentbase-types 1.5.2",
  "hashbrown 0.16.1",
  "rwasm",
  "spin 0.10.1",
@@ -2146,8 +2146,8 @@ dependencies = [
 
 [[package]]
 name = "fluentbase-sdk-derive"
-version = "1.6.0-rc.1"
-source = "git+https://github.com/fluentlabs-xyz/fluentbase.git?rev=2a0687b2a5ea09a086e9e04d910b8425174630ab#2a0687b2a5ea09a086e9e04d910b8425174630ab"
+version = "1.5.2"
+source = "git+https://github.com/fluentlabs-xyz/fluentbase.git?rev=5f1012a7294f73b5b290e0fa92046e99c00906fe#5f1012a7294f73b5b290e0fa92046e99c00906fe"
 dependencies = [
  "alloy-sol-macro-input",
  "crypto-hashes",
@@ -2160,8 +2160,8 @@ dependencies = [
 
 [[package]]
 name = "fluentbase-sdk-derive-core"
-version = "1.6.0-rc.1"
-source = "git+https://github.com/fluentlabs-xyz/fluentbase.git?rev=2a0687b2a5ea09a086e9e04d910b8425174630ab#2a0687b2a5ea09a086e9e04d910b8425174630ab"
+version = "1.5.2"
+source = "git+https://github.com/fluentlabs-xyz/fluentbase.git?rev=5f1012a7294f73b5b290e0fa92046e99c00906fe#5f1012a7294f73b5b290e0fa92046e99c00906fe"
 dependencies = [
  "alloy-sol-macro-input",
  "anyhow",
@@ -2179,6 +2179,21 @@ dependencies = [
  "syn-solidity",
  "thiserror 2.0.21",
  "tracing",
+]
+
+[[package]]
+name = "fluentbase-types"
+version = "1.5.2"
+source = "git+https://github.com/fluentlabs-xyz/fluentbase.git?rev=5f1012a7294f73b5b290e0fa92046e99c00906fe#5f1012a7294f73b5b290e0fa92046e99c00906fe"
+dependencies = [
+ "alloy-primitives",
+ "bincode 2.0.1",
+ "byteorder",
+ "hashbrown 0.16.1",
+ "paste",
+ "rwasm",
+ "serde",
+ "strum_macros 0.27.2",
 ]
 
 [[package]]
@@ -5929,7 +5944,7 @@ checksum = "a2eb9349b6444b326872e140eb1cf5e7c522154d69e7a0ffb0fb81c06b37543f"
 name = "stf-emulation"
 version = "0.1.0"
 dependencies = [
- "fluentbase-types",
+ "fluentbase-types 1.6.0-rc.1",
  "rwasm",
  "rwasm-stf-types",
  "serde",

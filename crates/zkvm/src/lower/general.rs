@@ -36,8 +36,8 @@ mod uint;
 
 const SP: u32 = 4;
 const RP: u32 = 8;
-const FUEL_LO: u32 = 12;
-const FUEL_HI: u32 = 16;
+pub(crate) const FUEL_LO: u32 = 12;
+pub(crate) const FUEL_HI: u32 = 16;
 /// Remaining execution budget as a signed word; negative once the budget is exceeded.
 pub(crate) const STEPS: u32 = 20;
 /// Constant bounds of the operand stack, kept in registers so each check is one branch.
@@ -693,7 +693,7 @@ pub(crate) fn lower_placed(
     if let Some(p) = placement {
         g.l.constant(super::UNIFIED_BASE, p.memory)?;
     }
-    let initial = initialization::evaluate(program);
+    let initial = initialization::evaluate(program, fuel_limit);
     // Everything that depends on the invocation is committed initial memory. The instructions
     // emitted below depend on the module, its entrypoint and the resource policy alone.
     g.l.invocation(
@@ -806,6 +806,14 @@ pub(crate) fn lower_placed(
     if program.options.fuel_metering {
         g.l.memory_instruction(Mem::LOADW, FUEL_LO, 0, FUEL_LIMIT_LO);
         g.l.memory_instruction(Mem::LOADW, FUEL_HI, 0, FUEL_LIMIT_HI);
+    }
+    if let Some(image) = &initial {
+        if image.fuel != 0 {
+            let lo = g.tmp(Some(image.fuel as u32))?;
+            let hi = g.tmp(Some((image.fuel >> 32) as u32))?;
+            g.charge64(lo, hi)?;
+            g.l.scratch.clear();
+        }
     }
     let enter = initial.as_ref().map(|_| g.l.branch(Branch::BEQ, 0, 0));
     let leaders = cache::leaders(program);
@@ -1170,6 +1178,7 @@ pub(crate) fn lower_placed(
         peak_stack_slots: STACK_SLOTS,
     };
     Ok(LoweredProgram {
+        reentry_pc: Some(g.l.exe.program.pc_base + initialized as u32 * 4),
         exec_yields: g.exec_yields,
         exe: g.l.exe,
         stats,

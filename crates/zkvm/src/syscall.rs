@@ -12,7 +12,7 @@ use crate::ExecutionOutcome;
 pub(crate) mod crypto_params;
 pub(crate) mod crypto_reference;
 
-pub const FLUENTBASE_REVISION: &str = "2a0687b2a5ea09a086e9e04d910b8425174630ab";
+pub const FLUENTBASE_REVISION: &str = "5f1012a7294f73b5b290e0fa92046e99c00906fe";
 pub(crate) const ABI: &[u8] = b"fluentbase_v1preview/openvm/metered-sdk/fresh-frame/v2\0";
 pub(crate) const PUBLIC_VALUES: usize = 64;
 pub(crate) const MAX_IO_BYTES: usize = 16 * 1024 * 1024;

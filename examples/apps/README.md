@@ -17,7 +17,7 @@ SDK dependencies and Shakmaty are pinned to exact Git revisions. The build reads
 the context-header size from the pinned SDK source and records the guest source,
 manifest, lockfile and Wasm hashes in `build.json`.
 
-Install Rust 1.93.1 and its `wasm32-unknown-unknown` target, then run from this folder:
+Install Rust 1.96.0 and its `wasm32-unknown-unknown` target, then run from this folder:
 
 ```sh
 make build       # build the host runner, zkVM CLI and three guest binaries

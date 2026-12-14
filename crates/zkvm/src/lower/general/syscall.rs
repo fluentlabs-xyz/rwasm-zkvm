@@ -147,8 +147,13 @@ impl General {
                 self.push(value)?;
             }
             FUEL => {
-                self.push(FUEL_LO)?;
-                self.push(FUEL_HI)?;
+                if program.system_runtime {
+                    self.constant_push(u32::MAX)?;
+                    self.constant_push(u32::MAX)?;
+                } else {
+                    self.push(FUEL_LO)?;
+                    self.push(FUEL_HI)?;
+                }
             }
             CHARGE_FUEL => {
                 let hi = self.pop()?;

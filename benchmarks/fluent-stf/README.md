@@ -1,0 +1,49 @@
+# Full Fluent block STF
+
+Runs the production core STF on the same offline blocks as the native/SP1 fixture suite. The root executes transaction recovery, REVM, receipts, gas accounting and trie updates. Application frames execute as native lowered OpenVM instructions. `_exec` suspends an application and returns its request to the root; root-only `_resume` continues its preserved memory and registers. Root and applications share one OpenVM executable and continuation chain.
+
+This is separate from the small storage-kernel benchmarks. It does not add an OpenVM backend to the production STF repository.
+
+## Setup and commands
+
+Required sibling checkout: `../fluent-stf-sp1` at `634ae0269e747e3708afbc98710bd7a4531fc97b`. This local fixture-suite commit must be available; the runner never substitutes different fixtures. Rust 1.96.0 (the integrated Fluentbase revision requires at least 1.95), the pinned OpenVM `nightly-2026-02-28` guest toolchain, build-std sources and the production STF's cached mainnet/testnet genesis files are required. Cargo offline mode also requires the locked dependencies to be cached.
+
+`run.py` prepares an ignored Fluentbase source checkout at PR #584 commit `5f1012a7294f73b5b290e0fa92046e99c00906fe`. It verifies both source revisions before building. Keep that checkout clean. The root workspace, standalone host and RV32 guest have separate committed lockfiles. OpenVM stays pinned to `05f3b73e7294fbb6d38155abafc98f1fe2bcfb73`.
+
+From the repository root:
+
+```sh
+python3 benchmarks/fluent-stf/run.py --samples 3 --threads 8 --output artifacts/fluent-stf/cpu
+python3 benchmarks/fluent-stf/run-proofs.py --samples 3 --threads 8 --output artifacts/fluent-stf/proofs
+RUSTC_WRAPPER= cargo +stable test --release --locked -p rwasm-stf --test native_runtime
+RUSTC_WRAPPER= CARGO_TARGET_DIR="$PWD/target" cargo +stable test --release --locked --manifest-path benchmarks/fluent-stf/host/Cargo.toml --lib
+```
+
+Output directories must be new. The proof runner executes all eight fixtures three times, then proves empty, transfer-10, nested-abc and rwasm-storage once each, with independent verification processes. `--proof-cases` selects a different set, including transfer-1/100 and the EVM storage cases if desired. `--phase execute` and `--phase prove` allow the two stages in one output directory. Execution samples generate no proofs. Proving is CPU only, with eight Rayon threads by default.
+
+For an already built guest:
+
+```sh
+RAYON_NUM_THREADS=8 target/release/prove-native-stf prove ../fluent-stf-sp1/fixtures/stf/nested-abc artifacts/fluent-stf/nested
+RAYON_NUM_THREADS=8 target/release/prove-native-stf verify ../fluent-stf-sp1/fixtures/stf/nested-abc artifacts/fluent-stf/nested
+```
+
+## Integration and verification
+
+`crates/stf/src/runtime.rs` implements PR #584's `RuntimeExecutor` using native frames. The fixture STF still uses REVM v107 and the older Fluentbase facade; `runtime/` adapts its existing entry points to the new executor interface. It preserves the canonical interpreter outside the explicitly selected native scope. The proof guest selects `native-exec` and has no interpreter fallback. This does not migrate production REVM to v120 or replace its resolver with `JournalCodePreimages`.
+
+The host first executes the STF to discover a transcript. That transcript and module preimages are untrusted witness data. Verification does not replay the STF or the apps. It reconstructs the linked executable from the approved root ELF and admitted code, checks the consuming continuation ledger and derives the expected executable commitment. The proof constrains every real root request digest, native interruption's hash/input/state/fuel, live-memory read, result, fuel accounting and resume. Missing, changed, additional or reordered operations cannot be accepted by supplying a different transcript alone.
+
+The public statement is SHA-256 of the existing 128-byte core-STF public prefix. The fixture's expected header/state/receipts/gas and prefix are also checked in host discovery. This scope excludes DA/KZG verification and Nitro attestation, matching the offline SP1 core-STF suite.
+
+The root ELF reserves 192 MiB of application arena and 256 bytes of bridge state in BSS, before the root allocator's `_end`. Compiler-derived bounds isolate application memories and private frame data. The loader omits implicit BSS zeroes; file-backed ELF bytes and the heap boundary are preserved. Supported deterministic initializers may be evaluated during authenticated executable construction; insufficient fuel retains the original proved initialization path. This specialization is confined to the admitted-module profile.
+
+Keccak uses the pinned OpenVM Keccak circuit. `crypto/` contains two small upstream RustCrypto permutation crates because dependencies use both SHA3 API generations. Only the zkVM full 24-round permutation dispatch changes; digest encoding, padding and streaming remain upstream. See [the patch record](crypto/NOTICE.md). Transaction ECDSA recovery currently uses software k256: the pinned OpenVM k256 fork lacks the `FieldElement` API required by the existing `sp1-curves` dependency. These rows therefore do not measure an ECC-accelerated OpenVM root.
+
+## Bounds and unsupported cases
+
+The benchmark profile supports these eight fixtures; it is not complete production network support. Application code must already have chain admission. Hash and bytecode decoding do not establish Wasm validation by themselves. Privileged system Wasm hints must come from the approved chain runtime policy.
+
+Discovery is bounded to 64 MiB, 4,096 bridge operations and 64 modules. Each preimage is bounded by the chain's 12 MiB limit, bridge I/O by 2 MiB, native program length by 2^22 instructions, and live application placement by the reserved arena. Decode limits apply before vector allocation. Ordinary contract traps/refunds, privileged deployment and engine-metered precompiles are rejected by the full-proof linker. Normal system-runtime reverts and the nested fixture's rollback are supported. The CPU adapter supports additional trap outcomes, which must not be confused with full-proof coverage.
+
+Proving uses the pinned SDK's 100-bit application parameter profile, maximum trace height 22, sparse initial memory, native Keccak and compressed recursive proofs. Proving timings exclude discovery, ELF/link preparation, key generation and independent verification; all those measurements are recorded separately. Existing SP1 measurements use their own circuit/parameter profile. Comparisons are end-to-end implementation measurements, not isolated measurements of context-switch cost or matched security parameters.

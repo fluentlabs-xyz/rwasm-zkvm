@@ -26,7 +26,8 @@ pub use exec::{
 };
 
 pub use frame::{
-    ConditionalFrame, FrameProver, NativeFrame, NativeFrameEvent, UnifiedFrameProgram,
+    ConditionalFrame, FrameProver, NativeBridgeLayout, NativeFrame, NativeFrameEvent,
+    UnifiedFrameProgram,
 };
 
 pub use continuation::{

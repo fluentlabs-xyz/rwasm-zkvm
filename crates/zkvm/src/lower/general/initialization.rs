@@ -5,6 +5,7 @@ use super::*;
 #[derive(Default)]
 pub(super) struct Image {
     pub steps: u32,
+    pub fuel: u64,
     memory: Vec<u8>,
     globals: BTreeMap<u32, u32>,
     tables: BTreeMap<u16, Vec<u32>>,
@@ -12,8 +13,12 @@ pub(super) struct Image {
     element_drops: BTreeMap<u32, bool>,
 }
 
-pub(super) fn evaluate(program: &RwasmProgram) -> Option<Image> {
-    if program.options.fuel_metering || !program.options.preinitialize {
+pub(super) fn evaluate(program: &RwasmProgram, fuel_limit: u64) -> Option<Image> {
+    // Source-Wasm profiles keep their invocation-independent instruction image. Admitted
+    // chain modules may specialize a successful, input-independent initializer for the
+    // authenticated invocation budget. Low-fuel or trapping initializers retain the original
+    // proved path, including partial memory and exact fuel on failure.
+    if (program.options.fuel_metering && !program.admitted) || !program.options.preinitialize {
         return None;
     }
     let mut image = Image::default();
@@ -27,6 +32,12 @@ pub(super) fn evaluate(program: &RwasmProgram) -> Option<Image> {
         image.steps += 1;
         pc += 1;
         match op {
+            Opcode::ConsumeFuel(cost) => {
+                image.fuel = image.fuel.checked_add(u64::from(cost))?;
+            }
+            Opcode::ConsumeFuelStack => {
+                image.fuel = image.fuel.checked_add(u64::from(stack.pop()?))?;
+            }
             Opcode::StackCheck(n) => {
                 if stack.len().checked_add(n as usize)? > STACK_SLOTS {
                     return None;
@@ -141,7 +152,11 @@ pub(super) fn evaluate(program: &RwasmProgram) -> Option<Image> {
                     .get_mut(dst..dst.checked_add(count)?)?
                     .copy_from_slice(data);
             }
-            Opcode::Return if stack.is_empty() => return Some(image),
+            Opcode::Return if stack.is_empty() => {
+                return (image.fuel <= fuel_limit
+                    && image.steps <= program.limits.max_execution_steps)
+                    .then_some(image);
+            }
             _ => return None,
         }
         if stack.len() > STACK_SLOTS {

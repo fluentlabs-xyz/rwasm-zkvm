@@ -1,0 +1,20 @@
+//! Full Fluent core STF. Native app execution is supplied only by the approved linked bridge.
+openvm::entry!(main);
+#[path = "../../../../../fluent-stf-sp1/benchmarks/stf/shared.rs"]
+mod shared;
+// This zero-initialized ELF BSS reservation is outside the root's allocator: `_end` and
+// hence the heap start follow it. Lowered Wasm memories occupy only this private arena.
+#[no_mangle]
+#[used]
+pub static mut FLUENT_NATIVE_ARENA: [u8; fluent_native_abi::ROOT_STATE_BYTES
+    + fluent_native_abi::APP_ARENA_BYTES] =
+    [0; fluent_native_abi::ROOT_STATE_BYTES + fluent_native_abi::APP_ARENA_BYTES];
+fn main() {
+    core::hint::black_box(core::ptr::addr_of_mut!(FLUENT_NATIVE_ARENA));
+    let bytes: Vec<u8> = openvm::io::read();
+    let input = shared::decode(&bytes).expect("invalid Fluent block encoding");
+    let (header, bridge) = shared::execute(input).expect("invalid Fluent block");
+    let values = shared::public_values(&header, &bridge);
+    use sha2::{Digest, Sha256};
+    openvm::io::reveal_bytes32(Sha256::digest(values).into());
+}

@@ -41,8 +41,8 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y clang libclang-dev pkg-config
-          rustup toolchain install 1.93.1 --profile minimal --component clippy --component rustfmt
-          rustup target add wasm32-unknown-unknown --toolchain 1.93.1
+          rustup toolchain install 1.96.0 --profile minimal --component clippy --component rustfmt
+          rustup target add wasm32-unknown-unknown --toolchain 1.96.0
       - name: Build, lint and format
         run: make check
       - name: Differential fuzz and execution-only tests
@@ -78,8 +78,8 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y clang libclang-dev pkg-config
-          rustup toolchain install 1.93.1 --profile minimal --component clippy --component rustfmt
-          rustup target add wasm32-unknown-unknown --toolchain 1.93.1
+          rustup toolchain install 1.96.0 --profile minimal --component clippy --component rustfmt
+          rustup target add wasm32-unknown-unknown --toolchain 1.96.0
       - name: Proof tests (${{ matrix.group }})
         run: make test-proofs GROUP=${{ matrix.group }}
       - name: Save e2e reports and receipts
@@ -106,8 +106,8 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y clang libclang-dev pkg-config
-          rustup toolchain install 1.93.1 --profile minimal --component clippy --component rustfmt
-          rustup target add wasm32-unknown-unknown --toolchain 1.93.1
+          rustup toolchain install 1.96.0 --profile minimal --component clippy --component rustfmt
+          rustup target add wasm32-unknown-unknown --toolchain 1.96.0
       - name: Full upstream proof suite
         run: make e2e-full
       - name: Save e2e reports and receipts

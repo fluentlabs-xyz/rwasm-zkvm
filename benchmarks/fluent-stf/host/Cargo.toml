@@ -1,0 +1,65 @@
+[package]
+name = "fluent-openvm-stf-bench"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+default-run = "fluent-openvm-stf-bench"
+
+[workspace]
+resolver = "2"
+
+[dependencies]
+rwasm-openvm = { path = "../../../crates/zkvm" }
+elf = "=0.7.4"
+openvm-circuit = { git = "https://github.com/openvm-org/openvm.git", rev = "05f3b73e7294fbb6d38155abafc98f1fe2bcfb73", default-features = false, features = ["parallel"] }
+openvm-instructions = { git = "https://github.com/openvm-org/openvm.git", rev = "05f3b73e7294fbb6d38155abafc98f1fe2bcfb73", default-features = false }
+openvm-sdk = { git = "https://github.com/openvm-org/openvm.git", rev = "05f3b73e7294fbb6d38155abafc98f1fe2bcfb73", default-features = false, features = ["parallel"] }
+openvm-sdk-config = { git = "https://github.com/openvm-org/openvm.git", rev = "05f3b73e7294fbb6d38155abafc98f1fe2bcfb73", default-features = false }
+openvm-stark-backend = { git = "https://github.com/openvm-org/stark-backend.git", tag = "v2.1.0", default-features = false, features = ["parallel"] }
+openvm-stark-sdk = { git = "https://github.com/openvm-org/stark-backend.git", tag = "v2.1.0", default-features = false, features = ["cpu-backend", "parallel"] }
+openvm-rv32im-transpiler = { git = "https://github.com/openvm-org/openvm.git", rev = "05f3b73e7294fbb6d38155abafc98f1fe2bcfb73", default-features = false }
+openvm-verify-stark-host = { git = "https://github.com/openvm-org/openvm.git", rev = "05f3b73e7294fbb6d38155abafc98f1fe2bcfb73", default-features = false }
+serde = { version = "1", features = ["derive"] }
+fluentbase-types = { path = "../../../artifacts/fluent-stf/fluentbase/crates/types", features = ["std"] }
+rwasm = { git = "https://github.com/fluentlabs-xyz/rwasm.git", rev = "70629413bb4c155945d1010194a24e42c78db7c4", default-features = false, features = ["std"] }
+openvm-build = { git = "https://github.com/openvm-org/openvm.git", rev = "05f3b73e7294fbb6d38155abafc98f1fe2bcfb73" }
+fluent-native-abi = { path = "../abi" }
+postcard = { version = "1.1", features = ["alloc"] }
+sha2 = "0.10"
+anyhow = "1"
+serde_json = "1"
+hex = "0.4"
+fluent-stf-benchmarks = { path = "../../../../fluent-stf-sp1/benchmarks/stf" }
+rwasm-stf = { path = "../../../crates/stf" }
+fluentbase-runtime = { path = "../runtime" }
+
+[patch.crates-io]
+rwasm = { git = "https://github.com/fluentlabs-xyz/rwasm.git", rev = "70629413bb4c155945d1010194a24e42c78db7c4" }
+# revm patches
+revm = { git = "https://github.com/fluentlabs-xyz/revm-rwasm.git", branch = "v107-patched" }
+revm-bytecode = { git = "https://github.com/fluentlabs-xyz/revm-rwasm.git", branch = "v107-patched" }
+revm-database = { git = "https://github.com/fluentlabs-xyz/revm-rwasm.git", branch = "v107-patched" }
+revm-state = { package = "revm-state", git = "https://github.com/fluentlabs-xyz/revm-rwasm.git", branch = "v107-patched" }
+revm-primitives = { git = "https://github.com/fluentlabs-xyz/revm-rwasm.git", branch = "v107-patched" }
+revm-interpreter = { git = "https://github.com/fluentlabs-xyz/revm-rwasm.git", branch = "v107-patched" }
+revm-inspector = { git = "https://github.com/fluentlabs-xyz/revm-rwasm.git", branch = "v107-patched" }
+revm-context = { git = "https://github.com/fluentlabs-xyz/revm-rwasm.git", branch = "v107-patched" }
+revm-context-interface = { git = "https://github.com/fluentlabs-xyz/revm-rwasm.git", branch = "v107-patched" }
+revm-database-interface = { git = "https://github.com/fluentlabs-xyz/revm-rwasm.git", branch = "v107-patched" }
+
+# reth codecs (rwasm/ownable Bytecode variants — required for build AND on-disk datadir compat)
+reth-codecs = { git = "https://github.com/fluentlabs-xyz/reth-core-rwasm", branch = "v0.3.1-patched" }
+reth-primitives-traits = { git = "https://github.com/fluentlabs-xyz/reth-core-rwasm", branch = "v0.3.1-patched" }
+
+[patch."https://github.com/openvm-org/openvm.git"]
+openvm-circuit = { path = "../../../vendor/openvm-circuit" }
+
+[patch."https://github.com/fluentlabs-xyz/fluentbase"]
+fluentbase-runtime = { path = "../runtime" }
+fluentbase-types = { path = "../../../artifacts/fluent-stf/fluentbase/crates/types" }
+fluentbase-sdk = { path = "../../../artifacts/fluent-stf/fluentbase/crates/sdk" }
+
+
+[dev-dependencies]
+wat = "1"

@@ -148,7 +148,7 @@ else:
                 "statement": "same public framed input, SDK header length and successful empty application output; code authenticated by each backend",
                 "fuel_policy": "OpenVM enforces 100000000 rWasm fuel; native Rust OpenVM/SP1 and powdr-wasm have no rWasm fuel instrumentation"}
     metadata["guest_compilers"] = {
-        "wasm":"Rust 1.93.1, wasm32-unknown-unknown",
+        "wasm":"Rust 1.96.0, wasm32-unknown-unknown",
         "openvm_native":"nightly-2026-02-28, riscv32im-risc0-zkvm-elf, openvm-build v2.1.0",
         "sp1_native":"Succinct toolchain rustc 1.93.0-dev, SP1 v5.2.4 build helper",
         "powdr_wasm":"Rust 1.93.1, wasm32-unknown-unknown"}

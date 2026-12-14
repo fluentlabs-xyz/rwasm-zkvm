@@ -43,11 +43,63 @@ pub struct NativeFrame {
     output_control: u32,
     output_capacity: u32,
     transcript_bytes: u32,
+    fuel_limit: u64,
+    reentry_pc: u32,
+    memory_layout: crate::layout::MemoryLayout,
+    limits: crate::ResourceLimits,
+    system_runtime: bool,
     calls: Vec<FrameCall>,
 }
 impl NativeFrame {
     pub fn calls(&self) -> &[FrameCall] {
         &self.calls
+    }
+    /// Invocation fuel, including external charges. Contract traps use the authenticated
+    /// outcome's failure normalization; self-metered systems report explicit charges only.
+    pub fn fuel_consumed(&self) -> Result<u64> {
+        if !self.system_runtime {
+            if let NativeFrameEvent::Complete(outcome) = self.event()? {
+                return Ok(outcome.execution.fuel_consumed);
+            }
+        }
+        let state = self.state()?;
+        let lo = u32::from_le_bytes(read::<4>(state, 1, crate::lower::general::FUEL_LO));
+        let hi = u32::from_le_bytes(read::<4>(state, 1, crate::lower::general::FUEL_HI));
+        self.fuel_limit
+            .checked_sub(u64::from(lo) | (u64::from(hi) << 32))
+            .context("native frame fuel counter increased")
+    }
+    /// The original contract-memory request, for an STF using the existing REVM ABI.
+    pub fn pending_parameters(&self) -> Result<fluentbase_types::SyscallInvocationParams> {
+        let NativeFrameEvent::Call(request) = self.event()? else {
+            anyhow::bail!("frame is not interrupted");
+        };
+        let state = self.state()?;
+        let word = |address| u32::from_le_bytes(read::<4>(state, 2, address));
+        let c = self.layout.control.base;
+        let start = word(c + 12) as usize;
+        Ok(fluentbase_types::SyscallInvocationParams {
+            code_hash: request.code_hash.into(),
+            input: start..start + request.input.len(),
+            fuel_limit: request.fuel_limit,
+            state: request.state,
+            fuel16_ptr: word(c + 20),
+        })
+    }
+    /// Reads a suspended guest's memory with bounds checked before allocation.
+    pub fn memory_read(&self, offset: usize, length: usize) -> Result<Vec<u8>> {
+        let state = self.state()?;
+        let bytes =
+            u32::from_le_bytes(read::<4>(state, 2, crate::lower::memory::MEMORY_BYTES)) as usize;
+        ensure!(
+            offset <= bytes && length <= bytes - offset,
+            "native guest memory out of bounds"
+        );
+        Ok(read_bytes(
+            state,
+            crate::lower::memory::GUEST_MEMORY_BASE + offset as u32,
+            length as u32,
+        ))
     }
     fn state(&self) -> Result<&VmState<F>> {
         self.state.as_ref().context("native frame unavailable")
@@ -102,6 +154,26 @@ pub struct UnifiedFrameProgram {
     pub memory_bytes: u32,
     pub journal_address: u32,
     pub output_address: u32,
+    pub bridge: NativeBridgeLayout,
+}
+/// Compiler-derived addresses for a constrained root/native dispatch linker.
+#[derive(Clone, Debug)]
+pub struct NativeBridgeLayout {
+    pub reentry_pc: u32,
+    pub guest_memory: u32,
+    pub memory_size: u32,
+    pub input_address: u32,
+    pub input_capacity: u32,
+    pub return_address: u32,
+    pub return_capacity: u32,
+    pub output_control: u32,
+    pub exec_control: u32,
+    pub state_address: u32,
+    pub input_length: u32,
+    pub return_length: u32,
+    pub fuel_address: u32,
+    pub unlimited_address: u32,
+    pub register_reset: Vec<(u32, u32)>,
 }
 
 pub struct FrameProver {
@@ -164,29 +236,70 @@ impl FrameProver {
         memory_base: u32,
         code_base: u32,
     ) -> Result<UnifiedFrameProgram> {
-        let mut program = catalog.compile_unified(request, self.limits, calls)?;
-        let mut physical = program.limits;
-        // With no body memory.grow, the compiler-generated initializer is the only grow.
-        // Its declared initial size is known; retain the original semantic/fuel policy.
-        if !program.module.code_section[program.module.source_pc as usize..]
+        let frame = ConditionalFrame {
+            program: catalog.compile_unified(request, self.limits, calls)?,
+            request: request.clone(),
+        };
+        let input_capacity = request.input.len();
+        let return_capacity = frame
+            .program
+            .exec
+            .as_ref()
+            .unwrap()
             .iter()
-            .any(|op| matches!(op, rwasm::Opcode::MemoryGrow))
-        {
-            physical.max_memory_pages =
-                (program.memory.as_ref().map_or(0, Vec::len) / 65536) as u32;
-        }
-        let calls = program.exec.as_ref().unwrap();
-        let tape = encode_calls(calls)?;
-        let context = program.fluent.as_ref().unwrap();
-        let returns = calls
-            .iter()
-            .map(|c| c.outcome.output.len())
+            .map(|call| call.outcome.output.len())
             .max()
             .unwrap_or(0);
+        self.place_frame(
+            &frame,
+            input_capacity,
+            return_capacity,
+            memory_base,
+            code_base,
+        )
+    }
+    /// Places a compiler-derived conditional frame alongside a native root program. Capacities
+    /// must come from the verifier-selected service policy or its authenticated transcript.
+    pub fn place_frame(
+        &self,
+        frame: &ConditionalFrame,
+        input_capacity: usize,
+        return_capacity: usize,
+        memory_base: u32,
+        code_base: u32,
+    ) -> Result<UnifiedFrameProgram> {
+        self.inner.inner.supports(&frame.program)?;
+        let mut program = frame.program.clone();
+        let request = &frame.request;
+        ensure!(
+            input_capacity <= crate::syscall::MAX_IO_BYTES
+                && return_capacity <= crate::syscall::MAX_IO_BYTES,
+            "placed I/O capacity exceeded"
+        );
+        ensure!(
+            request.input.len() <= input_capacity,
+            "placed input capacity too small"
+        );
+        let mut physical = program.limits;
+        if let Some(memory) = program.memory.as_ref() {
+            if !program.module.code_section[program.module.source_pc as usize..]
+                .iter()
+                .any(|op| matches!(op, rwasm::Opcode::MemoryGrow))
+            {
+                physical.max_memory_pages = (memory.len() / 65536) as u32;
+            }
+        }
+        let tape = encode_calls(
+            program
+                .exec
+                .as_ref()
+                .context("missing conditional call tape")?,
+        )?;
+        let context = program.fluent.as_ref().unwrap();
         let mut layout = crate::layout::MemoryLayout::new(&program.module, physical)?;
         layout.add_unified_io(
-            context.input.len(),
-            returns,
+            input_capacity,
+            return_capacity,
             context.max_output_bytes as usize,
             tape.len(),
         )?;
@@ -201,17 +314,48 @@ impl FrameProver {
             "unified frame exceeds native memory capacity"
         );
         let memory_bytes = layout.end;
-        let output_address = memory_base + layout.fluent.as_ref().unwrap().output.base;
+        let f = layout.fluent.as_ref().unwrap();
+        let output_address = memory_base + f.output.base;
+        let mut bridge = NativeBridgeLayout {
+            reentry_pc: 0,
+            guest_memory: memory_base + crate::lower::memory::GUEST_MEMORY_BASE,
+            memory_size: memory_base + crate::lower::memory::MEMORY_BYTES,
+            input_address: memory_base + f.input.base,
+            input_capacity: f.input.bytes,
+            return_address: memory_base + f.return_data.base,
+            return_capacity: f.return_data.bytes,
+            output_control: memory_base + f.control.base,
+            exec_control: memory_base + layout.exec.as_ref().unwrap().control.base,
+            state_address: memory_base + crate::lower::FLUENT_STATE,
+            input_length: memory_base + crate::lower::FLUENT_INPUT_BYTES,
+            return_length: memory_base + crate::lower::FLUENT_RETURN_BYTES,
+            fuel_address: memory_base + crate::lower::FUEL_LIMIT_LO,
+            unlimited_address: memory_base + crate::lower::FUEL_UNLIMITED,
+            register_reset: vec![
+                (4, layout.stack.base),
+                (8, layout.calls.base),
+                (12, request.fuel_limit as u32),
+                (16, (request.fuel_limit >> 32) as u32),
+                (20, program.limits.max_execution_steps),
+                (24, layout.stack.base),
+                (
+                    28,
+                    layout.stack.base + crate::layout::STACK_SLOTS as u32 * 4,
+                ),
+                (124, memory_base),
+            ],
+        };
         program.layout = layout;
         let mut lowered = crate::lower::general::lower_placed(
             &program,
-            &[],
+            &vec![0; program.input_count],
             request.fuel_limit,
             Some(crate::lower::UnifiedPlacement {
                 memory: memory_base,
                 code: code_base,
             }),
         )?;
+        bridge.reentry_pc = lowered.reentry_pc.context("missing placed reentry")?;
         lowered.exe.pc_start = code_base;
         lowered.exe.init_memory = lowered
             .exe
@@ -229,7 +373,130 @@ impl FrameProver {
             memory_bytes,
             journal_address: memory_base + crate::lower::UNIFIED_JOURNAL,
             output_address,
+            bridge,
         })
+    }
+    /// Compiles a raw module already admitted by the STF's chain policy.
+    pub fn compile_admitted(
+        &self,
+        raw: &[u8],
+        request: &StatelessRequest,
+        calls: Vec<FrameCall>,
+    ) -> Result<ConditionalFrame> {
+        let program = RwasmProgram::from_admitted_rwasm(
+            raw,
+            request.code_hash,
+            crate::FluentContext {
+                input: request.input.clone(),
+                return_data: vec![],
+                state: request.state,
+                max_output_bytes: self.limits.max_output_bytes,
+            },
+            self.limits.frame,
+            calls,
+        )?;
+        Ok(ConditionalFrame {
+            program,
+            request: request.clone(),
+        })
+    }
+    /// Native entry for a self-metered, admitted system runtime; no interpreter is used.
+    pub fn compile_system_runtime(
+        &self,
+        module: &rwasm::RwasmModule,
+        request: &StatelessRequest,
+    ) -> Result<ConditionalFrame> {
+        let program = RwasmProgram::from_system_runtime(
+            module,
+            request.code_hash,
+            crate::FluentContext {
+                input: request.input.clone(),
+                return_data: vec![],
+                state: request.state,
+                max_output_bytes: self.limits.max_output_bytes,
+            },
+            self.limits.frame,
+        )?;
+        Ok(ConditionalFrame {
+            program,
+            request: request.clone(),
+        })
+    }
+    /// Re-enter the same trusted system instance, preserving its Wasm heap and globals.
+    /// This is witness execution, not a proof of externally supplied memory changes.
+    pub fn reenter_system_runtime(
+        &self,
+        frame: &mut NativeFrame,
+        context: crate::FluentContext,
+        fuel: u64,
+    ) -> Result<NativeFrameEvent> {
+        ensure!(
+            frame.system_runtime,
+            "native reentry requires a system runtime"
+        );
+        context.validate()?;
+        let mut state = frame
+            .state
+            .take()
+            .context("native system instance missing")?;
+        let f = frame.memory_layout.fluent.as_ref().unwrap();
+        ensure!(
+            context.input.len() <= f.input.bytes as usize
+                && context.return_data.len() <= f.return_data.bytes as usize,
+            "system I/O capacity"
+        );
+        for (base, bytes) in [
+            (f.input.base, &context.input),
+            (f.return_data.base, &context.return_data),
+        ] {
+            for (i, &byte) in bytes.iter().enumerate() {
+                write(&mut state, base + i as u32, [byte]);
+            }
+        }
+        for (address, value) in [
+            (f.control.base, 0),
+            (f.control.base + 4, 0),
+            (crate::lower::FLUENT_STATE, context.state),
+            (crate::lower::FLUENT_INPUT_BYTES, context.input.len() as u32),
+            (
+                crate::lower::FLUENT_RETURN_BYTES,
+                context.return_data.len() as u32,
+            ),
+            (crate::lower::FUEL_LIMIT_LO, fuel as u32),
+            (crate::lower::FUEL_LIMIT_HI, (fuel >> 32) as u32),
+            (crate::lower::FUEL_UNLIMITED, u32::from(fuel == u64::MAX)),
+        ] {
+            write(&mut state, address, value.to_le_bytes());
+        }
+        for (address, value) in [
+            (4, frame.memory_layout.stack.base),
+            (8, frame.memory_layout.calls.base),
+            (crate::lower::general::FUEL_LO, fuel as u32),
+            (crate::lower::general::FUEL_HI, (fuel >> 32) as u32),
+            (
+                crate::lower::general::STEPS,
+                frame.limits.max_execution_steps,
+            ),
+            (24, frame.memory_layout.stack.base),
+            (
+                28,
+                frame.memory_layout.stack.base + crate::layout::STACK_SLOTS as u32 * 4,
+            ),
+        ] {
+            for (i, byte) in value.to_le_bytes().into_iter().enumerate() {
+                unsafe {
+                    state.memory.write(1, address + i as u32, [byte]);
+                }
+            }
+        }
+        state.set_pc(frame.reentry_pc);
+        frame.fuel_limit = fuel;
+        let vm = self.inner.inner.vm.as_ref().context("prover unavailable")?;
+        frame.state = Some(
+            vm.interpreter(&frame.exe)?
+                .execute_from_state(state, None)?,
+        );
+        frame.event()
     }
     pub fn config(&self) -> Rv32ImConfig {
         self.config.clone()
@@ -248,7 +515,11 @@ impl FrameProver {
             frame.program.exec.as_ref().is_some_and(Vec::is_empty),
             "discovery starts with an empty call tape"
         );
-        let lowered = lower(&frame.program, &[], frame.request.fuel_limit)?;
+        let lowered = lower(
+            &frame.program,
+            &vec![0; frame.program.input_count],
+            frame.request.fuel_limit,
+        )?;
         let layout = frame
             .program
             .layout
@@ -290,6 +561,11 @@ impl FrameProver {
             output_control: f.control.base,
             output_capacity: frame.program.fluent.as_ref().unwrap().max_output_bytes,
             transcript_bytes: 0,
+            fuel_limit: frame.request.fuel_limit,
+            reentry_pc: lowered.reentry_pc.context("missing native reentry")?,
+            memory_layout: frame.program.layout.clone(),
+            limits: frame.program.limits,
+            system_runtime: frame.program.system_runtime,
             calls: Vec::new(),
         })
     }
@@ -525,6 +801,7 @@ mod tests {
             unreachable!()
         };
         let mut smaller = FrameProver::new(Default::default())?;
+        assert!(smaller.place_frame(&frame, 0, 0, 0, 0).is_err());
         assert!(smaller.prove(&frame, outcome).is_err());
         Ok(())
     }

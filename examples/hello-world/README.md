@@ -11,7 +11,7 @@ pub fn hello_world(mut sdk: impl StatelessAPI) {
 stateless_entrypoint!(hello_world);
 ```
 
-With Rust 1.93.1 and its `wasm32-unknown-unknown` target installed, run from this
+With Rust 1.96.0 and its `wasm32-unknown-unknown` target installed, run from this
 folder:
 
 ```sh
