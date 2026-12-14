@@ -222,6 +222,14 @@ fn configured_policies_are_validated_bound_and_reproduce_canonical_memory_limits
     for altered in [
         ResourceLimits::default(),
         ResourceLimits {
+            max_compiled_instructions: 1 << 22,
+            ..limits
+        },
+        ResourceLimits {
+            max_wasm_bytes: 128 * 1024 * 1024,
+            ..limits
+        },
+        ResourceLimits {
             max_execution_steps: 10001,
             ..limits
         },

@@ -103,7 +103,7 @@ fn main() -> Result<()> {
         .build())?;
     let started = Instant::now();
     let exe = if let Some(program) = &program {
-        std::sync::Arc::new(program.executable(&[], 0)?)
+        std::sync::Arc::new(program.executable_with_native_keccak(&[], 0)?)
     } else {
         cv(sdk.convert_to_exe(link::sparse_elf(&code)?.as_slice()))?
     };
@@ -112,7 +112,7 @@ fn main() -> Result<()> {
     if backend == "rv32" {
         input.write(&fixture.bytes);
     }
-    let mut report = serde_json::json!({"backend":format!("{}-openvm-general",backend),"scope":"full-core-stf","fixture":fixture.expected.name,"input_sha256":fixture.expected.input_sha256,"guest_sha256":hex::encode(Sha256::digest(&code)),"proof_digest":hex::encode(expected),"compilation_ms":compilation_ms,"preparation_ms":preparation_ms,"linked_instructions":exe.program.len(),"canonical_instructions":program.as_ref().map(|p|p.opcodes().len()),"outer_fuel_metering":false,"inner_fuel_metering":true});
+    let mut report = serde_json::json!({"backend":format!("{}-openvm-general",backend),"scope":"full-core-stf","fixture":fixture.expected.name,"input_sha256":fixture.expected.input_sha256,"guest_sha256":hex::encode(Sha256::digest(&code)),"proof_digest":hex::encode(expected),"compilation_ms":compilation_ms,"preparation_ms":preparation_ms,"linked_instructions":exe.program.len(),"canonical_instructions":program.as_ref().map(|p|p.opcodes().len()),"outer_fuel_metering":false,"inner_fuel_metering":true,"native_root_keccak":true});
 
     if mode == "execute" {
         let started = Instant::now();

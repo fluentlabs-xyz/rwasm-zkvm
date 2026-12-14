@@ -186,7 +186,10 @@ pub fn f1600(state: &mut [u64; PLEN]) {
     #[cfg(target_os = "zkvm")]
     // SAFETY: the unique state is 200 writable bytes, aligned to eight bytes.
     unsafe { openvm_keccak256_guest::native_keccakf(state.as_mut_ptr().cast()) };
-    #[cfg(not(target_os = "zkvm"))]
+    #[cfg(target_arch = "wasm32")]
+    // SAFETY: the unique state is 25 little-endian lanes in guest linear memory.
+    unsafe { _keccak256_permute(state) };
+    #[cfg(not(any(target_os = "zkvm", target_arch = "wasm32")))]
     software_f1600(state);
 }
 
@@ -505,4 +508,10 @@ mod tests {
         impl_keccak_f1600xn!(keccak_f1600x4, u64x4);
         impl_keccak_f1600xn!(keccak_f1600x8, u64x8);
     }
+}
+
+#[cfg(target_arch = "wasm32")]
+#[link(wasm_import_module = "fluentbase_v1preview")]
+extern "C" {
+    fn _keccak256_permute(state: *mut [u64; PLEN]);
 }

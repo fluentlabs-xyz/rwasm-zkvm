@@ -40,7 +40,7 @@ cargo run --release --locked -- prove --limits fixtures/limits-small.json fixtur
 cargo run --release --locked -- verify --limits fixtures/limits-small.json fixtures/add.wat main 1000 artifacts/capacity/add.bin 17 25
 ```
 
-The verifier selects the policy; it never adopts one from an untrusted receipt. Both sides must use the same values even if a differing cap would not affect this particular result. All five limits enter the code identity and invocation metadata. Canonical reference compilation and its store use the same memory cap. Code identity is `code/v2`; native statements use `v4` or `general/v2`. Earlier receipts must be regenerated.
+The verifier selects the policy; it never adopts one from an untrusted receipt. Both sides must use the same values even if a differing cap would not affect this particular result. All five limits enter the code identity and invocation metadata. Canonical reference compilation and its store use the same memory cap. Code identity is `code/v4`; native statements use `v5` or `general/v3`. Receipts from earlier identity/statement versions must be regenerated.
 
 ## Layout and native code
 

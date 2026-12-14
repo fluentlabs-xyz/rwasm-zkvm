@@ -641,6 +641,24 @@ pub(crate) fn lower_placed(
     fuel_limit: u64,
     placement: Option<super::UnifiedPlacement>,
 ) -> Result<LoweredProgram> {
+    lower_configured(program, inputs, fuel_limit, placement, false)
+}
+
+pub(crate) fn lower_with_native_keccak(
+    program: &RwasmProgram,
+    inputs: &[u32],
+    fuel_limit: u64,
+) -> Result<LoweredProgram> {
+    lower_configured(program, inputs, fuel_limit, None, true)
+}
+
+fn lower_configured(
+    program: &RwasmProgram,
+    inputs: &[u32],
+    fuel_limit: u64,
+    placement: Option<super::UnifiedPlacement>,
+    native_keccak: bool,
+) -> Result<LoweredProgram> {
     let mut reserved = RESERVED.to_vec();
     if placement.is_some() {
         ensure!(
@@ -677,7 +695,9 @@ pub(crate) fn lower_placed(
         cache_enabled: false,
         output_always_empty: program.options.optimize_memory && !program.can_write_output,
         specialize_empty_output: program.options.optimize_memory,
-        native_keccak: program.continuations || (placement.is_some() && program.admitted),
+        native_keccak: native_keccak
+            || program.continuations
+            || (placement.is_some() && program.admitted),
         fixups: Vec::new(),
         address_fixups: Vec::new(),
         pcs: vec![0; program.module.code_section.len()],

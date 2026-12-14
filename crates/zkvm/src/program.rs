@@ -193,6 +193,23 @@ impl RwasmProgram {
         Ok(crate::lower::lower(self, inputs, fuel_limit)?.exe)
     }
 
+    /// Build a Fluent ABI executable using OpenVM's constrained Keccak extension.
+    /// The caller must enable that extension in its SDK configuration, and the verifier
+    /// must reconstruct with this same method and expected invocation. The instruction
+    /// commitment binds this lowering choice. The ordinary executable method is unchanged.
+    pub fn executable_with_native_keccak(
+        &self,
+        inputs: &[u32],
+        fuel_limit: u64,
+    ) -> Result<openvm_instructions::exe::VmExe<openvm_stark_sdk::p3_baby_bear::BabyBear>> {
+        ensure!(
+            self.fluent.is_some(),
+            "native Keccak requires the Fluent ABI"
+        );
+        ensure!(inputs.len() == self.input_count, "input count mismatch");
+        Ok(crate::lower::general::lower_with_native_keccak(self, inputs, fuel_limit)?.exe)
+    }
+
     /// Metered SDK ABI profile with a committed fresh-frame context. This is not
     /// the unmetered system-runtime profile or a state-transition proof.
     pub fn compile_fluent(

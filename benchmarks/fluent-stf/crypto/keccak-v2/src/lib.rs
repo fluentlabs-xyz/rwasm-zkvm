@@ -155,6 +155,13 @@ impl Keccak {
                 unsafe { openvm_keccak256_guest::native_keccakf(state.as_mut_ptr().cast()) };
             });
         }
+        #[cfg(target_arch = "wasm32")]
+        if ROUNDS == F1600_ROUNDS {
+            return f(|state| {
+                // SAFETY: the unique state is 25 little-endian lanes in guest linear memory.
+                unsafe { _keccak256_permute(state) };
+            });
+        }
         struct Closure<const ROUNDS: usize, F: FnOnce(Fn1600)>(F);
 
         impl<const ROUNDS: usize, F: FnOnce(Fn1600)> BackendClosure for Closure<ROUNDS, F> {
@@ -166,4 +173,10 @@ impl Keccak {
 
         self.with_backend(Closure::<ROUNDS, _>(f));
     }
+}
+
+#[cfg(target_arch = "wasm32")]
+#[link(wasm_import_module = "fluentbase_v1preview")]
+unsafe extern "C" {
+    fn _keccak256_permute(state: *mut [u64; 25]);
 }
