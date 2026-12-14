@@ -677,7 +677,7 @@ pub(crate) fn lower_placed(
         cache_enabled: false,
         output_always_empty: program.options.optimize_memory && !program.can_write_output,
         specialize_empty_output: program.options.optimize_memory,
-        native_keccak: program.continuations,
+        native_keccak: program.continuations || (placement.is_some() && program.admitted),
         fixups: Vec::new(),
         address_fixups: Vec::new(),
         pcs: vec![0; program.module.code_section.len()],

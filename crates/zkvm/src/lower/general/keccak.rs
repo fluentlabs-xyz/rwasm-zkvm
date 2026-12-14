@@ -54,7 +54,9 @@ impl General {
     pub(super) fn keccak_permutation(&mut self) -> Result<()> {
         let base = self.layout.fluent.as_ref().unwrap().crypto.base;
         if self.native_keccak {
-            let pointer = self.tmp(Some(base))?;
+            let pointer = self.tmp(Some(
+                base + self.l.unified.map_or(0, |placed| placed.memory),
+            ))?;
             self.l.emit(Instruction::from_usize(
                 openvm_keccak256_transpiler::KeccakfOpcode::KECCAKF.global_opcode(),
                 [pointer as usize, 0, 0, 1, 2, 0, 0],

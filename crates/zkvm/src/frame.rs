@@ -260,6 +260,7 @@ impl FrameProver {
     }
     /// Places a compiler-derived conditional frame alongside a native root program. Capacities
     /// must come from the verifier-selected service policy or its authenticated transcript.
+    /// Admitted frames use the Keccak extension; the enclosing VM must enable that circuit.
     pub fn place_frame(
         &self,
         frame: &ConditionalFrame,

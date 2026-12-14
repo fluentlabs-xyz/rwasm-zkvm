@@ -2,6 +2,8 @@
 
 Runs the production core STF on the same offline blocks as the native/SP1 fixture suite. The root executes transaction recovery, REVM, receipts, gas accounting and trie updates. Application frames execute as native lowered OpenVM instructions. `_exec` suspends an application and returns its request to the root; root-only `_resume` continues its preserved memory and registers. Root and applications share one OpenVM executable and continuation chain.
 
+The EVM storage and nested fixtures retain the historical genesis EVM runtime. Its Wasm executes natively here, while it continues interpreting EVM bytecode. The rwasm-storage fixture is a direct rWasm contract. This removes rWasm interpretation from application execution; it does not compile EVM bytecode into native code.
+
 This is separate from the small storage-kernel benchmarks. It does not add an OpenVM backend to the production STF repository.
 
 ## Setup and commands
@@ -38,7 +40,7 @@ The public statement is SHA-256 of the existing 128-byte core-STF public prefix.
 
 The root ELF reserves 192 MiB of application arena and 256 bytes of bridge state in BSS, before the root allocator's `_end`. Compiler-derived bounds isolate application memories and private frame data. The loader omits implicit BSS zeroes; file-backed ELF bytes and the heap boundary are preserved. Supported deterministic initializers may be evaluated during authenticated executable construction; insufficient fuel retains the original proved initialization path. This specialization is confined to the admitted-module profile.
 
-Keccak uses the pinned OpenVM Keccak circuit. `crypto/` contains two small upstream RustCrypto permutation crates because dependencies use both SHA3 API generations. Only the zkVM full 24-round permutation dispatch changes; digest encoding, padding and streaming remain upstream. See [the patch record](crypto/NOTICE.md). Transaction ECDSA recovery currently uses software k256: the pinned OpenVM k256 fork lacks the `FieldElement` API required by the existing `sp1-curves` dependency. These rows therefore do not measure an ECC-accelerated OpenVM root.
+Keccak in the Rust root and admitted frames’ `_keccak256`/`_keccakf` imports uses the pinned OpenVM Keccak circuit. Software hashing compiled into the historical genesis runtime’s Wasm is preserved. `crypto/` contains two small upstream RustCrypto permutation crates because dependencies use both SHA3 API generations. Only the zkVM full 24-round permutation dispatch changes; digest encoding, padding and streaming remain upstream. See [the patch record](crypto/NOTICE.md). Transaction ECDSA recovery currently uses software k256: the pinned OpenVM k256 fork lacks the `FieldElement` API required by the existing `sp1-curves` dependency. These rows therefore do not measure an ECC-accelerated OpenVM root.
 
 ## Bounds and unsupported cases
 

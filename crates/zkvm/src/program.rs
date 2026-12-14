@@ -107,7 +107,7 @@ impl RwasmProgram {
         }
         let options = CompilerOptions::default();
         let mut hash = Sha256::new();
-        hash.update(b"rwasm-openvm/admitted-contract/v2\0");
+        hash.update(b"rwasm-openvm/admitted-contract/v3\0");
         hash.update(expected_hash);
         hash.update(options.identity());
         hash.update(limits.statement_bytes());
@@ -169,7 +169,7 @@ impl RwasmProgram {
         let hash = crate::syscall::keccak256(&raw);
         let mut program = Self::from_admitted_rwasm(&raw, hash, context, limits, vec![])?;
         let mut identity = Sha256::new();
-        identity.update(b"rwasm-openvm/self-metered-system/v2\0");
+        identity.update(b"rwasm-openvm/self-metered-system/v3\0");
         identity.update(expected_hash);
         identity.update(program.code_hash);
         program.code_hash = identity.finalize().into();

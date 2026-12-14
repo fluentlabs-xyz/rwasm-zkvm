@@ -667,6 +667,127 @@ pub fn link(exe: VmExe<F>, elf: &[u8], discovery: &Discovery) -> Result<VmExe<F>
 mod tests {
     use super::*;
     #[test]
+    fn placed_native_keccak_matches_canonical_at_relocated_unaligned_addresses() -> Result<()> {
+        use fluentbase_runtime::{RuntimeContext, RuntimeExecutor};
+        use fluentbase_types::{Address, BytecodeOrHash, STATE_MAIN};
+        use openvm_circuit::arch::SystemConfig;
+        use openvm_sdk::{
+            config::{AggregationConfig, AppConfig},
+            Sdk, StdIn,
+        };
+        use openvm_sdk_config::{SdkSystemConfig, SdkVmConfig};
+        use openvm_stark_sdk::config::app_params_with_100_bits_security;
+        for input in [vec![], b"abc".to_vec(), vec![0x41; 136]] {
+            let data: String = input.iter().map(|b| format!("\\{b:02x}")).collect();
+            let wasm = wat::parse_str(format!(
+                r#"(module
+                (import "fluentbase_v1preview" "_keccak256" (func $hash (param i32 i32 i32)))
+                (import "fluentbase_v1preview" "_write" (func $write (param i32 i32)))
+                (memory 1) (data (i32.const 7) "{data}")
+                (func (export "main")
+                    i32.const 7 i32.const {} i32.const 257 call $hash
+                    i32.const 257 i32.const 32 call $write))"#,
+                input.len()
+            ))?;
+            let (module, _) = rwasm::RwasmModule::compile(
+                rwasm::CompilationConfig::default()
+                    .with_entrypoint_name("main".into())
+                    .with_import_linker(fluentbase_types::import_linker_v1_preview()),
+                &wasm,
+            )?;
+            let raw = module.serialize();
+            let hash = fluentbase_types::keccak256(&raw);
+            let expected = fluentbase_runtime::default_runtime_executor().execute(
+                BytecodeOrHash::Bytecode {
+                    bytecode: module,
+                    hash,
+                    address: Address::ZERO,
+                },
+                RuntimeContext::default()
+                    .with_call_depth(1)
+                    .with_state(STATE_MAIN)
+                    .with_fuel_limit(1_000_000),
+            );
+            assert_eq!(expected.exit_code, 0);
+            assert_eq!(
+                expected.output,
+                fluentbase_types::keccak256(&input).as_slice()
+            );
+            let compiler = rwasm_openvm::FrameProver::new_unified(Default::default())?;
+            let frame = compiler.compile_admitted(
+                &raw,
+                &rwasm_openvm::StatelessRequest {
+                    code_hash: hash.0,
+                    input: vec![],
+                    state: STATE_MAIN,
+                    fuel_limit: 1_000_000,
+                },
+                vec![],
+            )?;
+            for memory in [0x100000, 0x500000] {
+                let image = compiler.place_frame(&frame, 0, 0, memory, 0x200000)?;
+                let end: Vec<_> = image
+                    .executable
+                    .program
+                    .instructions_and_debug_infos
+                    .iter()
+                    .enumerate()
+                    .filter_map(|(i, e)| {
+                        e.as_ref().and_then(|e| {
+                            (e.0.opcode == SystemOpcode::TERMINATE.global_opcode()
+                                && e.0.c == F::ZERO)
+                                .then_some(i)
+                        })
+                    })
+                    .collect();
+                let mut asm = Assembly {
+                    exe: image.executable,
+                    failures: vec![],
+                };
+                let publish = asm.pc();
+                for i in 0..8 {
+                    asm.set(120, image.output_address + i * 4);
+                    asm.mem(Mem::LOADW, 8, 120, 0);
+                    asm.emit(Mem::STOREW, &[8, 0, (i * 4) as usize, 1, 3, 1, 0]);
+                }
+                asm.exe.program.push_instruction(Instruction {
+                    opcode: SystemOpcode::TERMINATE.global_opcode(),
+                    ..Default::default()
+                });
+                for i in end {
+                    let pc = asm.exe.program.pc_base + i as u32 * 4;
+                    asm.exe.program.instructions_and_debug_infos[i]
+                        .as_mut()
+                        .unwrap()
+                        .0 = branch(publish, pc)?;
+                }
+                let mut system = SystemConfig::default().with_public_values(32);
+                system.memory_config.sparse_initial_memory = true;
+                let config = SdkVmConfig::builder()
+                    .system(SdkSystemConfig { config: system })
+                    .rv32i(Default::default())
+                    .rv32m(Default::default())
+                    .io(Default::default())
+                    .keccak(Default::default())
+                    .build()
+                    .optimize();
+                let sdk = Sdk::builder()
+                    .app_config(AppConfig::new(
+                        config,
+                        app_params_with_100_bits_security(20),
+                    ))
+                    .agg_params(AggregationConfig::default().params)
+                    .build()
+                    .map_err(|e| anyhow::anyhow!("{e}"))?;
+                let output = sdk
+                    .execute(asm.exe, StdIn::default())
+                    .map_err(|e| anyhow::anyhow!("{e}"))?;
+                assert_eq!(output, expected.output, "memory {memory}");
+            }
+        }
+        Ok(())
+    }
+    #[test]
     fn sparse_elf_preserves_file_data_and_implicit_zero_memory() -> Result<()> {
         let mut elf = vec![0u8; 100];
         elf[..6].copy_from_slice(b"\x7fELF\x01\x01");
