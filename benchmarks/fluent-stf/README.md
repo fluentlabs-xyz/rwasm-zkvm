@@ -75,6 +75,7 @@ Build the general guests and standalone hosts before measuring:
 
 ```sh
 make -C benchmarks/fluent-stf build-general
+# Also run make -C benchmarks/fluent-stf build for the Interruptions row.
 python3 benchmarks/fluent-stf/run-matrix.py --backends rv32 rwasm --cases fluent-block --threads 8 --output artifacts/fluent-stf/general-matrix
 ```
 

@@ -52,11 +52,16 @@ def main():
     root = common.ROOT
     output = args.output.resolve()
     output.mkdir(parents=True, exist_ok=args.resume)
-    assets = {'general-host': root / 'target/release/prove-general-stf',
-              'native-host': root / 'target/release/prove-native-stf',
-              'general-rv32-elf': root / 'artifacts/fluent-stf/general-stf.elf',
-              'native-elf': root / 'artifacts/fluent-stf/native-stf.elf',
-              'general-wasm': root / 'artifacts/fluent-stf/general-stf.wasm'}
+    assets = {}
+    if any(backend in args.backends for backend in ['rv32', 'rwasm']):
+        assets['general-host'] = root / 'target/release/prove-general-stf'
+    if 'rv32' in args.backends:
+        assets['general-rv32-elf'] = root / 'artifacts/fluent-stf/general-stf.elf'
+    if 'rwasm' in args.backends:
+        assets['general-wasm'] = root / 'artifacts/fluent-stf/general-stf.wasm'
+    if 'interruptions' in args.backends:
+        assets['native-host'] = root / 'target/release/prove-native-stf'
+        assets['native-elf'] = root / 'artifacts/fluent-stf/native-stf.elf'
     if args.sp1_binary:
         assets['sp1-host'] = args.sp1_binary.resolve()
         assets['sp1-elf'] = args.sp1_elf.resolve()
