@@ -85,6 +85,19 @@ cargo run --release --locked -- verify --no-fuel fixtures/add.wat main 0 artifac
 
 ## Benchmarks
 
+### Full Fluent blocks
+
+Full core-STF fixtures run transaction recovery, REVM and trie processing, with application frames lowered natively, `_exec` interruptions and root-only `_resume`. On an M5 Max with eight CPU threads, isolated compressed-proof samples were:
+
+| Full block | Native OpenVM STF | SP1 RV64 with rWasm interpretation |
+|---|---:|---:|
+| empty | 20.71 s | 373.48 s |
+| transfer-10 | 794.64 s | 422.39 s |
+| nested-abc | 993.28 s | unmeasured |
+| rwasm-storage | 91.27 s | 414.85 s |
+
+All eight blocks match the same expected headers, state/receipt roots, gas and public prefix; four new proofs verify in fresh processes. Execution medians use three samples; proof timings use one. The SP1 rows reuse the earlier same-machine run. Software root ECDSA and crypto embedded in the historical genesis Wasm remain; circuit/security profiles differ. [Measurements, limits and reproduction](docs/benchmarks/2026-12-14-full-fluent-stf.md).
+
 ### Fibonacci over 32-bit words
 
 The standalone iterative i32 benchmark runs F(n) modulo 2^32, with no SDK code or

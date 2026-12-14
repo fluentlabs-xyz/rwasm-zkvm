@@ -21,6 +21,12 @@ RUSTC_WRAPPER= cargo +stable test --release --locked -p rwasm-stf --test native_
 RUSTC_WRAPPER= CARGO_TARGET_DIR="$PWD/target" cargo +stable test --release --locked --manifest-path benchmarks/fluent-stf/host/Cargo.toml --lib
 ```
 
+After generating a rwasm-storage proof, run the real-receipt adversarial test:
+
+```sh
+FLUENT_STF_PROOF_DIR="$PWD/artifacts/fluent-stf/proofs/rwasm-storage-proof" RUSTC_WRAPPER= CARGO_TARGET_DIR="$PWD/target" cargo +stable test --release --locked --offline --manifest-path benchmarks/fluent-stf/host/Cargo.toml --test proof_rejections -- --ignored
+```
+
 Output directories must be new. The proof runner executes all eight fixtures three times, then proves empty, transfer-10, nested-abc and rwasm-storage once each, with independent verification processes. `--proof-cases` selects a different set, including transfer-1/100 and the EVM storage cases if desired. `--phase execute` and `--phase prove` allow the two stages in one output directory. Execution samples generate no proofs. Proving is CPU only, with eight Rayon threads by default.
 
 For an already built guest:
