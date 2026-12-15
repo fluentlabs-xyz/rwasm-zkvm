@@ -467,7 +467,22 @@ profiles, diagnostic source and logs are retained locally under ignored
 
 ## Full Fluent block benchmarks
 
-Fresh comparison after optimizing the authenticated interruption bridge. Real compressed CPU proofs on the same Apple M5 Max, eight Rayon threads, one prover at a time. Both backends prove identical serialized full-block fixtures and the same core-STF result.
+Latest comparison with raw bytecode witnesses and Fluentbase verified-code handles. Both backends prove identical raw-v1 witnesses for the same full synthetic blocks as the earlier runs. Real compressed CPU proofs on the Apple M5 Max, eight Rayon threads, one prover at a time.
+
+| Backend | Empty | Transfer-10 | A → B → C | rWasm storage | Fluent Block (8 tx) |
+|---|---:|---:|---:|---:|---:|
+| rWasm OpenVM Interruptions | 20.94 s | 790.84 s | 394.20 s | 99.04 s | 956.77 s |
+| RISC-V OpenVM General | 21.02 s | 802.93 s | 849.13 s | 96.62 s | 1,446.44 s |
+
+Interruptions are **1.51× faster on the mixed Fluent Block** and **2.15× faster on A → B → C**. Raw witnesses reduce mixed-block interruption proving by a further **20.9%** (1,209.03 → 956.77 s), with 164.5M → 129.5M instructions and 25 → 20 segments. General improves from 1,558.35 → 1,446.44 s. Small fixtures remain close; these are single samples.
+
+All ten raw-format proofs and an additional legacy-format compatibility proof passed fresh-process verification. State, receipt roots, gas and rollback match the legacy blocks. Existing witness serde, executor implementations and REVM persisted encoding remain compatible. Source APIs are implemented in Fluentbase and Fluent STF; this measurement still uses the benchmark-local native OpenVM adapter.
+
+[Raw-witness results, profiles and source evidence](docs/benchmarks/2026-12-15-fluent-stf-raw-witness.md) · [Reproduce](benchmarks/fluent-stf/README.md#raw-bytecode-witnesses)
+
+### Earlier bridge optimization with legacy witnesses
+
+The preceding stage optimized the authenticated interruption bridge while retaining legacy witnesses. Real compressed CPU proofs on the same Apple M5 Max, eight Rayon threads, one prover at a time. Both backends prove identical serialized full-block fixtures and the same core-STF result.
 
 | Backend | Empty | Transfer-10 | A → B → C | rWasm storage | Fluent Block (8 tx) |
 |---|---:|---:|---:|---:|---:|
