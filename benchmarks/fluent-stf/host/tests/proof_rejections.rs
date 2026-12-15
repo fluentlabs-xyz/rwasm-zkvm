@@ -2,11 +2,15 @@
 use fluent_openvm_stf_bench::Discovery;
 use std::{fs, path::PathBuf, process::Command};
 #[test]
-#[ignore = "requires FLUENT_STF_PROOF_DIR containing a full rwasm-storage block proof"]
+#[ignore = "requires FLUENT_STF_PROOF_DIR and optionally FLUENT_STF_FIXTURE_DIR"]
 fn full_block_receipt_rejects_tampered_memory_and_call_order() -> anyhow::Result<()> {
     let source = PathBuf::from(std::env::var("FLUENT_STF_PROOF_DIR")?);
-    let fixture = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../../../fluent-stf-sp1/fixtures/stf/rwasm-storage");
+    let fixture = std::env::var_os("FLUENT_STF_FIXTURE_DIR")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| {
+            PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+                .join("../../../../fluent-stf-sp1/fixtures/stf/rwasm-storage")
+        });
     let proof = fs::read(source.join("native-stf.proof"))?;
     let discovery = fs::read(source.join("discovery.bin"))?;
     let original: Discovery = postcard::from_bytes(&discovery)?;

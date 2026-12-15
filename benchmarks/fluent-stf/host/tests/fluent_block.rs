@@ -6,7 +6,7 @@ use reth_trie::TrieAccount;
 use std::{cell::RefCell, fs, path::PathBuf, process::Command, rc::Rc};
 
 fn path() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../fixtures/fluent-block")
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../fixtures/evm-block")
 }
 #[test]
 fn mixed_block_preserves_nested_rollback_and_matches_native_interruptions() -> anyhow::Result<()> {
@@ -62,6 +62,7 @@ fn mixed_fixture_regenerates_byte_for_byte_and_refuses_overwrite() -> anyhow::Re
         std::env::temp_dir().join(format!("fluent-block-regeneration-{}", std::process::id()));
     assert!(!destination.exists());
     assert!(Command::new(env!("CARGO_BIN_EXE_generate-fluent-block"))
+        .arg("--evm")
         .arg(&destination)
         .status()?
         .success());
@@ -73,6 +74,7 @@ fn mixed_fixture_regenerates_byte_for_byte_and_refuses_overwrite() -> anyhow::Re
         );
     }
     assert!(!Command::new(env!("CARGO_BIN_EXE_generate-fluent-block"))
+        .arg("--evm")
         .arg(&destination)
         .status()?
         .success());
@@ -96,5 +98,73 @@ fn raw_mixed_block_matches_legacy_and_native_execution() -> anyhow::Result<()> {
     assert!(executor.borrow_mut().inner.take_error().is_none());
     assert_eq!(executor.borrow().inner.interruptions, 13);
     assert_eq!(executor.borrow().inner.resumptions, 13);
+    Ok(())
+}
+
+#[test]
+fn fluent_block_is_eight_isolated_rwasm_storage_transactions() -> anyhow::Result<()> {
+    let fixture =
+        Fixture::load(&PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../fixtures/fluent-block"))?;
+    assert_eq!(fixture.expected.transactions, 8);
+    assert_eq!(fixture.expected.gas_used, 208_424);
+    assert_eq!(fixture.expected.storage.len(), 8);
+    let input = fixture.input()?;
+    assert_eq!(input.bytecodes.len(), 8);
+    assert!(input.bytecodes.iter().all(|code| code.is_rwasm()));
+    let raw = shared::encode_raw_witness(&input)?;
+    assert_eq!(shared::decode(&raw)?, input);
+    let canonical = shared::execute_witness(shared::decode_witness(&raw)?)?;
+    fixture.expected.check(&canonical.0, &canonical.1)?;
+    for i in 0..8u8 {
+        let address = Address::with_last_byte(0xa0 + i);
+        let value: U256 = fixture.post_state.storage_tries[&keccak256(address)]
+            .get_rlp(keccak256(U256::ZERO.to_be_bytes::<32>()).as_slice())?
+            .unwrap();
+        assert_eq!(value, U256::from(42 + i));
+    }
+    let executor = Rc::new(RefCell::new(RecordingExecutor::new()?));
+    let native = fluentbase_runtime::with_executor(executor.clone(), || {
+        shared::execute_witness(shared::decode_witness(&raw).unwrap())
+    })?;
+    fixture.expected.check(&native.0, &native.1)?;
+    let mut executor = executor.borrow_mut();
+    assert!(executor.inner.take_error().is_none());
+    assert_eq!(
+        (
+            executor.inner.invocations,
+            executor.inner.interruptions,
+            executor.inner.resumptions
+        ),
+        (8, 8, 8)
+    );
+    Ok(())
+}
+#[test]
+fn fluent_block_regenerates_and_rejects_reordered_transactions() -> anyhow::Result<()> {
+    let source = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../fixtures/fluent-block");
+    let destination = std::env::temp_dir().join(format!(
+        "rwasm-fluent-block-regeneration-{}",
+        std::process::id()
+    ));
+    assert!(!destination.exists());
+    assert!(Command::new(env!("CARGO_BIN_EXE_generate-fluent-block"))
+        .arg(&destination)
+        .status()?
+        .success());
+    for name in ["input.bin", "post-state.bin", "expected.json"] {
+        assert_eq!(
+            fs::read(source.join(name))?,
+            fs::read(destination.join(name))?
+        );
+    }
+    fs::remove_dir_all(destination)?;
+    let mut changed = Fixture::load(&source)?.input()?;
+    changed.current_block.body.transactions.swap(0, 1);
+    let result =
+        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| shared::execute(changed)));
+    assert!(
+        !matches!(result, Ok(Ok(_))),
+        "reordered rWasm block accepted"
+    );
     Ok(())
 }

@@ -469,12 +469,12 @@ profiles, diagnostic source and logs are retained locally under ignored
 
 Latest comparison with raw bytecode witnesses and Fluentbase verified-code handles. Both backends prove identical raw-v1 witnesses for the same full synthetic blocks as the earlier runs. Real compressed CPU proofs on the Apple M5 Max, eight Rayon threads, one prover at a time.
 
-| Backend | Empty | Transfer-10 | A → B → C | rWasm storage | Fluent Block (8 tx) |
+| Backend | Empty | Transfer-10 | A → B → C | rWasm storage | EVM Block (8 tx) |
 |---|---:|---:|---:|---:|---:|
 | rWasm OpenVM Interruptions | 20.94 s | 790.84 s | 394.20 s | 99.04 s | 956.77 s |
 | RISC-V OpenVM General | 21.02 s | 802.93 s | 849.13 s | 96.62 s | 1,446.44 s |
 
-Interruptions are **1.51× faster on the mixed Fluent Block** and **2.15× faster on A → B → C**. Raw witnesses reduce mixed-block interruption proving by a further **20.9%** (1,209.03 → 956.77 s), with 164.5M → 129.5M instructions and 25 → 20 segments. General improves from 1,558.35 → 1,446.44 s. Small fixtures remain close; these are single samples.
+Interruptions are **1.51× faster on the mixed EVM Block** and **2.15× faster on A → B → C**. Raw witnesses reduce mixed-block interruption proving by a further **20.9%** (1,209.03 → 956.77 s), with 164.5M → 129.5M instructions and 25 → 20 segments. General improves from 1,558.35 → 1,446.44 s. Small fixtures remain close; these are single samples.
 
 All ten raw-format proofs and an additional legacy-format compatibility proof passed fresh-process verification. State, receipt roots, gas and rollback match the legacy blocks. Existing witness serde, executor implementations and REVM persisted encoding remain compatible. Source APIs are implemented in Fluentbase and Fluent STF; this measurement still uses the benchmark-local native OpenVM adapter.
 
@@ -484,12 +484,12 @@ All ten raw-format proofs and an additional legacy-format compatibility proof pa
 
 The preceding stage optimized the authenticated interruption bridge while retaining legacy witnesses. Real compressed CPU proofs on the same Apple M5 Max, eight Rayon threads, one prover at a time. Both backends prove identical serialized full-block fixtures and the same core-STF result.
 
-| Backend | Empty | Transfer-10 | A → B → C | rWasm storage | Fluent Block (8 tx) |
+| Backend | Empty | Transfer-10 | A → B → C | rWasm storage | EVM Block (8 tx) |
 |---|---:|---:|---:|---:|---:|
 | rWasm OpenVM Interruptions | 20.06 s | 802.18 s | 687.93 s | 94.66 s | 1,209.03 s |
 | RISC-V OpenVM General | 21.21 s | 860.60 s | 946.98 s | 99.54 s | 1,558.35 s |
 
-On the mixed Fluent Block, interruptions are **1.29× faster than RISC-V OpenVM General**. Interruption proving fell **37.7%**, from 1,940.63 s to 1,209.03 s. Executed instructions fell from 247.8M to 164.5M, with 41 → 25 segments. The bridge now accounts for 0.036% of execution instructions; this is not a percentage of proving time.
+On the mixed EVM Block, interruptions are **1.29× faster than RISC-V OpenVM General**. Interruption proving fell **37.7%**, from 1,940.63 s to 1,209.03 s. Executed instructions fell from 247.8M to 164.5M, with 41 → 25 segments. The bridge now accounts for 0.036% of execution instructions; this is not a percentage of proving time.
 
 All ten new proofs passed fresh-process verification. Invocation-field, memory and resume-replay attacks against a real receipt are rejected. There is one CPU proof per cell; small differences are not statistically established speedups. The root/native ABI, module authentication cache, copies and context saves were optimized; application compiler lowering is unchanged. This remains a benchmark-local STF integration.
 
@@ -499,9 +499,9 @@ All ten new proofs passed fresh-process verification. Invocation-field, memory a
 
 The following measurements predate the interruption-bridge optimization above.
 
-Real CPU compressed proofs on the Apple M5 Max with 48 GiB RAM and eight Rayon threads. All columns are full synthetic blocks; **Fluent Block** mixes eight signed transactions, nested rollback, EVM storage and direct rWasm storage.
+Real CPU compressed proofs on the Apple M5 Max with 48 GiB RAM and eight Rayon threads. All columns are full synthetic blocks; **EVM Block** mixes eight signed transactions, nested rollback, EVM storage and direct rWasm storage.
 
-| Backend | Empty | Transfer-10 | A → B → C | rWasm storage | Fluent Block (8 tx) |
+| Backend | Empty | Transfer-10 | A → B → C | rWasm storage | EVM Block (8 tx) |
 |---|---:|---:|---:|---:|---:|
 | rWasm OpenVM General | 45.51 s | 11,818.02 s | 6,234.28 s | 1,276.52 s | 14,922.78 s |
 | rWasm OpenVM Interruptions | 20.71 s | 794.64 s | 993.28 s | 91.27 s | 1,940.63 s |

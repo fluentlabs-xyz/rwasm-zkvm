@@ -8,7 +8,7 @@ This is separate from the small storage-kernel benchmarks. It does not add an Op
 
 ## Setup and commands
 
-Required sibling checkout: `../fluent-stf-sp1` at `3317c908b83b50335a191d74e3d7cf21f2cff24e`. This local fixture-suite commit must be available; the runner never substitutes different fixtures. Rust 1.96.0 (the integrated Fluentbase revision requires at least 1.95), the pinned OpenVM `nightly-2026-02-28` guest toolchain, build-std sources and the production STF's cached mainnet/testnet genesis files are required. Cargo offline mode also requires the locked dependencies to be cached.
+Required sibling checkout: `../fluent-stf-sp1` at `4eec479539746f26bf540f6a3a5024e3db48a63b`. This local fixture-suite commit must be available; the runner never substitutes different fixtures. Rust 1.96.0 (the integrated Fluentbase revision requires at least 1.95), the pinned OpenVM `nightly-2026-02-28` guest toolchain, build-std sources and the production STF's cached mainnet/testnet genesis files are required. Cargo offline mode also requires the locked dependencies to be cached.
 
 `run.py` prepares an ignored Fluentbase source checkout at PR #584 commit `cfea1af463bb9047fb0058295c514384b284da8c`. It verifies both source revisions before building. Keep that checkout clean. The root workspace, standalone host and RV32 guest have separate committed lockfiles. OpenVM stays pinned to `05f3b73e7294fbb6d38155abafc98f1fe2bcfb73`.
 
@@ -58,7 +58,7 @@ Proving uses the pinned SDK's 100-bit application parameter profile, maximum tra
 
 ## Full-block four-backend comparison
 
-`fixtures/fluent-block` is a deterministic synthetic Fluent block, not a recorded network block. Its eight signed transactions include four transfers, A → B → C delegate calls with C rollback, EVM storage commit and revert, and a direct rWasm storage interruption. The reference generator computes the real transaction/receipt/state tries and checks balances, nonce, gas, receipt statuses and storage independently. No golden result is supplied to a proof guest.
+`fixtures/evm-block` is the deterministic synthetic EVM Block, not a recorded network block. Its eight signed transactions include four transfers, A → B → C delegate calls with C rollback, EVM storage commit and revert, and a direct rWasm storage interruption. The reference generator computes the real transaction/receipt/state tries and checks balances, nonce, gas, receipt statuses and storage independently. No golden result is supplied to a proof guest.
 
 The comparison labels mean:
 
@@ -76,7 +76,7 @@ Build the general guests and standalone hosts before measuring:
 ```sh
 make -C benchmarks/fluent-stf build-general
 # Also run make -C benchmarks/fluent-stf build for the Interruptions row.
-python3 benchmarks/fluent-stf/run-matrix.py --backends rv32 rwasm --cases fluent-block --threads 8 --output artifacts/fluent-stf/general-matrix
+python3 benchmarks/fluent-stf/run-matrix.py --backends rv32 rwasm --cases evm-block --threads 8 --output artifacts/fluent-stf/general-matrix
 ```
 
 For SP1, pass `--sp1-binary /absolute/path/to/stf-sp1-bench --sp1-elf /absolute/path/to/stf.elf`. Use the CPU CLI and locked RV64 ELF from the pinned sibling fixture suite. Each selected cell executes once, creates a compressed proof and verifies it in a fresh process. Runs are sequential; binaries, source hashes and separate setup/proving/verification metrics are retained. Run without other builds or proofs. `--resume` skips only completed verified cells after checking all source and binary fingerprints; it refuses incomplete cells for inspection.
@@ -88,7 +88,7 @@ The General Wasm profile explicitly selects 128 MiB source, 4,194,304 canonical 
 Regenerate the mixed fixture into a new directory and compare before replacing anything:
 
 ```sh
-target/release/generate-fluent-block /tmp/fluent-block-regenerated
+target/release/generate-fluent-block --evm /tmp/evm-block-regenerated
 RUSTC_WRAPPER= CARGO_TARGET_DIR="$PWD/target" cargo +1.96.0 test --release --locked --offline --manifest-path benchmarks/fluent-stf/host/Cargo.toml --test fluent_block
 ```
 
@@ -110,7 +110,7 @@ application interruptions preserve all live registers, PC and private memory.
 To attribute execution instructions, without generating a proof:
 
 ```sh
-RAYON_NUM_THREADS=8 target/release/prove-native-stf profile benchmarks/fluent-stf/fixtures/fluent-block artifacts/fluent-stf/profile
+RAYON_NUM_THREADS=8 target/release/prove-native-stf profile benchmarks/fluent-stf/fixtures/evm-block artifacts/fluent-stf/profile
 ```
 
 The profile sums per-PC frequencies across every continuation segment and reports root,
@@ -132,7 +132,7 @@ through the scoped executor. Existing `execute`/`warmup` implementations remain 
 default forwarding methods. Legacy witnesses retain their original decoding and execution path.
 Module admission, live journal routing, privileges, gas, rollback and root-only resume are unchanged.
 
-Select the new transport explicitly for the rebuilt RV32 guests:
+Select the new transport explicitly after rebuilding the selected guests:
 
 ```sh
 python3 benchmarks/fluent-stf/run-matrix.py --backends interruptions rv32 --witness-format raw --threads 8 --output artifacts/fluent-stf/raw-matrix
@@ -140,8 +140,44 @@ python3 benchmarks/fluent-stf/run-matrix.py --backends interruptions rv32 --witn
 
 The converter creates ignored raw fixtures and checks decoded-input equality. The runner compares
 all golden block fields against the original fixture and records its legacy input checksum.
-Both measured backends consume identical raw bytes; comparisons with older reports use the same
-blocks with different witness transport. `--witness-format legacy` remains the default. SP1 and
-the full-Wasm comparison require their own rebuilt guest measurements before adding raw rows.
+All selected backends consume identical raw bytes; comparisons with older reports use the same
+blocks with different witness transport. `--witness-format legacy` remains the default. The SP1 guest uses `execute_witness` to retain the verified-code catalogue throughout execution.
 The Fluentbase/STF pins are local commits until published; local source repositories or Cargo's
 seeded Git cache must contain them.
+
+## EVM Block and Fluent Block
+
+`fixtures/evm-block` is the earlier mixed fixture, renamed without changing its input bytes,
+post-state or block hash. Its eight transactions comprise four value transfers, nested EVM
+rollback, EVM storage commit/revert and one direct rWasm storage call. Historical raw reports
+using fixture ID `fluent-block` refer to this EVM-heavy block.
+
+`fixtures/fluent-block` is a different block: eight signed calls to eight direct rWasm contracts,
+with no EVM owner runtime or EVM bytecode in its code witnesses. Each contract writes 42 through
+49 to its own slot zero, starting from 7. All eight receipts succeed, with eight interruptions
+and eight root resumptions. The block uses 208,424 gas. Both fixtures are synthetic full core-STF
+blocks with transaction recovery, REVM routing, receipts and trie updates inside the proof.
+
+Generate either fixture into a new directory:
+
+```sh
+target/release/generate-fluent-block /tmp/fluent-block-new
+target/release/generate-fluent-block --evm /tmp/evm-block-new
+```
+
+Raw fixture cache paths include the legacy input checksum so older artifacts are retained and
+cannot be mistaken for the new block. The comparison must rebuild all selected guests with raw
+witness support before measuring; SP1 retains its existing crypto/circuit configuration.
+
+To prove the new Fluent Block with all four profiles, build the OpenVM guests/hosts and the
+pinned sibling SP1 fixture guest and CPU host, then run:
+
+```sh
+python3 benchmarks/fluent-stf/run-matrix.py --backends interruptions rv32 sp1 rwasm --cases fluent-block --witness-format raw --threads 8 --sp1-binary /absolute/path/to/stf-sp1-bench --sp1-elf /absolute/path/to/stf.elf --output artifacts/fluent-stf/direct-rwasm-block
+```
+
+The native linker derives compact linear-memory reservations from authenticated initializer
+instructions when growth is constant, cannot repeat and cannot be reentered by the body.
+Dynamic growth or unknown control flow keeps the full reservation. Logical memory limits,
+fuel, bounds checks and verifier reconstruction remain the same. This fits eight independent
+one-page contracts in the existing 192 MiB application arena without sharing their storage.

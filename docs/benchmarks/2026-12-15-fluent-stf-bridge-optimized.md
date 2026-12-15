@@ -1,5 +1,7 @@
 # Fluent STF bridge optimization: interruptions vs RV32 OpenVM
 
+Naming note: the historical internal fixture ID `fluent-block` in this report and its raw evidence refers to **EVM Block**, now stored as `evm-block`. The new **Fluent Block** fixture contains eight direct rWasm contract calls and has separate measurements.
+
 Fresh CPU proofs of the same five full core-STF fixtures as the four-backend matrix. Eight Rayon threads, one prover at a time, one sample per cell, identical serialized blocks and 128-byte public prefixes. All ten compressed proofs were independently verified in fresh processes. Proving excludes discovery, executable preparation, key generation and verification.
 
 ## Proving results
@@ -10,11 +12,11 @@ Fresh CPU proofs of the same five full core-STF fixtures as the four-backend mat
 | transfer-10 | 794.64 s | 802.18 s | 860.60 s | 1.07× |
 | nested-abc | 993.28 s | 687.93 s | 946.98 s | 1.38× |
 | rwasm-storage | 91.27 s | 94.66 s | 99.54 s | 1.05× |
-| fluent-block | 1,940.63 s | 1,209.03 s | 1,558.35 s | 1.29× |
+| EVM Block | 1,940.63 s | 1,209.03 s | 1,558.35 s | 1.29× |
 
 A ratio above 1 means interruptions finish sooner. Small differences are single-sample observations, not statistically established speedups. Previous interruption timings are retained from the linked baseline; both optimized interruptions and RV32 General were measured again.
 
-## Mixed Fluent Block
+## Mixed EVM Block
 
 Eight signed transactions: four transfers, A → B → C delegate calls with C rollback, EVM storage commit and revert, and a direct rWasm storage interruption. The block consumes 194,158 gas and exercises 13 interruptions and 13 resumptions. Transaction recovery, REVM, receipts, gas accounting and trie updates execute in the proved root. EVM bytecode remains interpreted by the historical Wasm EVM runtime in both profiles.
 

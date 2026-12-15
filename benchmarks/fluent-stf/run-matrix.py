@@ -17,7 +17,7 @@ import time
 import run as common
 
 BACKENDS = ['interruptions', 'rv32', 'sp1', 'rwasm']
-CASES = ['empty', 'transfer-10', 'nested-abc', 'rwasm-storage', 'fluent-block']
+CASES = ['empty', 'transfer-10', 'nested-abc', 'rwasm-storage', 'evm-block', 'fluent-block']
 
 
 def now():
@@ -48,8 +48,6 @@ def main():
         parser.error('threads must be positive')
     if 'sp1' in args.backends and (not args.sp1_binary or not args.sp1_elf):
         parser.error('SP1 requires explicit --sp1-binary and --sp1-elf')
-    if args.witness_format == 'raw' and any(b not in ['interruptions', 'rv32'] for b in args.backends):
-        parser.error('raw comparison requires rebuilt interruptions/rv32 guests')
     common.prepare_sources()
     root = common.ROOT
     fixtures = {}
@@ -58,7 +56,7 @@ def main():
         if args.witness_format == 'legacy':
             fixtures[case] = legacy
             continue
-        raw = root / 'artifacts/fluent-stf/fixtures-raw-v1' / case
+        raw = root / 'artifacts/fluent-stf/fixtures-raw-v1' / (case + '-' + common.sha(legacy / 'input.bin')[:12])
         if not raw.exists():
             common.command([str(root / 'target/release/convert-stf-witness'), str(legacy), str(raw)])
         provenance = json.loads((raw / 'witness-source.json').read_text())

@@ -1,4 +1,4 @@
-//! Mixed synthetic full block, adapted from the pinned fixture suite generator (634ae02).
+//! EVM-heavy and direct-rWasm synthetic full blocks, adapted from the pinned fixture suite generator (634ae02).
 //! No RPC or production keys; reference execution computes every expected root.
 use alloy_consensus::{
     proofs, Block, BlockBody, Header, SignableTransaction, TxEip1559, TxReceipt,
@@ -107,7 +107,7 @@ fn delegate(code: &mut Vec<u8>, to: Address, success: bool) {
     }
     check_stack(code);
 }
-fn wasm_storage() -> Result<Bytecode> {
+fn wasm_storage(value: u8) -> Result<Bytecode> {
     use fluentbase_sdk::{import_linker_v1_preview, syscall::SYSCALL_ID_STORAGE_WRITE};
     let id = SYSCALL_ID_STORAGE_WRITE
         .as_slice()
@@ -120,7 +120,7 @@ fn wasm_storage() -> Result<Bytecode> {
         (memory (export "memory") 1)
         (data (i32.const 0) "{id}")
         (func (export "main")
-            i32.const 64 i32.const 42 i32.store8
+            i32.const 64 i32.const {value} i32.store8
             i32.const 0 i32.const 32 i32.const 64 i32.const 0 i32.const 0 call $exec
             if unreachable end))"#
     ))?;
@@ -131,13 +131,24 @@ fn wasm_storage() -> Result<Bytecode> {
     Ok(Bytecode::new_rwasm(module, None))
 }
 
-fn build(
-    name: &str,
-    tx_count: usize,
-    code: Option<Bytecode>,
-    nested: bool,
-    destination: &std::path::Path,
-) -> Result<()> {
+#[derive(Clone, Copy)]
+enum BlockKind {
+    Evm,
+    Fluent,
+}
+impl BlockKind {
+    fn name(self) -> &'static str {
+        match self {
+            Self::Evm => "evm-block",
+            Self::Fluent => "fluent-block",
+        }
+    }
+}
+fn build(kind: BlockKind, destination: &std::path::Path) -> Result<()> {
+    let name = kind.name();
+    let tx_count = 8;
+    let native = matches!(kind, BlockKind::Fluent);
+    let nested = !native;
     // Public, fixed test key (0x01 repeated), strictly for synthetic fixtures.
     let signer: PrivateKeySigner =
         "0101010101010101010101010101010101010101010101010101010101010101".parse()?;
@@ -151,11 +162,6 @@ fn build(
     accounts[0].nonce = 0;
     accounts[1].balance = U256::from(1);
     accounts[1].nonce = 0;
-    if let Some(code) = code {
-        let mut account = Account::new(A, code);
-        account.storage.insert(U256::ZERO, U256::from(7));
-        accounts.push(account);
-    }
     if nested {
         let mut a = vec![0x60, 1, 0x60, 0, 0x55];
         delegate(&mut a, B, true);
@@ -179,14 +185,25 @@ fn build(
         ]);
     }
 
-    for (address, code) in [
-        (Address::with_last_byte(0xd2), raw("602a60005500")),
-        (Address::with_last_byte(0xe2), raw("602a60005560006000fd")),
-        (Address::with_last_byte(0xf2), wasm_storage()?),
-    ] {
-        let mut account = Account::new(address, code);
-        account.storage.insert(U256::ZERO, U256::from(7));
-        accounts.push(account);
+    if native {
+        for index in 0..8u8 {
+            let mut account = Account::new(
+                Address::with_last_byte(0xa0 + index),
+                wasm_storage(42 + index)?,
+            );
+            account.storage.insert(U256::ZERO, U256::from(7));
+            accounts.push(account);
+        }
+    } else {
+        for (address, code) in [
+            (Address::with_last_byte(0xd2), raw("602a60005500")),
+            (Address::with_last_byte(0xe2), raw("602a60005560006000fd")),
+            (Address::with_last_byte(0xf2), wasm_storage(42)?),
+        ] {
+            let mut account = Account::new(address, code);
+            account.storage.insert(U256::ZERO, U256::from(7));
+            accounts.push(account);
+        }
     }
     let mut needs_evm_runtime = false;
     for account in &mut accounts {
@@ -279,15 +296,19 @@ fn build(
             gas_limit: 1_000_000,
             max_fee_per_gas: 2_000_000_000,
             max_priority_fee_per_gas: 1_000_000_000,
-            to: TxKind::Call(match nonce {
-                0..=3 => RECIPIENT,
-                4 => A,
-                5 => Address::with_last_byte(0xd2),
-                6 => Address::with_last_byte(0xe2),
-                7 => Address::with_last_byte(0xf2),
-                _ => unreachable!(),
+            to: TxKind::Call(if native {
+                Address::with_last_byte(0xa0 + nonce as u8)
+            } else {
+                match nonce {
+                    0..=3 => RECIPIENT,
+                    4 => A,
+                    5 => Address::with_last_byte(0xd2),
+                    6 => Address::with_last_byte(0xe2),
+                    7 => Address::with_last_byte(0xf2),
+                    _ => unreachable!(),
+                }
             }),
-            value: if nonce < 4 {
+            value: if !native && nonce < 4 {
                 U256::from(1000)
             } else {
                 U256::ZERO
@@ -353,7 +374,7 @@ fn build(
             .receipts
             .iter()
             .enumerate()
-            .all(|(i, r)| r.status() == (i != 6)),
+            .all(|(i, r)| r.status() == (native || i != 6)),
         "unexpected receipt status in {name}"
     );
     let input = ClientExecutorInput {
@@ -370,12 +391,19 @@ fn build(
     let (actual, bridge) = shared::execute(input.clone())?;
     ensure!(actual == header, "reference/client headers differ");
     let mut storage = vec![];
-    for (address, value) in [
-        (A, 4u64),
-        (Address::with_last_byte(0xd2), 42),
-        (Address::with_last_byte(0xe2), 7),
-        (Address::with_last_byte(0xf2), 42),
-    ] {
+    let storage_values: Vec<_> = if native {
+        (0..8u8)
+            .map(|i| (Address::with_last_byte(0xa0 + i), u64::from(42 + i)))
+            .collect()
+    } else {
+        vec![
+            (A, 4),
+            (Address::with_last_byte(0xd2), 42),
+            (Address::with_last_byte(0xe2), 7),
+            (Address::with_last_byte(0xf2), 42),
+        ]
+    };
+    for (address, value) in storage_values {
         let actual: U256 = post.storage_tries[&keccak256(address)]
             .get_rlp(keccak256(U256::ZERO.to_be_bytes::<32>()).as_slice())?
             .unwrap_or_default();
@@ -397,7 +425,7 @@ fn build(
     ensure!(
         after.balance
             == U256::from(FUNDING)
-                - U256::from(4000u64)
+                - U256::from(if native { 0u64 } else { 4000 })
                 - U256::from(header.gas_used) * U256::from(2_000_000_000u64),
         "independent sender balance mismatch"
     );
@@ -406,7 +434,7 @@ fn build(
         balance: after.balance,
         nonce: after.nonce,
     }];
-    if tx_count > 0 {
+    if !native {
         let recipient = post
             .state_trie
             .get_rlp::<TrieAccount>(keccak256(RECIPIENT).as_slice())?
@@ -436,7 +464,11 @@ fn build(
     let post_bytes = bincode::serialize(&SortedState(&post))?;
     let expected = Expected {
         name: name.into(),
-        description: format!("Deterministic synthetic Fluent mainnet block: {name}"),
+        description: if native {
+            "Synthetic Fluent block: eight direct rWasm contracts each commit one isolated storage write".into()
+        } else {
+            "Synthetic EVM-heavy block: four transfers, nested EVM rollback, EVM storage commit/revert and one direct rWasm storage call".into()
+        },
         synthetic: true,
         chain_id: fluent_stf_primitives::FLUENT_CHAIN_ID,
         transactions: tx_count,
@@ -467,12 +499,22 @@ fn build(
     Ok(())
 }
 fn main() -> Result<()> {
-    let destination = std::env::args_os()
-        .nth(1)
-        .map(std::path::PathBuf::from)
-        .unwrap_or_else(|| {
-            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../fixtures/fluent-block")
-        });
-    anyhow::ensure!(!destination.exists(), "fixture directory already exists");
-    build("fluent-block", 8, None, true, &destination)
+    let mut args = std::env::args_os().skip(1).collect::<Vec<_>>();
+    let kind = if args.first().is_some_and(|arg| arg == "--evm") {
+        args.remove(0);
+        BlockKind::Evm
+    } else {
+        BlockKind::Fluent
+    };
+    ensure!(
+        args.len() <= 1,
+        "usage: generate-fluent-block [--evm] [new-directory]"
+    );
+    let destination = args.pop().map(std::path::PathBuf::from).unwrap_or_else(|| {
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../fixtures")
+            .join(kind.name())
+    });
+    ensure!(!destination.exists(), "fixture directory already exists");
+    build(kind, &destination)
 }

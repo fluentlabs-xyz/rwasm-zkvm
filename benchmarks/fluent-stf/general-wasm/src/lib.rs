@@ -11,8 +11,8 @@ extern "C" {
 pub extern "C" fn main() {
     let mut bytes = vec![0; unsafe { _input_size() } as usize];
     unsafe { _read(bytes.as_mut_ptr(), 0, bytes.len() as u32) };
-    let (header, bridge) = shared::execute(
-        shared::decode(&bytes).unwrap_or_else(|_| panic!("invalid block encoding")),
+    let (header, bridge) = shared::execute_witness(
+        shared::decode_witness(&bytes).unwrap_or_else(|_| panic!("invalid block encoding")),
     )
     .unwrap_or_else(|_| panic!("invalid block"));
     use sha2::{Digest, Sha256};

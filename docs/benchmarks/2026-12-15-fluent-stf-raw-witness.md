@@ -1,5 +1,7 @@
 # Raw bytecode witnesses and verified-code execution
 
+Naming note: the historical internal fixture ID `fluent-block` in this report and its raw evidence refers to **EVM Block**, now stored as `evm-block`. The new **Fluent Block** fixture contains eight direct rWasm contract calls and has separate measurements.
+
 Fresh compressed CPU proofs of the same five full core-STF blocks on native rWasm interruptions and RISC-V OpenVM General. Both new rows consume identical raw-v1 witness bytes. The preceding benchmark used legacy transport for the same blocks. All public prefixes, state and receipt roots, gas and rollback expectations are preserved. Eight Rayon threads, one prover at a time, one sample per cell.
 
 | Fixture | Previous interruptions | Raw interruptions | Previous RV32 General | Raw RV32 General | New speedup |
@@ -8,11 +10,11 @@ Fresh compressed CPU proofs of the same five full core-STF blocks on native rWas
 | transfer-10 | 802.18 s | 790.84 s | 860.60 s | 802.93 s | 1.02× |
 | nested-abc | 687.93 s | 394.20 s | 946.98 s | 849.13 s | 2.15× |
 | rwasm-storage | 94.66 s | 99.04 s | 99.54 s | 96.62 s | 0.98× |
-| fluent-block | 1,209.03 s | 956.77 s | 1,558.35 s | 1,446.44 s | 1.51× |
+| EVM Block | 1,209.03 s | 956.77 s | 1,558.35 s | 1,446.44 s | 1.51× |
 
 Times exclude discovery, executable preparation, key generation and verification. Every new proof was verified in a fresh process. Small single-sample differences are not statistically established speedups. Existing OpenVM, crypto, security parameters and eight-thread CPU configuration are preserved.
 
-## Mixed Fluent Block
+## Mixed EVM Block
 
 The same eight signed transactions consume 194,158 gas and exercise six application entries, thirteen interruptions and thirteen resumptions. EVM code continues to be interpreted by the historical Wasm EVM runtime; native interruptions remove the outer rWasm interpreter.
 

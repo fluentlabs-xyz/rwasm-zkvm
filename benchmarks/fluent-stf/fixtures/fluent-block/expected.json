@@ -1,50 +1,65 @@
 {
   "name": "fluent-block",
-  "description": "Deterministic synthetic Fluent mainnet block: fluent-block",
+  "description": "Synthetic Fluent block: eight direct rWasm contracts each commit one isolated storage write",
   "synthetic": true,
   "chain_id": 25363,
   "transactions": 8,
-  "input_sha256": "14897f5c536d8820432112c057bb27397d2cf0780899d4132f8cc838a136a527",
-  "post_state_sha256": "2d07124d61485de0944caf7541f2a652879b80e884dbf897544f39b227cca53c",
-  "parent_hash": "0x93811544e7b620b5b30c2f2d9d4fa3a06f8af588e8433e9432f82839c7bd165e",
-  "block_hash": "0x81ef5174a6c9ac0d0e839316bb43387afef60dcc723804ca98fa3890f313dc51",
-  "state_root": "0xec5de99ec734919f689c71da4d780b168af8d2ff528f3999be84b3bc50f68d2f",
-  "receipts_root": "0x8fde28b86c665dd03a427b26f2e01dedc1602ed2870d302f7b3175b03d3facd6",
-  "gas_used": 194158,
+  "input_sha256": "3b5ab432fa7aeba04c1b246007341bc72efa4c087b8d3f2fbc86c13d171bbfe7",
+  "post_state_sha256": "a2b27e1d676581953b1dfd36cf979fd5a7adc11c237ae4f0fb018fef85b035f3",
+  "parent_hash": "0x847bc6918b6a02086f5e8f880f39fb1f80ef80f00f50fdf4443c3c9b137cb83d",
+  "block_hash": "0x2175c9225c25aaf853920657780fb1c55da3d60a27dd24b00f5c3e41af8301dd",
+  "state_root": "0x5951f24737923be0d902d74cda407a746b12a11a15bca4dfcbc0e19f83d42913",
+  "receipts_root": "0x5b44c2c9978a052b706716ce549f84400e77d3d0e609fcd53916a73376545749",
+  "gas_used": 208424,
   "withdrawal_hash": "0xc5d2460186f7233c927e7db2dcc703c0e500b653ca82273b7bfad8045d85a470",
   "deposit_hash": "0xc5d2460186f7233c927e7db2dcc703c0e500b653ca82273b7bfad8045d85a470",
   "storage": [
     {
+      "address": "0x00000000000000000000000000000000000000a0",
+      "slot": "0x0",
+      "value": "0x2a"
+    },
+    {
       "address": "0x00000000000000000000000000000000000000a1",
       "slot": "0x0",
-      "value": "0x4"
+      "value": "0x2b"
     },
     {
-      "address": "0x00000000000000000000000000000000000000d2",
+      "address": "0x00000000000000000000000000000000000000a2",
       "slot": "0x0",
-      "value": "0x2a"
+      "value": "0x2c"
     },
     {
-      "address": "0x00000000000000000000000000000000000000e2",
+      "address": "0x00000000000000000000000000000000000000a3",
       "slot": "0x0",
-      "value": "0x7"
+      "value": "0x2d"
     },
     {
-      "address": "0x00000000000000000000000000000000000000f2",
+      "address": "0x00000000000000000000000000000000000000a4",
       "slot": "0x0",
-      "value": "0x2a"
+      "value": "0x2e"
+    },
+    {
+      "address": "0x00000000000000000000000000000000000000a5",
+      "slot": "0x0",
+      "value": "0x2f"
+    },
+    {
+      "address": "0x00000000000000000000000000000000000000a6",
+      "slot": "0x0",
+      "value": "0x30"
+    },
+    {
+      "address": "0x00000000000000000000000000000000000000a7",
+      "slot": "0x0",
+      "value": "0x31"
     }
   ],
   "accounts": [
     {
       "address": "0x1a642f0e3c3af545e7acbd38b07251b3990914f1",
-      "balance": "0x8ac5c1d8acaa5860",
+      "balance": "0x8ac5a7e58cf0e000",
       "nonce": 8
-    },
-    {
-      "address": "0x00000000000000000000000000000000000000d1",
-      "balance": "0xfa0",
-      "nonce": 0
     }
   ]
 }

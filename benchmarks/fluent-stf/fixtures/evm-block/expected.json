@@ -1,0 +1,50 @@
+{
+  "name": "evm-block",
+  "description": "Synthetic EVM-heavy block: four transfers, nested EVM rollback, EVM storage commit/revert and one direct rWasm storage call",
+  "synthetic": true,
+  "chain_id": 25363,
+  "transactions": 8,
+  "input_sha256": "14897f5c536d8820432112c057bb27397d2cf0780899d4132f8cc838a136a527",
+  "post_state_sha256": "2d07124d61485de0944caf7541f2a652879b80e884dbf897544f39b227cca53c",
+  "parent_hash": "0x93811544e7b620b5b30c2f2d9d4fa3a06f8af588e8433e9432f82839c7bd165e",
+  "block_hash": "0x81ef5174a6c9ac0d0e839316bb43387afef60dcc723804ca98fa3890f313dc51",
+  "state_root": "0xec5de99ec734919f689c71da4d780b168af8d2ff528f3999be84b3bc50f68d2f",
+  "receipts_root": "0x8fde28b86c665dd03a427b26f2e01dedc1602ed2870d302f7b3175b03d3facd6",
+  "gas_used": 194158,
+  "withdrawal_hash": "0xc5d2460186f7233c927e7db2dcc703c0e500b653ca82273b7bfad8045d85a470",
+  "deposit_hash": "0xc5d2460186f7233c927e7db2dcc703c0e500b653ca82273b7bfad8045d85a470",
+  "storage": [
+    {
+      "address": "0x00000000000000000000000000000000000000a1",
+      "slot": "0x0",
+      "value": "0x4"
+    },
+    {
+      "address": "0x00000000000000000000000000000000000000d2",
+      "slot": "0x0",
+      "value": "0x2a"
+    },
+    {
+      "address": "0x00000000000000000000000000000000000000e2",
+      "slot": "0x0",
+      "value": "0x7"
+    },
+    {
+      "address": "0x00000000000000000000000000000000000000f2",
+      "slot": "0x0",
+      "value": "0x2a"
+    }
+  ],
+  "accounts": [
+    {
+      "address": "0x1a642f0e3c3af545e7acbd38b07251b3990914f1",
+      "balance": "0x8ac5c1d8acaa5860",
+      "nonce": 8
+    },
+    {
+      "address": "0x00000000000000000000000000000000000000d1",
+      "balance": "0xfa0",
+      "nonce": 0
+    }
+  ]
+}

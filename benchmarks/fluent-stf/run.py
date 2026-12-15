@@ -16,9 +16,9 @@ import time
 
 ROOT = Path(__file__).resolve().parents[2]
 FLUENTBASE_REV = 'cfea1af463bb9047fb0058295c514384b284da8c'
-STF_REV = '3317c908b83b50335a191d74e3d7cf21f2cff24e'
+STF_REV = '4eec479539746f26bf540f6a3a5024e3db48a63b'
 CASES = ['empty', 'transfer-1', 'transfer-10', 'transfer-100',
-         'storage-write', 'storage-revert', 'nested-abc', 'rwasm-storage', 'fluent-block']
+         'storage-write', 'storage-revert', 'nested-abc', 'rwasm-storage', 'evm-block', 'fluent-block']
 
 
 def command(args, **kwargs):
@@ -44,8 +44,8 @@ def fingerprint():
 
 
 def fixture_dir(case):
-    if case == 'fluent-block':
-        return ROOT / 'benchmarks/fluent-stf/fixtures/fluent-block'
+    if case in ['evm-block', 'fluent-block']:
+        return ROOT / 'benchmarks/fluent-stf/fixtures' / case
     return ROOT.parent / 'fluent-stf-sp1/fixtures/stf' / case
 
 
