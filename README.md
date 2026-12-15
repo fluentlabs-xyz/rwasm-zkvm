@@ -465,6 +465,23 @@ are recorded separately from the measured proof timings. Complete execution-only
 profiles, diagnostic source and logs are retained locally under ignored
 `artifacts/stf-emulation/interpreter-profile-20261210/`.
 
+## Full Fluent block benchmarks
+
+Real CPU compressed proofs on the Apple M5 Max with 48 GiB RAM and eight Rayon threads. All columns are full synthetic blocks; **Fluent Block** mixes eight signed transactions, nested rollback, EVM storage and direct rWasm storage.
+
+| Backend | Empty | Transfer-10 | A → B → C | rWasm storage | Fluent Block (8 tx) |
+|---|---:|---:|---:|---:|---:|
+| rWasm OpenVM General | 45.51 s | 11,818.02 s | 6,234.28 s | 1,276.52 s | 14,922.78 s |
+| rWasm OpenVM Interruptions | 20.71 s | 794.64 s | 993.28 s | 91.27 s | 1,940.63 s |
+| RISC-V SP1 General | 373.48 s | 422.39 s | 2,195.46 s | 414.85 s | 2,291.48 s |
+| RISC-V OpenVM General | 22.14 s | 829.78 s | 920.49 s | 93.69 s | 1,649.31 s |
+
+All 20 cells have real compressed proofs and fresh-process verification. Seven earlier samples are retained; thirteen missing cells were measured by the new sequential runner. Proving times exclude compilation, discovery, executable preparation, key generation and fresh verification.
+
+The Interruptions row uses an RV32 STF root and native lowered rWasm application frames. General rows retain rWasm application interpretation inside the proved STF. SP1 uses RV64; OpenVM uses RV32 circuits. EVM bytecode remains interpreted in every row. These are different circuit/security and crypto-acceleration profiles, with one CPU proof sample per cell.
+
+[Detailed results, fixture contents and raw evidence](docs/benchmarks/2026-12-15-full-fluent-stf-matrix.md) · [Build and reproduce](benchmarks/fluent-stf/README.md)
+
 ## Execution and security scope
 
 All **92 pure opcodes** of the pinned default rWasm ISA are lowered; the separate
@@ -483,8 +500,9 @@ Defaults allow 16 MiB input Wasm, 64 MiB guest memory, 65,536 canonical instruct
 
 The implementation generates and verifies real CPU proofs using production OpenVM
 App parameters. The semantic lowering and STF kernel have **not been audited**.
-The STF kernel includes recursive app-proof verification; full block validity,
-settlement proofs and integration with the chain state backend remain separate work. See the [security model](SECURITY.md) and
+The STF kernel includes recursive app-proof verification. The full-block benchmark
+proves the production core STF on offline synthetic fixtures. DA/KZG, Nitro,
+settlement and production chain integration remain separate work. See the [security model](SECURITY.md) and
 [exact proof statement](docs/security/soundness.md).
 
 Licensed under [Apache-2.0](LICENSE).
