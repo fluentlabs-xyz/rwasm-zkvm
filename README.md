@@ -87,6 +87,8 @@ cargo run --release --locked -- verify --no-fuel fixtures/add.wat main 0 artifac
 
 ### Full Fluent blocks
 
+The latest [Fluent Block comparison](#full-fluent-block-benchmarks) proves eight direct rWasm contract calls across all four profiles. The following table retains the earlier fixture measurements.
+
 Full core-STF fixtures run transaction recovery, REVM and trie processing, with application frames lowered natively, `_exec` interruptions and root-only `_resume`. On an M5 Max with eight CPU threads, isolated compressed-proof samples were:
 
 | Full block | Native OpenVM STF | SP1 RV64 with rWasm interpretation |
@@ -467,7 +469,30 @@ profiles, diagnostic source and logs are retained locally under ignored
 
 ## Full Fluent block benchmarks
 
-Latest comparison with raw bytecode witnesses and Fluentbase verified-code handles. Both backends prove identical raw-v1 witnesses for the same full synthetic blocks as the earlier runs. Real compressed CPU proofs on the Apple M5 Max, eight Rayon threads, one prover at a time.
+The new **Fluent Block** contains eight signed calls to eight direct rWasm storage contracts,
+following the former transaction-8 pattern. Each writes to its own account; all eight succeed,
+using 208,424 gas and eight `_exec` interruptions/root resumptions. The earlier mixed fixture
+is now **EVM Block**, with its original input and block hash preserved.
+
+| Backend | Fluent Block (8 rWasm tx) | Executed instructions |
+|---|---:|---:|
+| rWasm OpenVM General | 10,231.66 s | 1,612,534,413 |
+| rWasm OpenVM Interruptions | 644.76 s | 90,490,261 |
+| RISC-V SP1 General | 418.65 s | 5,235,185 |
+| RISC-V OpenVM General | 684.01 s | 90,855,977 |
+
+All four are real compressed CPU proofs of identical raw-v1 witness bytes, verified in fresh
+processes. Apple M5 Max / 48 GiB / eight Rayon workers, sequential, one sample per backend;
+setup and verification are excluded. Interruptions take **5.74% less time** than RV32 General
+in this run. SP1 is fastest. Native application and bridge work is only 0.04% of executed
+instructions; software root signature recovery dominates. SP1 uses RV64 and different crypto
+acceleration; these are distinct circuit/security profiles.
+
+[Fluent Block results, instruction profile and raw evidence](docs/benchmarks/2026-12-15-direct-rwasm-block.md) · [Reproduce](benchmarks/fluent-stf/README.md#evm-block-and-fluent-block)
+
+### Earlier raw-witness comparison
+
+The preceding comparison uses raw bytecode witnesses and Fluentbase verified-code handles. Both backends prove identical raw-v1 witnesses for the same full synthetic blocks as the earlier runs. Real compressed CPU proofs on the Apple M5 Max, eight Rayon threads, one prover at a time.
 
 | Backend | Empty | Transfer-10 | A → B → C | rWasm storage | EVM Block (8 tx) |
 |---|---:|---:|---:|---:|---:|

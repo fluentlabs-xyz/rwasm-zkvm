@@ -181,3 +181,5 @@ instructions when growth is constant, cannot repeat and cannot be reentered by t
 Dynamic growth or unknown control flow keeps the full reservation. Logical memory limits,
 fuel, bounds checks and verifier reconstruction remain the same. This fits eight independent
 one-page contracts in the existing 192 MiB application arena without sharing their storage.
+
+[Matched four-profile Fluent Block results and proof evidence](../../docs/benchmarks/2026-12-15-direct-rwasm-block.md).
