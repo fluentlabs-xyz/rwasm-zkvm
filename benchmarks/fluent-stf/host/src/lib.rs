@@ -280,3 +280,5 @@ mod decode_tests {
         assert!(postcard::from_bytes::<Record>(&bytes).is_err());
     }
 }
+
+pub mod profile;

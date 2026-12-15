@@ -40,7 +40,7 @@ RAYON_NUM_THREADS=8 target/release/prove-native-stf verify ../fluent-stf-sp1/fix
 
 `crates/stf/src/runtime.rs` implements PR #584's `RuntimeExecutor` using native frames. The fixture STF still uses REVM v107 and the older Fluentbase facade; `runtime/` adapts its existing entry points to the new executor interface. It preserves the canonical interpreter outside the explicitly selected native scope. The proof guest selects `native-exec` and has no interpreter fallback. This does not migrate production REVM to v120 or replace its resolver with `JournalCodePreimages`.
 
-The host first executes the STF to discover a transcript. That transcript and module preimages are untrusted witness data. Verification does not replay the STF or the apps. It reconstructs the linked executable from the approved root ELF and admitted code, checks the consuming continuation ledger and derives the expected executable commitment. The proof constrains every real root request digest, native interruption's hash/input/state/fuel, live-memory read, result, fuel accounting and resume. Missing, changed, additional or reordered operations cannot be accepted by supplying a different transcript alone.
+The host first executes the STF to discover a transcript. That transcript and module preimages are untrusted witness data. Verification does not replay the STF or the apps. It reconstructs the linked executable from the approved root ELF and admitted code, checks the consuming continuation ledger and derives the expected executable commitment. The proof constrains every real root request field and payload byte, native interruption's hash/input/state/fuel, live-memory read, result, fuel accounting and resume. Missing, changed, additional or reordered operations cannot be accepted by supplying a different transcript alone.
 
 The public statement is SHA-256 of the existing 128-byte core-STF public prefix. The fixture's expected header/state/receipts/gas and prefix are also checked in host discovery. This scope excludes DA/KZG verification and Nitro attestation, matching the offline SP1 core-STF suite.
 
@@ -90,4 +90,35 @@ Regenerate the mixed fixture into a new directory and compare before replacing a
 ```sh
 target/release/generate-fluent-block /tmp/fluent-block-regenerated
 RUSTC_WRAPPER= CARGO_TARGET_DIR="$PWD/target" cargo +1.96.0 test --release --locked --offline --manifest-path benchmarks/fluent-stf/host/Cargo.toml --test fluent_block
+```
+
+## Optimized interruption bridge
+
+The root/native ABI uses fixed RV32 words and borrowed request slices. Every scalar,
+including unused fields, and every payload byte is checked against the verifier-reconstructed
+invocation. Replies point into committed metadata outside application memory; execution
+results are checked against the live native frame before those bytes are returned. Postcard
+is retained only for the untrusted host discovery file, outside proved execution.
+
+The root authenticates a module on first use and retains its code-hash handle across
+transaction resets, matching canonical module-cache residency. This avoids repeated
+serialization and hashing without accepting a new unauthenticated module. Word copies
+and comparisons preserve a byte fallback for unaligned pointers and exact trailing bytes.
+Dispatch uses bounds-checked jump tables. Root calls preserve the RV32 ABI register set;
+application interruptions preserve all live registers, PC and private memory.
+
+To attribute execution instructions, without generating a proof:
+
+```sh
+RAYON_NUM_THREADS=8 target/release/prove-native-stf profile benchmarks/fluent-stf/fixtures/fluent-block artifacts/fluent-stf/profile
+```
+
+The profile sums per-PC frequencies across every continuation segment and reports root,
+application and bridge instructions, ELF function counts and per-segment AIR heights.
+These are execution counts, not a division of proving time.
+
+Rerun the matched five-fixture CPU proof comparison in a new directory:
+
+```sh
+python3 benchmarks/fluent-stf/run-matrix.py --backends interruptions rv32 --threads 8 --output artifacts/fluent-stf/optimized-matrix
 ```

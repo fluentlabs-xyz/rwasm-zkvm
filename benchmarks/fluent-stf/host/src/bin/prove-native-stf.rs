@@ -26,11 +26,11 @@ fn main() -> Result<()> {
     let args: Vec<_> = env::args().skip(1).collect();
     ensure!(
         args.len() == 3,
-        "usage: prove-native-stf <execute|prove|verify> <fixture-dir> <output-dir>"
+        "usage: prove-native-stf <execute|prove|verify|profile> <fixture-dir> <output-dir>"
     );
     let mode = &args[0];
     ensure!(
-        ["execute", "prove", "verify"].contains(&mode.as_str()),
+        ["execute", "prove", "verify", "profile"].contains(&mode.as_str()),
         "unknown mode"
     );
     let directory = PathBuf::from(&args[2]);
@@ -90,16 +90,18 @@ fn main() -> Result<()> {
         .build())?;
     let started = Instant::now();
     let root_exe = cv(sdk.convert_to_exe(link::sparse_elf(&elf)?.as_slice()))?;
-    let exe = std::sync::Arc::new(link::link(
-        std::sync::Arc::unwrap_or_clone(root_exe),
-        &elf,
-        &discovery,
-    )?);
+    let program = link::link_profiled(std::sync::Arc::unwrap_or_clone(root_exe), &elf, &discovery)?;
+    let regions = program.regions;
+    let exe = std::sync::Arc::new(program.exe);
     let preparation_ms = started.elapsed().as_secs_f64() * 1000.;
     let mut input = StdIn::default();
     input.write(&fixture.bytes);
     let mut report = serde_json::json!({"backend":"openvm-native-fluent-stf","scope":"full-core-stf","fixture":fixture.expected.name,"input_sha256":fixture.expected.input_sha256,"elf_sha256":hex::encode(Sha256::digest(&elf)),"proof_digest":hex::encode(expected),"discovery_ms":discovery_ms,"preparation_ms":preparation_ms,"bridge_calls":discovery.records.len(),"linked_instructions":exe.program.len()});
-    if mode == "execute" {
+    if mode == "profile" {
+        let profile = fluent_openvm_stf_bench::profile::execute(&sdk, &exe, &regions, &elf, input)?;
+        report["profile"] = profile;
+        report["proof_generated"] = false.into();
+    } else if mode == "execute" {
         let started = Instant::now();
         let (values, segments) = cv(sdk.execute_metered(exe, input))?;
         ensure!(values == expected, "full native STF output mismatch");

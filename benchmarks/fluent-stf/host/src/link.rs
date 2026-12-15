@@ -5,7 +5,9 @@ use crate::{
 };
 use anyhow::{ensure, Context, Result};
 use elf::{endian::LittleEndian, ElfBytes};
-use fluent_native_abi::{APP_ARENA_BYTES, REPLY_CAPACITY, ROOT_STATE_BYTES};
+use fluent_native_abi::{
+    APP_ARENA_BYTES, DATA_POINTER_WORD, REPLY_CAPACITY, REPLY_OFFSET, REPLY_WORDS, ROOT_STATE_BYTES,
+};
 use openvm_instructions::{exe::VmExe, instruction::Instruction, LocalOpcode, SystemOpcode};
 use openvm_rv32im_transpiler::{
     BaseAluOpcode as Alu, BranchEqualOpcode as Branch, BranchLessThanOpcode as BranchLt,
@@ -13,7 +15,6 @@ use openvm_rv32im_transpiler::{
 };
 use openvm_stark_backend::p3_field::{PrimeCharacteristicRing, PrimeField32};
 use openvm_stark_sdk::p3_baby_bear::BabyBear as F;
-use sha2::{Digest, Sha256};
 
 pub fn symbol(elf: &[u8], name: &str) -> Result<(u32, u32)> {
     let parsed = ElfBytes::<LittleEndian>::minimal_parse(elf)?;
@@ -130,17 +131,48 @@ impl Assembly {
         }
         self.set(4, source);
         self.set(8, destination);
-        self.set(12, length.try_into()?);
-        self.set(24, 1);
+        let words = if (destination | source).is_multiple_of(4) {
+            length / 4
+        } else {
+            0
+        };
+        if words > 0 {
+            self.copy_loop(words, 4)?;
+        }
+        let tail = length - words * 4;
+        if tail > 0 {
+            self.copy_loop(tail, 1)?;
+        }
+        Ok(())
+    }
+    fn copy_loop(&mut self, count: usize, width: u32) -> Result<()> {
+        self.set(12, count.try_into()?);
+        self.set(24, width);
         let head = self.pc();
-        self.mem(Mem::LOADBU, 16, 4, 0);
-        self.mem(Mem::STOREB, 16, 8, 0);
+        self.mem(if width == 4 { Mem::LOADW } else { Mem::LOADBU }, 16, 4, 0);
+        self.mem(if width == 4 { Mem::STOREW } else { Mem::STOREB }, 16, 8, 0);
         for register in [4, 8] {
             self.emit(Alu::ADD, &[register, register, 24, 1, 1]);
         }
-        self.emit(Alu::SUB, &[12, 12, 24, 1, 1]);
+        self.emit(Alu::SUB, &[12, 12, 1, 1, 0]);
         let at = self.emit(Branch::BNE, &[12, 0, 0, 1, 1]);
         self.patch(at, head)
+    }
+    /// A bounds-checked computed jump into a table of unconditional branches.
+    fn dispatch_table(&mut self, count: usize) -> Result<Vec<usize>> {
+        self.set(8, count.try_into()?);
+        let reject = self.emit(BranchLt::BGEU, &[4, 8, 0, 1, 1]);
+        self.failures.push(reject);
+        self.emit(Alu::ADD, &[4, 4, 4, 1, 1]);
+        self.emit(Alu::ADD, &[4, 4, 4, 1, 1]);
+        let table = self.pc() + 16; // two constant instructions, add, jalr
+        self.set(8, table);
+        self.emit(Alu::ADD, &[4, 4, 8, 1, 1]);
+        self.emit(Jalr::JALR, &[0, 4, 0, 1, 0]);
+        debug_assert_eq!(self.pc(), table);
+        Ok((0..count)
+            .map(|_| self.emit(Branch::BEQ, &[0, 0, 0, 1, 1]))
+            .collect())
     }
 }
 fn branch(target: u32, source: u32) -> Result<Instruction<F>> {
@@ -158,6 +190,11 @@ fn branch(target: u32, source: u32) -> Result<Instruction<F>> {
     Ok(instruction)
 }
 
+// The root calls an extern-C function: preserve ra/sp/gp/tp and the RV32 callee-saved
+// registers. Applications suspend at arbitrary PCs and retain the complete register set.
+const ROOT_REGISTERS: &[u32] = &[
+    4, 8, 12, 16, 32, 36, 72, 76, 80, 84, 88, 92, 96, 100, 104, 108,
+];
 const SAVE: u32 = 0x6100;
 const RESUME: u32 = 0x6180;
 const CURSOR: u32 = 128;
@@ -165,13 +202,14 @@ const CONTROL: u32 = 132;
 const EVENT: u32 = 136;
 const INSTANCE: u32 = 140;
 struct Metadata {
-    reply: u32,
-    encoded: Vec<u8>,
+    reply: [u32; REPLY_WORDS],
     output: u32,
     input: u32,
     returns: u32,
     hash: u32,
+    request: u32,
 }
+
 impl Assembly {
     fn put(&mut self, address: u32, value: u32) {
         self.set(120, address);
@@ -194,30 +232,56 @@ impl Assembly {
             self.emit(Alu::ADD, &[4, left as usize, 0, 1, 1]);
         }
         self.set(8, right);
-        self.set(12, length.try_into()?);
-        self.set(24, 1);
+        if length >= 4 {
+            // Dynamic root and Wasm pointers may be unaligned: retain the byte path.
+            self.emit(Alu::OR, &[28, 4, 8, 1, 1]);
+            self.emit(Alu::AND, &[28, 28, 3, 1, 0]);
+            let fallback = self.emit(Branch::BNE, &[28, 0, 0, 1, 1]);
+            self.compare_loop(length / 4, 4)?;
+            if !length.is_multiple_of(4) {
+                self.compare_loop(length % 4, 1)?;
+            }
+            let done = self.emit(Branch::BEQ, &[0, 0, 0, 1, 1]);
+            self.patch(fallback, self.pc())?;
+            self.compare_loop(length, 1)?;
+            self.patch(done, self.pc())?;
+        } else {
+            self.compare_loop(length, 1)?;
+        }
+        Ok(())
+    }
+    fn compare_loop(&mut self, count: usize, width: u32) -> Result<()> {
+        self.set(12, count.try_into()?);
+        self.set(24, width);
         let head = self.pc();
-        self.mem(Mem::LOADBU, 16, 4, 0);
-        self.mem(Mem::LOADBU, 20, 8, 0);
+        let op = if width == 4 { Mem::LOADW } else { Mem::LOADBU };
+        self.mem(op, 16, 4, 0);
+        self.mem(op, 20, 8, 0);
         self.reject_if_different(16, 20);
         for register in [4, 8] {
             self.emit(Alu::ADD, &[register, register, 24, 1, 1]);
         }
-        self.emit(Alu::SUB, &[12, 12, 24, 1, 1]);
+        self.emit(Alu::SUB, &[12, 12, 1, 1, 0]);
         let at = self.emit(Branch::BNE, &[12, 0, 0, 1, 1]);
         self.patch(at, head)
     }
     fn save(&mut self, address: u32) {
+        self.save_registers(address, &(4..124).step_by(4).collect::<Vec<_>>());
+    }
+    fn save_registers(&mut self, address: u32, registers: &[u32]) {
         self.set(124, address);
-        for register in (4..124).step_by(4) {
+        for &register in registers {
             self.mem(Mem::STOREW, register, 124, register);
         }
     }
-    fn restore(&mut self, address: u32) {
+    fn restore_registers(&mut self, address: u32, registers: &[u32]) {
         self.set(124, address);
-        for register in (4..124).step_by(4) {
+        for &register in registers {
             self.mem(Mem::LOADW, register, 124, register);
         }
+    }
+    fn restore(&mut self, address: u32) {
+        self.restore_registers(address, &(4..124).step_by(4).collect::<Vec<_>>());
     }
     fn range(&mut self, size: u32, offset: u32, length: u32) -> Result<()> {
         let end = offset
@@ -230,19 +294,14 @@ impl Assembly {
         self.failures.push(at);
         Ok(())
     }
-    fn root_reply(
-        &mut self,
-        arena: u32,
-        reply: u32,
-        metadata: &Metadata,
-        marker: u32,
-    ) -> Result<()> {
-        self.copy(reply, metadata.reply, metadata.encoded.len())?;
+    fn root_reply(&mut self, arena: u32, metadata: &Metadata, marker: u32) -> Result<()> {
         self.set(124, arena);
         self.mem(Mem::LOADW, 28, 124, CONTROL);
-        self.set(8, metadata.encoded.len() as u32);
-        self.mem(Mem::STOREW, 8, 28, 40);
-        self.restore(arena);
+        for (index, word) in metadata.reply.iter().enumerate() {
+            self.set(8, *word);
+            self.mem(Mem::STOREW, 8, 28, REPLY_OFFSET + index as u32 * 4);
+        }
+        self.restore_registers(arena, ROOT_REGISTERS);
         self.jump(marker + 4)
     }
     fn context(
@@ -319,14 +378,20 @@ fn decode_module(raw: &[u8]) -> Result<rwasm::RwasmModule> {
     Ok(inner.into())
 }
 
+pub struct LinkedProgram {
+    pub exe: VmExe<F>,
+    /// Half-open PC ranges; all remaining emitted instructions belong to the bridge.
+    pub regions: Vec<(String, u32, u32)>,
+}
 pub fn link(exe: VmExe<F>, elf: &[u8], discovery: &Discovery) -> Result<VmExe<F>> {
+    Ok(link_profiled(exe, elf, discovery)?.exe)
+}
+pub fn link_profiled(exe: VmExe<F>, elf: &[u8], discovery: &Discovery) -> Result<LinkedProgram> {
     let plan = Plan::new(discovery)?;
     let (marker, _) = symbol(elf, "fluent_native_dispatch")?;
     let (arena, size) = symbol(elf, "FLUENT_NATIVE_ARENA")?;
-    let (reply, reply_size) = symbol(elf, "FLUENT_NATIVE_REPLY")?;
     ensure!(
-        size as usize == ROOT_STATE_BYTES + APP_ARENA_BYTES
-            && reply_size as usize == REPLY_CAPACITY,
+        size as usize == ROOT_STATE_BYTES + APP_ARENA_BYTES,
         "root native arena layout mismatch"
     );
     let arena_end = arena.checked_add(size).context("root arena overflow")?;
@@ -340,6 +405,11 @@ pub fn link(exe: VmExe<F>, elf: &[u8], discovery: &Discovery) -> Result<VmExe<F>
     );
     let marker_index = ((marker - exe.program.pc_base) / 4) as usize;
     let original = exe.program.len();
+    let mut regions = vec![(
+        "root".into(),
+        exe.program.pc_base,
+        exe.program.pc_base + original as u32 * 4,
+    )];
     let terminations: Vec<_> = exe
         .program
         .instructions_and_debug_infos
@@ -359,13 +429,29 @@ pub fn link(exe: VmExe<F>, elf: &[u8], discovery: &Discovery) -> Result<VmExe<F>
     let mut memory = arena + ROOT_STATE_BYTES as u32;
     let mut metadata = vec![];
     for (index, record) in discovery.records.iter().enumerate() {
-        let encoded = postcard::to_allocvec(&record.reply)?;
         ensure!(
-            encoded.len() <= REPLY_CAPACITY,
+            record
+                .reply
+                .output
+                .len()
+                .checked_add(record.reply.return_data.len())
+                .is_some_and(|len| len <= REPLY_CAPACITY),
             "root reply exceeds bridge capacity"
         );
-        let expected = reserve(&mut asm.exe, &mut memory, &encoded, arena_end)?;
         let output = reserve(&mut asm.exe, &mut memory, &record.reply.output, arena_end)?;
+        let returned_data = reserve(
+            &mut asm.exe,
+            &mut memory,
+            &record.reply.return_data,
+            arena_end,
+        )?;
+        let reply = record.reply.words(output, returned_data);
+        let request = reserve(
+            &mut asm.exe,
+            &mut memory,
+            record.call.request().data,
+            arena_end,
+        )?;
         let (input, returns, hash) = if let Action::Run {
             invocation, params, ..
         } = &plan.actions[index]
@@ -387,8 +473,8 @@ pub fn link(exe: VmExe<F>, elf: &[u8], discovery: &Discovery) -> Result<VmExe<F>
             (0, 0, 0)
         };
         metadata.push(Metadata {
-            reply: expected,
-            encoded,
+            reply,
+            request,
             output,
             input,
             returns,
@@ -423,6 +509,11 @@ pub fn link(exe: VmExe<F>, elf: &[u8], discovery: &Discovery) -> Result<VmExe<F>
             .context("native frame arena overflow")?;
         ensure!(memory <= arena_end, "native live memory capacity exceeded");
         let begin = asm.exe.program.len();
+        regions.push((
+            format!("application-{instance_index}"),
+            start,
+            start + image.executable.program.len() as u32 * 4,
+        ));
         for (&key, &value) in &image.executable.init_memory {
             ensure!(
                 asm.exe.init_memory.insert(key, value).is_none(),
@@ -456,7 +547,7 @@ pub fn link(exe: VmExe<F>, elf: &[u8], discovery: &Discovery) -> Result<VmExe<F>
             })
             .collect();
         let finish = asm.pc();
-        asm.save(image.memory_base + SAVE);
+        asm.save_registers(image.memory_base + SAVE, &[12, 16]);
         asm.put(arena + EVENT, 2);
         asm.put(arena + INSTANCE, instance_index as u32);
         returns.push(asm.emit(Branch::BEQ, &[0, 0, 0, 1, 1]));
@@ -482,34 +573,29 @@ pub fn link(exe: VmExe<F>, elf: &[u8], discovery: &Discovery) -> Result<VmExe<F>
         images.push(image);
     }
     let dispatch = asm.pc();
-    asm.save(arena);
+    asm.save_registers(arena, ROOT_REGISTERS);
     asm.set(124, arena);
     asm.mem(Mem::STOREW, 40, 124, CONTROL);
     asm.mem(Mem::LOADW, 4, 124, CURSOR);
-    let mut cases = vec![];
-    for index in 0..discovery.records.len() {
-        asm.set(8, index as u32);
-        cases.push(asm.emit(Branch::BEQ, &[4, 8, 0, 1, 1]));
-    }
-    let reject = asm.emit(Branch::BEQ, &[0, 0, 0, 1, 1]);
-    asm.failures.push(reject);
+    let cases = asm.dispatch_table(discovery.records.len())?;
     for (index, (record, action)) in discovery.records.iter().zip(&plan.actions).enumerate() {
         asm.patch(cases[index], asm.pc())?;
         asm.set(124, arena);
         asm.mem(Mem::LOADW, 28, 124, CONTROL);
-        let digest: [u8; 32] = Sha256::digest(postcard::to_allocvec(&record.call)?).into();
-        for (word, bytes) in digest.chunks_exact(4).enumerate() {
-            asm.expect_word(
-                28,
-                word as u32 * 4,
-                u32::from_le_bytes(bytes.try_into().unwrap()),
-            );
+        let request = record.call.request();
+        for (word, value) in request.words.iter().enumerate() {
+            if word == DATA_POINTER_WORD && !request.data.is_empty() {
+                continue;
+            }
+            asm.expect_word(28, word as u32 * 4, *value);
         }
-        asm.expect_word(28, 32, reply);
-        asm.expect_word(28, 36, REPLY_CAPACITY as u32);
+        if !request.data.is_empty() {
+            asm.mem(Mem::LOADW, 4, 28, DATA_POINTER_WORD as u32 * 4);
+            asm.bytes_register(4, metadata[index].request, request.data.len())?;
+        }
         asm.put(arena + CURSOR, index as u32 + 1);
         match action {
-            Action::Noop => asm.root_reply(arena, reply, &metadata[index], marker)?,
+            Action::Noop => asm.root_reply(arena, &metadata[index], marker)?,
             Action::Read {
                 instance,
                 offset,
@@ -522,7 +608,7 @@ pub fn link(exe: VmExe<F>, elf: &[u8], discovery: &Discovery) -> Result<VmExe<F>
                     metadata[index].output,
                     *length as usize,
                 )?;
-                asm.root_reply(arena, reply, &metadata[index], marker)?;
+                asm.root_reply(arena, &metadata[index], marker)?;
             }
             Action::Run {
                 instance,
@@ -556,16 +642,13 @@ pub fn link(exe: VmExe<F>, elf: &[u8], discovery: &Discovery) -> Result<VmExe<F>
     }
     asm.set(124, arena);
     asm.mem(Mem::LOADW, 4, 124, CURSOR);
-    let mut verification = vec![];
-    for (index, action) in plan.actions.iter().enumerate() {
-        if matches!(action, Action::Run { .. }) {
-            asm.set(8, index as u32 + 1);
-            verification.push((index, asm.emit(Branch::BEQ, &[4, 8, 0, 1, 1])));
+    let verification = asm.dispatch_table(discovery.records.len() + 1)?;
+    for (index, at) in verification.into_iter().enumerate() {
+        if index == 0 || !matches!(plan.actions[index - 1], Action::Run { .. }) {
+            asm.failures.push(at);
+            continue;
         }
-    }
-    let reject = asm.emit(Branch::BEQ, &[0, 0, 0, 1, 1]);
-    asm.failures.push(reject);
-    for (index, at) in verification {
+        let index = index - 1;
         asm.patch(at, asm.pc())?;
         let Action::Run {
             instance,
@@ -625,7 +708,7 @@ pub fn link(exe: VmExe<F>, elf: &[u8], discovery: &Discovery) -> Result<VmExe<F>
                 record.reply.output.len(),
             )?;
         }
-        asm.root_reply(arena, reply, &metadata[index], marker)?;
+        asm.root_reply(arena, &metadata[index], marker)?;
     }
     let final_check = asm.pc();
     asm.expect(arena + CURSOR, discovery.records.len() as u32);
@@ -660,12 +743,129 @@ pub fn link(exe: VmExe<F>, elf: &[u8], discovery: &Discovery) -> Result<VmExe<F>
         asm.exe.program.len() <= 1 << 22,
         "full STF native program capacity exceeded"
     );
-    Ok(asm.exe)
+    Ok(LinkedProgram {
+        exe: asm.exe,
+        regions,
+    })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn bridge_words_preserve_unaligned_tails_and_reject_corrupt_bytes() -> Result<()> {
+        use openvm_circuit::arch::SystemConfig;
+        use openvm_instructions::program::Program;
+        use openvm_sdk::{
+            config::{AggregationConfig, AppConfig},
+            Sdk, StdIn,
+        };
+        use openvm_sdk_config::{SdkSystemConfig, SdkVmConfig};
+        use openvm_stark_sdk::config::app_params_with_100_bits_security;
+        let config = SdkVmConfig::builder()
+            .system(SdkSystemConfig {
+                config: SystemConfig::default().with_public_values(32),
+            })
+            .rv32i(Default::default())
+            .rv32m(Default::default())
+            .io(Default::default())
+            .keccak(Default::default())
+            .build()
+            .optimize();
+        let sdk = Sdk::builder()
+            .app_config(AppConfig::new(
+                config,
+                app_params_with_100_bits_security(20),
+            ))
+            .agg_params(AggregationConfig::default().params)
+            .build()
+            .map_err(|e| anyhow::anyhow!("{e}"))?;
+        let mut asm = Assembly {
+            exe: VmExe::new(Program::new_empty(0)),
+            failures: vec![],
+        };
+        let mut address = 0x10000;
+        for left in 0..4 {
+            for right in 0..4 {
+                for length in [0, 1, 3, 4, 5, 7, 16, 63] {
+                    let source = address + left;
+                    let destination = address + 128 + right;
+                    for byte in 0..length {
+                        asm.exe.init_memory.insert(
+                            (2, source + byte as u32),
+                            (byte as u8).wrapping_mul(17).wrapping_add(3),
+                        );
+                    }
+                    asm.copy(destination, source, length)?;
+                    asm.bytes_at(destination, source, length)?;
+                    address += 256;
+                }
+            }
+        }
+        // Verify the exact RV32 root ABI save set, including stack and return registers.
+        for &register in ROOT_REGISTERS {
+            asm.set(register, register * 17);
+        }
+        asm.save_registers(address, ROOT_REGISTERS);
+        for &register in ROOT_REGISTERS {
+            asm.set(register, 0xdead);
+        }
+        asm.restore_registers(address, ROOT_REGISTERS);
+        for &register in ROOT_REGISTERS {
+            asm.set(120, register * 17);
+            asm.reject_if_different(register, 120);
+        }
+        for index in 0..3 {
+            asm.set(4, index);
+            let table = asm.dispatch_table(3)?;
+            let mut ends = vec![];
+            for (target, at) in table.into_iter().enumerate() {
+                asm.patch(at, asm.pc())?;
+                asm.set(16, target as u32);
+                asm.set(20, index);
+                asm.reject_if_different(16, 20);
+                ends.push(asm.emit(Branch::BEQ, &[0, 0, 0, 1, 1]));
+            }
+            for at in ends {
+                asm.patch(at, asm.pc())?;
+            }
+        }
+        // This last comparison is also executed against altered committed data below.
+        let expected = 0x90000;
+        let actual = expected + 128;
+        for byte in 0..64 {
+            asm.exe.init_memory.insert((2, expected + byte), byte as u8);
+            asm.exe.init_memory.insert((2, actual + byte), byte as u8);
+        }
+        asm.bytes_at(actual, expected, 63)?;
+        asm.exe.program.push_instruction(Instruction {
+            opcode: SystemOpcode::TERMINATE.global_opcode(),
+            ..Default::default()
+        });
+        let failure = asm.pc();
+        asm.exe.program.push_instruction(Instruction {
+            opcode: SystemOpcode::TERMINATE.global_opcode(),
+            c: F::ONE,
+            ..Default::default()
+        });
+        for at in std::mem::take(&mut asm.failures) {
+            asm.patch(at, failure)?;
+        }
+        assert_eq!(
+            sdk.execute(asm.exe.clone(), StdIn::default())
+                .map_err(|e| anyhow::anyhow!("{e}"))?,
+            vec![0; 32]
+        );
+        for offset in [0, 3, 4, 60, 62] {
+            let mut bad = asm.exe.clone();
+            bad.init_memory.insert((2, actual + offset), 255);
+            assert!(
+                sdk.execute(bad, StdIn::default()).is_err(),
+                "byte {offset} escaped comparison"
+            );
+        }
+        Ok(())
+    }
     #[test]
     fn placed_native_keccak_matches_canonical_at_relocated_unaligned_addresses() -> Result<()> {
         use fluentbase_runtime::{RuntimeContext, RuntimeExecutor};

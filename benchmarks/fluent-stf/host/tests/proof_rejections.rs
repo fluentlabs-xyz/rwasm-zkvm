@@ -29,6 +29,84 @@ fn full_block_receipt_rejects_tampered_memory_and_call_order() -> anyhow::Result
         verify()?.status.success(),
         "original receipt must verify first"
     );
+    // A real receipt must reject a different invocation even when an altered field would
+    // be unused by this particular app. This covers the typed ABI without a request digest.
+    for mutation in 0..14 {
+        use fluent_native_abi::Call;
+        let mut changed = original.clone();
+        let execute = changed
+            .records
+            .iter_mut()
+            .find(|r| matches!(r.call, Call::Execute { .. }))
+            .unwrap();
+        if let Call::Execute {
+            hash,
+            address,
+            input,
+            fuel,
+            state,
+            depth,
+        } = &mut execute.call
+        {
+            match mutation {
+                0 => hash[0] ^= 1,
+                1 => address[0] ^= 1,
+                2 => input.push(0x42),
+                3 => *fuel = fuel.saturating_sub(1),
+                4 => *state ^= 1,
+                5 => *depth += 1,
+                _ => {}
+            }
+        }
+        if mutation >= 6 {
+            let resume = changed
+                .records
+                .iter_mut()
+                .find(|r| matches!(r.call, Call::Resume { .. }))
+                .unwrap();
+            if let Call::Resume {
+                id,
+                output,
+                pointer,
+                fuel,
+                refunded,
+                status,
+            } = &mut resume.call
+            {
+                match mutation {
+                    6 => *id += 1,
+                    7 => output.push(0x43),
+                    8 => *pointer ^= 4,
+                    9 => *fuel = fuel.saturating_add(1),
+                    10 => *refunded = 1,
+                    11 => *status ^= 1,
+                    _ => {}
+                }
+            }
+        }
+        if mutation >= 12 {
+            let read = changed
+                .records
+                .iter_mut()
+                .find(|r| matches!(r.call, Call::Read { .. }))
+                .unwrap();
+            if let Call::Read { offset, length, .. } = &mut read.call {
+                if mutation == 12 {
+                    *offset ^= 1;
+                } else {
+                    *length += 1;
+                }
+            }
+        }
+        fs::write(
+            destination.join("discovery.bin"),
+            postcard::to_allocvec(&changed)?,
+        )?;
+        assert!(
+            !verify()?.status.success(),
+            "typed invocation mutation {mutation} accepted"
+        );
+    }
     let mut changed = original.clone();
     let read = changed
         .records

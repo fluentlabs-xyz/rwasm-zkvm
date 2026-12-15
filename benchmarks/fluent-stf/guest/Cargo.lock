@@ -2499,9 +2499,7 @@ dependencies = [
  "fluent-native-abi",
  "fluentbase-runtime 1.5.2",
  "fluentbase-types",
- "postcard",
  "rwasm",
- "sha2",
 ]
 
 [[package]]

@@ -1,36 +1,56 @@
 //! Full STF guest-side adapter: all application execution crosses a root-only native boundary.
 use super::*;
-use fluent_native_abi::{Call, Exchange, Reply, REPLY_CAPACITY};
-use sha2::{Digest, Sha256};
+use fluent_native_abi::{Exchange, Reply, Request, REPLY_CAPACITY};
+use std::collections::BTreeSet;
 
-// The root is single-threaded. This buffer is reused between completed bridge calls, and no
-// application can address it. The linker authenticates both the call digest and reply bytes.
-#[no_mangle]
-pub static mut FLUENT_NATIVE_REPLY: [u8; REPLY_CAPACITY] = [0; REPLY_CAPACITY];
+// Authenticated module residency lasts for this root execution, including transaction resets.
+// A known hash denotes its already checked module, matching the canonical module cache.
+thread_local! { static MODULES: RefCell<BTreeSet<B256>> = const { RefCell::new(BTreeSet::new()) }; }
+fn authenticate(module: &RwasmModule, hash: B256) {
+    MODULES.with(|modules| {
+        let mut modules = modules.borrow_mut();
+        if !modules.contains(&hash) {
+            assert_eq!(
+                fluentbase_types::keccak256(module.serialize()),
+                hash,
+                "native module preimage mismatch"
+            );
+            modules.insert(hash);
+        }
+    });
+}
 extern "C" {
     fn fluent_native_dispatch(exchange: *mut Exchange);
 }
-fn call(request: Call) -> Reply {
-    let encoded = postcard::to_allocvec(&request).expect("native request encoding");
-    let mut exchange = Exchange {
-        request_digest: Sha256::digest(encoded).into(),
-        reply_pointer: core::ptr::addr_of_mut!(FLUENT_NATIVE_REPLY).cast::<u8>() as u32,
-        reply_capacity: REPLY_CAPACITY as u32,
-        reply_length: 0,
-    };
-    // SAFETY: the approved root's native bridge writes at most reply_capacity initialized bytes.
+fn exchange(request: Request<'_>) -> [u32; fluent_native_abi::REPLY_WORDS] {
+    let mut exchange = request.exchange();
+    // SAFETY: the approved root's native bridge validates every request field and byte,
+    // then writes a fixed reply. Reply slices refer to committed, app-inaccessible metadata.
     unsafe {
         fluent_native_dispatch(&mut exchange);
     }
-    assert!(exchange.reply_length <= exchange.reply_capacity);
-    // SAFETY: bounded by the fixed buffer above, read only after the native call returns.
-    let bytes = unsafe {
-        core::slice::from_raw_parts(
-            core::ptr::addr_of!(FLUENT_NATIVE_REPLY).cast::<u8>(),
-            exchange.reply_length as usize,
-        )
-    };
-    postcard::from_bytes(bytes).expect("native reply encoding")
+    let words = exchange.reply;
+    assert!(words[6] as usize + words[8] as usize <= REPLY_CAPACITY);
+    assert!(words[9] <= 1);
+    words
+}
+fn bytes(pointer: u32, length: u32) -> &'static [u8] {
+    if length == 0 {
+        return &[];
+    }
+    // SAFETY: the constrained bridge supplies bounded immutable slices in the reserved arena.
+    unsafe { core::slice::from_raw_parts(pointer as *const u8, length as usize) }
+}
+fn call(request: Request<'_>) -> Reply {
+    let words = exchange(request);
+    Reply {
+        status: words[0] as i32,
+        consumed: u64::from(words[1]) | (u64::from(words[2]) << 32),
+        refunded: (u64::from(words[3]) | (u64::from(words[4]) << 32)) as i64,
+        output: bytes(words[5], words[6]).to_vec(),
+        return_data: bytes(words[7], words[8]).to_vec(),
+        memory_error: words[9] != 0,
+    }
 }
 fn result(reply: Reply) -> InvocationResult {
     assert!(!reply.memory_error);
@@ -51,23 +71,19 @@ impl RuntimeExecutor for GuestExecutor {
                 hash,
                 address,
             } => {
-                assert_eq!(
-                    fluentbase_types::keccak256(bytecode.serialize()),
-                    hash,
-                    "native module preimage mismatch"
-                );
+                authenticate(&bytecode, hash);
                 (hash, address)
             }
             BytecodeOrHash::Hash(hash) => (hash, Address::ZERO),
         };
-        result(call(Call::Execute {
-            hash: hash.0,
-            address: address.0 .0,
-            input: context.input.to_vec(),
-            fuel: context.fuel_limit,
-            state: context.state,
-            depth: context.call_depth,
-        }))
+        result(call(Request::execute(
+            &hash.0,
+            &address.0 .0,
+            &context.input,
+            context.fuel_limit,
+            context.state,
+            context.call_depth,
+        )))
     }
     fn resume(
         &mut self,
@@ -78,41 +94,33 @@ impl RuntimeExecutor for GuestExecutor {
         refunded: i64,
         status: i32,
     ) -> InvocationResult {
-        result(call(Call::Resume {
-            id,
-            output,
-            pointer,
-            fuel,
-            refunded,
-            status,
-        }))
+        result(call(Request::resume(
+            id, &output, pointer, fuel, refunded, status,
+        )))
     }
     fn forget_runtime(&mut self, id: u32) {
-        call(Call::Forget { id });
+        call(Request::forget(id));
     }
     fn reset_call_id_counter(&mut self) {
-        call(Call::Reset);
+        call(Request::reset());
     }
     fn warmup(&mut self, module: RwasmModule, hash: B256, address: Address) {
-        assert_eq!(fluentbase_types::keccak256(module.serialize()), hash);
-        call(Call::Warmup {
-            hash: hash.0,
-            address: address.0 .0,
-        });
+        authenticate(&module, hash);
+        call(Request::warmup(&hash.0, &address.0 .0));
     }
     fn memory_read(&mut self, id: u32, offset: usize, buffer: &mut [u8]) -> Result<(), TrapCode> {
-        let reply = call(Call::Read {
+        let words = exchange(Request::read(
             id,
-            offset: offset.try_into().map_err(|_| TrapCode::MemoryOutOfBounds)?,
-            length: buffer
+            offset.try_into().map_err(|_| TrapCode::MemoryOutOfBounds)?,
+            buffer
                 .len()
                 .try_into()
                 .map_err(|_| TrapCode::MemoryOutOfBounds)?,
-        });
-        if reply.memory_error || reply.output.len() != buffer.len() {
+        ));
+        if words[9] != 0 || words[6] as usize != buffer.len() {
             return Err(TrapCode::MemoryOutOfBounds);
         }
-        buffer.copy_from_slice(&reply.output);
+        buffer.copy_from_slice(bytes(words[5], words[6]));
         Ok(())
     }
 }
