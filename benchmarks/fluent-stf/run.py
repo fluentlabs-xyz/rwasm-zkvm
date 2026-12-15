@@ -15,8 +15,8 @@ import subprocess
 import time
 
 ROOT = Path(__file__).resolve().parents[2]
-FLUENTBASE_REV = '5f1012a7294f73b5b290e0fa92046e99c00906fe'
-STF_REV = '634ae0269e747e3708afbc98710bd7a4531fc97b'
+FLUENTBASE_REV = 'cfea1af463bb9047fb0058295c514384b284da8c'
+STF_REV = '3317c908b83b50335a191d74e3d7cf21f2cff24e'
 CASES = ['empty', 'transfer-1', 'transfer-10', 'transfer-100',
          'storage-write', 'storage-revert', 'nested-abc', 'rwasm-storage', 'fluent-block']
 

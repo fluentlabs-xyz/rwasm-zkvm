@@ -55,7 +55,7 @@ fn main() -> Result<()> {
     } else {
         let runtime = Rc::new(RefCell::new(RecordingExecutor::new()?));
         let result = fluentbase_runtime::with_executor(runtime.clone(), || {
-            shared::execute(shared::decode(&fixture.bytes).unwrap())
+            shared::execute_witness(shared::decode_witness(&fixture.bytes).unwrap())
         });
         if let Some(error) = runtime.borrow_mut().inner.take_error() {
             anyhow::bail!("native discovery: {error}");

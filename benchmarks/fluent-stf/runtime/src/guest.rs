@@ -64,6 +64,25 @@ fn result(reply: Reply) -> InvocationResult {
 }
 pub struct GuestExecutor;
 impl RuntimeExecutor for GuestExecutor {
+    fn execute_verified(
+        &mut self,
+        code: &VerifiedCode,
+        address: Address,
+        context: RuntimeContext,
+    ) -> InvocationResult {
+        result(call(Request::execute(
+            &code.hash().0,
+            &address.0 .0,
+            &context.input,
+            context.fuel_limit,
+            context.state,
+            context.call_depth,
+        )))
+    }
+    fn warmup_verified(&mut self, code: &VerifiedCode, address: Address) {
+        call(Request::warmup(&code.hash().0, &address.0 .0));
+    }
+
     fn execute(&mut self, code: BytecodeOrHash, context: RuntimeContext) -> InvocationResult {
         let (hash, address) = match code {
             BytecodeOrHash::Bytecode {

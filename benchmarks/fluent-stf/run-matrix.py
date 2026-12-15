@@ -24,8 +24,7 @@ def now():
     return datetime.datetime.utcnow().isoformat() + 'Z'
 
 
-def statement(case):
-    fixture = common.fixture_dir(case)
+def statement(case, fixture):
     expected = json.loads((fixture / 'expected.json').read_text())
     if common.sha(fixture / 'input.bin') != expected['input_sha256']:
         raise RuntimeError('fixture input checksum differs')
@@ -43,13 +42,33 @@ def main():
     parser.add_argument('--sp1-binary', type=Path)
     parser.add_argument('--sp1-elf', type=Path)
     parser.add_argument('--resume', action='store_true')
+    parser.add_argument('--witness-format', choices=['legacy', 'raw'], default='legacy')
     args = parser.parse_args()
     if args.threads < 1:
         parser.error('threads must be positive')
     if 'sp1' in args.backends and (not args.sp1_binary or not args.sp1_elf):
         parser.error('SP1 requires explicit --sp1-binary and --sp1-elf')
+    if args.witness_format == 'raw' and any(b not in ['interruptions', 'rv32'] for b in args.backends):
+        parser.error('raw comparison requires rebuilt interruptions/rv32 guests')
     common.prepare_sources()
     root = common.ROOT
+    fixtures = {}
+    for case in args.cases:
+        legacy = common.fixture_dir(case)
+        if args.witness_format == 'legacy':
+            fixtures[case] = legacy
+            continue
+        raw = root / 'artifacts/fluent-stf/fixtures-raw-v1' / case
+        if not raw.exists():
+            common.command([str(root / 'target/release/convert-stf-witness'), str(legacy), str(raw)])
+        provenance = json.loads((raw / 'witness-source.json').read_text())
+        if provenance['legacy_input_sha256'] != common.sha(legacy / 'input.bin'):
+            raise RuntimeError('raw fixture was converted from different legacy input')
+        before = json.loads((legacy / 'expected.json').read_text())
+        after = json.loads((raw / 'expected.json').read_text())
+        if {k:v for k,v in before.items() if k != 'input_sha256'} != {k:v for k,v in after.items() if k != 'input_sha256'}:
+            raise RuntimeError('raw fixture changed the expected block result')
+        fixtures[case] = raw
     output = args.output.resolve()
     output.mkdir(parents=True, exist_ok=args.resume)
     assets = {}
@@ -70,13 +89,13 @@ def main():
     summary_path = output / 'summary.json'
     if args.resume:
         summary = json.loads(summary_path.read_text())
-        if summary['asset_sha256'] != hashes or summary['source_fingerprint_sha256'] != fingerprint['source_fingerprint_sha256']:
+        if summary.get('witness_format', 'legacy') != args.witness_format or summary['asset_sha256'] != hashes or summary['source_fingerprint_sha256'] != fingerprint['source_fingerprint_sha256']:
             raise RuntimeError('source or binary changed since the recorded run')
     else:
         (output / 'code').mkdir()
         for key, path in assets.items():
             shutil.copy2(path, output / 'code' / key)
-        summary = {'scope': 'full-core-fluent-stf', 'started_utc': now(), 'threads': args.threads,
+        summary = {'scope': 'full-core-fluent-stf', 'witness_format': args.witness_format, 'legacy_input_sha256': {case: common.sha(common.fixture_dir(case) / 'input.bin') for case in args.cases}, 'started_utc': now(), 'threads': args.threads,
                    'machine': platform.platform(), 'revision': common.revision(root),
                    'fluentbase_revision': common.FLUENTBASE_REV, 'stf_revision': common.STF_REV,
                    'asset_sha256': hashes, 'rows': []}
@@ -90,7 +109,7 @@ def main():
 
     def invoke(backend, mode, case, directory):
         if backend == 'sp1':
-            command = [str(assets['sp1-host']), '--fixture', str(common.fixture_dir(case)),
+            command = [str(assets['sp1-host']), '--fixture', str(fixtures[case]),
                        '--elf', str(assets['sp1-elf']), '--mode', mode,
                        '--output', str(directory / (mode + '.json'))]
             if mode != 'execute':
@@ -99,13 +118,13 @@ def main():
             command = [str(assets['native-host'] if backend == 'interruptions' else assets['general-host'])]
             if backend != 'interruptions':
                 command += [backend]
-            command += [mode, str(common.fixture_dir(case)), str(directory)]
+            command += [mode, str(fixtures[case]), str(directory)]
         started = time.monotonic()
         with (directory / (mode + '.log')).open('x') as log:
             common.command(command, cwd=root, env=env, stdout=log, stderr=subprocess.STDOUT)
         result = json.loads((directory / (mode + '.json')).read_text())
         result['process_wall_ms'] = (time.monotonic() - started) * 1000
-        expected, digest = statement(case)
+        expected, digest = statement(case, fixtures[case])
         if result['input_sha256'] != expected['input_sha256']:
             raise RuntimeError('backend proved a different fixture')
         if backend == 'sp1':

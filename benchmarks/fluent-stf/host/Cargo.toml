@@ -79,3 +79,7 @@ openvm-circuit = { path = "../../../vendor/openvm-circuit" }
 fluentbase-runtime = { path = "../runtime" }
 fluentbase-types = { path = "../../../artifacts/fluent-stf/fluentbase/crates/types" }
 fluentbase-sdk = { path = "../../../artifacts/fluent-stf/fluentbase/crates/sdk" }
+
+[patch."https://github.com/fluentlabs-xyz/fluentbase".fluentbase-verified-runtime]
+package = "fluentbase-runtime"
+path = "../../../artifacts/fluent-stf/fluentbase/crates/runtime"

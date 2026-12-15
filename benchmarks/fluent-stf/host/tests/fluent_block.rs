@@ -79,3 +79,22 @@ fn mixed_fixture_regenerates_byte_for_byte_and_refuses_overwrite() -> anyhow::Re
     fs::remove_dir_all(destination)?;
     Ok(())
 }
+
+#[test]
+fn raw_mixed_block_matches_legacy_and_native_execution() -> anyhow::Result<()> {
+    let fixture = Fixture::load(&path())?;
+    let input = fixture.input()?;
+    let raw = shared::encode_raw_witness(&input)?;
+    assert_eq!(shared::decode(&raw)?, input);
+    let canonical = shared::execute_witness(shared::decode_witness(&raw)?)?;
+    fixture.expected.check(&canonical.0, &canonical.1)?;
+    let executor = Rc::new(RefCell::new(RecordingExecutor::new()?));
+    let native = fluentbase_runtime::with_executor(executor.clone(), || {
+        shared::execute_witness(shared::decode_witness(&raw).unwrap())
+    })?;
+    fixture.expected.check(&native.0, &native.1)?;
+    assert!(executor.borrow_mut().inner.take_error().is_none());
+    assert_eq!(executor.borrow().inner.interruptions, 13);
+    assert_eq!(executor.borrow().inner.resumptions, 13);
+    Ok(())
+}

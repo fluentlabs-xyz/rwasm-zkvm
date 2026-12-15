@@ -12,8 +12,8 @@ pub static mut FLUENT_NATIVE_ARENA: [u8; fluent_native_abi::ROOT_STATE_BYTES
 fn main() {
     core::hint::black_box(core::ptr::addr_of_mut!(FLUENT_NATIVE_ARENA));
     let bytes: Vec<u8> = openvm::io::read();
-    let input = shared::decode(&bytes).expect("invalid Fluent block encoding");
-    let (header, bridge) = shared::execute(input).expect("invalid Fluent block");
+    let input = shared::decode_witness(&bytes).expect("invalid Fluent block encoding");
+    let (header, bridge) = shared::execute_witness(input).expect("invalid Fluent block");
     let values = shared::public_values(&header, &bridge);
     use sha2::{Digest, Sha256};
     openvm::io::reveal_bytes32(Sha256::digest(values).into());

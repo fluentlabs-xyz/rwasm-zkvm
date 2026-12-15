@@ -19,9 +19,9 @@ codec = { package = "fluentbase-codec", git = "https://github.com/fluentlabs-xyz
 rwasm-openvm = { path = "crates/zkvm" }
 rwasm-stf-types = { path = "crates/stf-types", default-features = false }
 rwasm-stf = { path = "crates/stf" }
-fluentbase-sdk = { git = "https://github.com/fluentlabs-xyz/fluentbase.git", rev = "5f1012a7294f73b5b290e0fa92046e99c00906fe", default-features = false, features = ["std"] }
-fluentbase-runtime = { git = "https://github.com/fluentlabs-xyz/fluentbase.git", rev = "5f1012a7294f73b5b290e0fa92046e99c00906fe", default-features = false, features = ["std"] }
-fluentbase-types = { git = "https://github.com/fluentlabs-xyz/fluentbase.git", rev = "5f1012a7294f73b5b290e0fa92046e99c00906fe", default-features = false, features = ["std"] }
+fluentbase-sdk = { git = "https://github.com/fluentlabs-xyz/fluentbase.git", rev = "cfea1af463bb9047fb0058295c514384b284da8c", default-features = false, features = ["std"] }
+fluentbase-runtime = { git = "https://github.com/fluentlabs-xyz/fluentbase.git", rev = "cfea1af463bb9047fb0058295c514384b284da8c", default-features = false, features = ["std"] }
+fluentbase-types = { git = "https://github.com/fluentlabs-xyz/fluentbase.git", rev = "cfea1af463bb9047fb0058295c514384b284da8c", default-features = false, features = ["std"] }
 anyhow = "1.0"
 postcard = { version = "1.1", features = ["alloc"] }
 openvm-circuit = { git = "https://github.com/openvm-org/openvm.git", rev = "05f3b73e7294fbb6d38155abafc98f1fe2bcfb73", default-features = false, features = ["parallel"] }

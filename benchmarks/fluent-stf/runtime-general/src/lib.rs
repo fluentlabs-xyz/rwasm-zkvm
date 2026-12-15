@@ -33,7 +33,26 @@ impl ScopedExecutor {
     }
 }
 impl RuntimeExecutor for ScopedExecutor {
+    fn execute_verified(
+        &mut self,
+        code: &VerifiedCode,
+        address: Address,
+        context: RuntimeContext,
+    ) -> InvocationResult {
+        self.with(|executor| executor.execute_verified(code, address, context))
+    }
+    fn warmup_verified(&mut self, code: &VerifiedCode, address: Address) {
+        self.with(|executor| executor.warmup_verified(code, address));
+    }
+
     fn execute(&mut self, code: BytecodeOrHash, context: RuntimeContext) -> InvocationResult {
+        let address = match &code {
+            BytecodeOrHash::Bytecode { address, .. } => *address,
+            BytecodeOrHash::Hash(_) => Address::ZERO,
+        };
+        if let Some(verified) = upstream::verified_code::verified_code(code.code_hash()) {
+            return self.execute_verified(&verified, address, context);
+        }
         self.with(|executor| executor.execute(code, context))
     }
     fn resume(
@@ -51,6 +70,9 @@ impl RuntimeExecutor for ScopedExecutor {
         self.with(|executor| executor.forget_runtime(id));
     }
     fn warmup(&mut self, module: RwasmModule, hash: B256, address: Address) {
+        if let Some(code) = upstream::verified_code::verified_code(hash) {
+            return self.warmup_verified(&code, address);
+        }
         self.with(|executor| executor.warmup(module, hash, address));
     }
     fn reset_call_id_counter(&mut self) {

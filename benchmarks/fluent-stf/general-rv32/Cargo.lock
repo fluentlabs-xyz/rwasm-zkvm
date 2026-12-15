@@ -5409,6 +5409,7 @@ dependencies = [
  "fluent-stf-primitives",
  "fluentbase-revm",
  "fluentbase-runtime 1.5.1",
+ "fluentbase-runtime 1.5.2",
  "fluentbase-types",
  "itertools 0.13.0",
  "reth-chainspec",

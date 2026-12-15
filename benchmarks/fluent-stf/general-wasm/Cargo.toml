@@ -54,3 +54,7 @@ revm-database-interface = { git = "https://github.com/fluentlabs-xyz/revm-rwasm.
 fluentbase-runtime = { path = "../runtime-general" }
 fluentbase-types = { path = "../../../artifacts/fluent-stf/general-fluentbase/crates/types" }
 fluentbase-sdk = { path = "../../../artifacts/fluent-stf/general-fluentbase/crates/sdk" }
+
+[patch."https://github.com/fluentlabs-xyz/fluentbase".fluentbase-verified-runtime]
+package = "fluentbase-runtime"
+path = "../../../artifacts/fluent-stf/general-fluentbase/crates/runtime"

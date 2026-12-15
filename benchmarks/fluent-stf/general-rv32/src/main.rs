@@ -4,8 +4,9 @@ mod shared;
 openvm::entry!(main);
 fn main() {
     let bytes: Vec<u8> = openvm::io::read();
-    let (header, bridge) = shared::execute(shared::decode(&bytes).expect("invalid block encoding"))
-        .expect("invalid block");
+    let (header, bridge) =
+        shared::execute_witness(shared::decode_witness(&bytes).expect("invalid block encoding"))
+            .expect("invalid block");
     use sha2::{Digest, Sha256};
     openvm::io::reveal_bytes32(Sha256::digest(shared::public_values(&header, &bridge)).into());
 }

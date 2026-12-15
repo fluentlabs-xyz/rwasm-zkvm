@@ -8,9 +8,9 @@ This is separate from the small storage-kernel benchmarks. It does not add an Op
 
 ## Setup and commands
 
-Required sibling checkout: `../fluent-stf-sp1` at `634ae0269e747e3708afbc98710bd7a4531fc97b`. This local fixture-suite commit must be available; the runner never substitutes different fixtures. Rust 1.96.0 (the integrated Fluentbase revision requires at least 1.95), the pinned OpenVM `nightly-2026-02-28` guest toolchain, build-std sources and the production STF's cached mainnet/testnet genesis files are required. Cargo offline mode also requires the locked dependencies to be cached.
+Required sibling checkout: `../fluent-stf-sp1` at `3317c908b83b50335a191d74e3d7cf21f2cff24e`. This local fixture-suite commit must be available; the runner never substitutes different fixtures. Rust 1.96.0 (the integrated Fluentbase revision requires at least 1.95), the pinned OpenVM `nightly-2026-02-28` guest toolchain, build-std sources and the production STF's cached mainnet/testnet genesis files are required. Cargo offline mode also requires the locked dependencies to be cached.
 
-`run.py` prepares an ignored Fluentbase source checkout at PR #584 commit `5f1012a7294f73b5b290e0fa92046e99c00906fe`. It verifies both source revisions before building. Keep that checkout clean. The root workspace, standalone host and RV32 guest have separate committed lockfiles. OpenVM stays pinned to `05f3b73e7294fbb6d38155abafc98f1fe2bcfb73`.
+`run.py` prepares an ignored Fluentbase source checkout at PR #584 commit `cfea1af463bb9047fb0058295c514384b284da8c`. It verifies both source revisions before building. Keep that checkout clean. The root workspace, standalone host and RV32 guest have separate committed lockfiles. OpenVM stays pinned to `05f3b73e7294fbb6d38155abafc98f1fe2bcfb73`.
 
 From the repository root:
 
@@ -122,3 +122,26 @@ Rerun the matched five-fixture CPU proof comparison in a new directory:
 ```sh
 python3 benchmarks/fluent-stf/run-matrix.py --backends interruptions rv32 --threads 8 --output artifacts/fluent-stf/optimized-matrix
 ```
+
+## Raw bytecode witnesses
+
+The pinned STF supports legacy fixed-int bincode and a versioned raw-bytecode witness. Both
+represent the same blocks and core-STF statement. The raw path retains immutable bytecodes,
+checks their hash and bounded rWasm encoding once, and passes Fluentbase `VerifiedCode` handles
+through the scoped executor. Existing `execute`/`warmup` implementations remain valid through
+default forwarding methods. Legacy witnesses retain their original decoding and execution path.
+Module admission, live journal routing, privileges, gas, rollback and root-only resume are unchanged.
+
+Select the new transport explicitly for the rebuilt RV32 guests:
+
+```sh
+python3 benchmarks/fluent-stf/run-matrix.py --backends interruptions rv32 --witness-format raw --threads 8 --output artifacts/fluent-stf/raw-matrix
+```
+
+The converter creates ignored raw fixtures and checks decoded-input equality. The runner compares
+all golden block fields against the original fixture and records its legacy input checksum.
+Both measured backends consume identical raw bytes; comparisons with older reports use the same
+blocks with different witness transport. `--witness-format legacy` remains the default. SP1 and
+the full-Wasm comparison require their own rebuilt guest measurements before adding raw rows.
+The Fluentbase/STF pins are local commits until published; local source repositories or Cargo's
+seeded Git cache must contain them.
