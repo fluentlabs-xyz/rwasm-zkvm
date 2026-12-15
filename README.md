@@ -87,7 +87,7 @@ cargo run --release --locked -- verify --no-fuel fixtures/add.wat main 0 artifac
 
 ### Full Fluent blocks
 
-The latest [Fluent Block comparison](#full-fluent-block-benchmarks) proves eight direct rWasm contract calls across all four profiles. The following table retains the earlier fixture measurements.
+The latest [Fluent Block comparison](#full-fluent-block-benchmarks) proves eight direct rWasm contract calls across four execution profiles, including full-ECC and field-only signature controls. The following table retains the earlier fixture measurements.
 
 Full core-STF fixtures run transaction recovery, REVM and trie processing, with application frames lowered natively, `_exec` interruptions and root-only `_resume`. On an M5 Max with eight CPU threads, isolated compressed-proof samples were:
 
@@ -469,10 +469,44 @@ profiles, diagnostic source and logs are retained locally under ignored
 
 ## Full Fluent block benchmarks
 
-The new **Fluent Block** contains eight signed calls to eight direct rWasm storage contracts,
-following the former transaction-8 pattern. Each writes to its own account; all eight succeed,
-using 208,424 gas and eight `_exec` interruptions/root resumptions. The earlier mixed fixture
-is now **EVM Block**, with its original input and block hash preserved.
+**Fluent Block** contains eight signed calls to eight direct rWasm storage contracts. Each
+writes to its own account; all eight succeed, using 208,424 gas and eight `_exec`
+interruptions/root resumptions in the native mode. The earlier mixed fixture remains
+**EVM Block**, with its original input and block hash preserved.
+
+OpenVM signature acceleration now has two modes: full secp256k1 ECC for RV32 roots, and
+RustCrypto recovery with accelerated coordinate-field multiplication for the field-only
+controls and Wasm root.
+
+| Execution mode | Signature acceleration | Proving | Executed instructions |
+|---|---|---:|---:|
+| rWasm OpenVM Interruptions | Full ECC | 32.78 s | 1,907,226 |
+| RISC-V OpenVM General | Full ECC | 33.86 s | 2,272,393 |
+| RISC-V SP1 General | Pinned SP1 crypto | 408.58 s | 5,235,185 |
+| rWasm OpenVM General | Field only | 3,467.51 s | 535,761,820 |
+| rWasm OpenVM Interruptions | Field only | 525.83 s | 76,580,001 |
+| RISC-V OpenVM General | Field only | 514.08 s | 76,943,470 |
+
+All six are real compressed CPU proofs of identical raw-v1 witness bytes and the same
+core-STF result, verified in fresh processes. Apple M5 Max / 48 GiB / eight Rayon workers,
+sequential, one sample per row. Proving excludes build, discovery, executable preparation,
+key generation and verification. All OpenVM rows use the same height-24 crypto configuration.
+SP1 retains its existing RV64 guest and patched crypto; proof/security profiles differ.
+
+Full-ECC interruptions are **12.47× faster than SP1** here, while full-ECC OpenVM General is
+**12.07× faster**. This improvement primarily comes from recovery/backend changes. Their
+32.78 vs 33.86 s difference is small, and the field-only controls reverse the ordering;
+one sample does not establish a small context-switching advantage. The three field-only
+OpenVM rows use the same RustCrypto recovery algorithm. Wasm General has **field-only**
+acceleration; it does not yet use the RV32 full-ECC path. General rows retain app interpretation.
+
+[Accelerated results, conditions, tests and raw evidence](docs/benchmarks/2026-12-16-fluent-stf-signature-acceleration.md) · [Reproduce](benchmarks/fluent-stf/README.md#accelerated-signatures-and-matched-field-controls)
+
+### Before signature acceleration
+
+The previous same-block measurements are retained below. OpenVM root recovery was software
+k256; SP1 already used its patched crypto. RV32 OpenVM used height 22, versus height 24 for
+Wasm and every current OpenVM row. These historical comparisons are not crypto-only ablations.
 
 | Backend | Fluent Block (8 rWasm tx) | Executed instructions |
 |---|---:|---:|
@@ -481,14 +515,11 @@ is now **EVM Block**, with its original input and block hash preserved.
 | RISC-V SP1 General | 418.65 s | 5,235,185 |
 | RISC-V OpenVM General | 684.01 s | 90,855,977 |
 
-All four are real compressed CPU proofs of identical raw-v1 witness bytes, verified in fresh
-processes. Apple M5 Max / 48 GiB / eight Rayon workers, sequential, one sample per backend;
-setup and verification are excluded. Interruptions take **5.74% less time** than RV32 General
-in this run. SP1 is fastest. Native application and bridge work is only 0.04% of executed
-instructions; software root signature recovery dominates. SP1 uses RV64 and different crypto
-acceleration; these are distinct circuit/security profiles.
+All four were real compressed CPU proofs with fresh-process verification on the same machine
+and witness. Software recovery dominated the OpenVM root; native application and bridge work
+was only 0.04% of executed instructions. SP1 is unchanged in the new run.
 
-[Fluent Block results, instruction profile and raw evidence](docs/benchmarks/2026-12-15-direct-rwasm-block.md) · [Reproduce](benchmarks/fluent-stf/README.md#evm-block-and-fluent-block)
+[Earlier Fluent Block results and instruction profile](docs/benchmarks/2026-12-15-direct-rwasm-block.md)
 
 ### Earlier raw-witness comparison
 
