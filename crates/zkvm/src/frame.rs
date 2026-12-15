@@ -289,6 +289,12 @@ impl FrameProver {
             {
                 physical.max_memory_pages = (memory.len() / 65536) as u32;
             }
+        } else if let Some(pages) = initializer_memory_pages(
+            &program.module.code_section,
+            program.module.source_pc as usize,
+            physical.max_memory_pages,
+        ) {
+            physical.max_memory_pages = pages;
         }
         let tape = encode_calls(
             program
@@ -805,5 +811,164 @@ mod tests {
         assert!(smaller.place_frame(&frame, 0, 0, 0, 0).is_err());
         assert!(smaller.prove(&frame, outcome).is_err());
         Ok(())
+    }
+}
+
+/// Bound admitted modules from their authenticated instructions, never an allocation hint.
+/// The initializer runs once. Only constant growth in an acyclic, call-free initializer
+/// is compacted; body control flow must never reenter it and must contain no growth.
+/// Unknown control flow keeps the full service capacity. Logical limits stay unchanged.
+fn initializer_memory_pages(code: &[rwasm::Opcode], source: usize, limit: u32) -> Option<u32> {
+    use rwasm::Opcode;
+    if source == 0 || source >= code.len() || code[source - 1] != Opcode::Return {
+        return None;
+    }
+    let mut growth_interiors = vec![false; source];
+    let mut pages = 0u32;
+    for pc in 0..source {
+        if code[pc] != Opcode::MemoryGrow {
+            continue;
+        }
+        // Canonical metered growth duplicates the page count, charges bytes / 64,
+        // then consumes the duplicate. Match every instruction before using the constant.
+        let metering = [
+            Opcode::LocalGet(1),
+            Opcode::I32Const(65536u32.into()),
+            Opcode::I32Mul,
+            Opcode::I32Const(6u32.into()),
+            Opcode::I32ShrU,
+            Opcode::ConsumeFuelStack,
+        ];
+        let before = if pc >= 7 && code[pc - 6..pc] == metering {
+            pc - 7
+        } else {
+            pc.checked_sub(1)?
+        };
+        let Opcode::I32Const(delta) = code[before] else {
+            return None;
+        };
+        pages = pages.checked_add(delta.to_bits())?;
+        if pages > limit {
+            return None;
+        }
+        growth_interiors[before + 1..=pc].fill(true);
+    }
+    let target = |pc: usize, offset: rwasm::BranchOffset| {
+        pc.checked_add_signed(offset.to_i32() as isize)
+            .filter(|target| *target < code.len())
+    };
+    for (pc, op) in code.iter().enumerate() {
+        match *op {
+            Opcode::Br(offset) | Opcode::BrIfEqz(offset) | Opcode::BrIfNez(offset) => {
+                let to = target(pc, offset)?;
+                if pc < source {
+                    if to <= pc || to >= source || growth_interiors[to] {
+                        return None;
+                    }
+                } else if to < source {
+                    return None;
+                }
+            }
+            Opcode::BrTable(_) | Opcode::CallIndirect(_) | Opcode::ReturnCallIndirect(_) => {
+                return None;
+            }
+            Opcode::CallInternal(to) | Opcode::ReturnCallInternal(to) => {
+                if pc < source || (to as usize) < source {
+                    return None;
+                }
+            }
+            Opcode::Call(_) | Opcode::ReturnCall(_) if pc < source => return None,
+            Opcode::Return if pc < source - 1 => return None,
+            Opcode::MemoryGrow if pc >= source => return None,
+            _ => {}
+        }
+    }
+    Some(pages)
+}
+
+#[cfg(test)]
+mod placement_tests {
+    use super::initializer_memory_pages;
+    use rwasm::{CompilationConfig, Opcode, RwasmModule};
+
+    #[test]
+    fn bounds_real_compiler_initializer_with_data_and_internal_calls() {
+        let wasm = wat::parse_str(
+            r#"(module (memory 1) (data (i32.const 0) "hello")
+            (func $callee i32.const 0 i32.load drop)
+            (func (export "main") call $callee))"#,
+        )
+        .unwrap();
+        let (module, _) = RwasmModule::compile(
+            CompilationConfig::default().with_entrypoint_name("main".into()),
+            &wasm,
+        )
+        .unwrap();
+        assert_eq!(
+            initializer_memory_pages(&module.code_section, module.source_pc as usize, 1024),
+            Some(1),
+            "source={} code={:?}",
+            module.source_pc,
+            module.code_section
+        );
+    }
+
+    #[test]
+    fn rejects_entry_into_or_changes_to_growth_fuel_guard() {
+        use Opcode::*;
+        let mut code = vec![
+            StackCheck(5),
+            I32Const(1u32.into()),
+            LocalGet(1),
+            I32Const(65536u32.into()),
+            I32Mul,
+            I32Const(6u32.into()),
+            I32ShrU,
+            ConsumeFuelStack,
+            MemoryGrow,
+            Drop,
+            Return,
+            Return,
+        ];
+        assert_eq!(initializer_memory_pages(&code, 11, 1024), Some(1));
+        for target in 2i32..=8 {
+            code[0] = Br(target.into());
+            assert_eq!(initializer_memory_pages(&code, 11, 1024), None);
+        }
+        code[0] = StackCheck(5);
+        code[2] = LocalGet(2);
+        assert_eq!(initializer_memory_pages(&code, 11, 1024), None);
+    }
+
+    #[test]
+    fn keeps_full_capacity_for_dynamic_repeated_or_reentered_growth() {
+        use Opcode::*;
+        let init = [I32Const(1u32.into()), MemoryGrow, Drop, Return];
+        let mut code = init.to_vec();
+        code.extend([I32Const(0u32.into()), Drop, Return]);
+        assert_eq!(initializer_memory_pages(&code, 4, 1024), Some(1));
+        // Forward branches may skip constants but must not jump directly into growth.
+        let mut changed = code.clone();
+        changed[0] = Br(1.into());
+        assert_eq!(initializer_memory_pages(&changed, 4, 1024), None);
+        let mut changed = code.clone();
+        changed[2] = Br((-2).into());
+        assert_eq!(initializer_memory_pages(&changed, 4, 1024), None);
+        let mut changed = code.clone();
+        changed[0] = LocalGet(0);
+        assert_eq!(initializer_memory_pages(&changed, 4, 1024), None);
+        for op in [
+            MemoryGrow,
+            Br((-4).into()),
+            CallInternal(0),
+            ReturnCallInternal(0),
+            CallIndirect(0),
+        ] {
+            let mut changed = code.clone();
+            changed[4] = op;
+            assert_eq!(initializer_memory_pages(&changed, 4, 1024), None, "{op:?}");
+        }
+        assert_eq!(initializer_memory_pages(&code, 4, 0), None);
+        assert_eq!(initializer_memory_pages(&code, 0, 1024), None);
     }
 }
