@@ -467,6 +467,23 @@ profiles, diagnostic source and logs are retained locally under ignored
 
 ## Full Fluent block benchmarks
 
+Fresh comparison after optimizing the authenticated interruption bridge. Real compressed CPU proofs on the same Apple M5 Max, eight Rayon threads, one prover at a time. Both backends prove identical serialized full-block fixtures and the same core-STF result.
+
+| Backend | Empty | Transfer-10 | A → B → C | rWasm storage | Fluent Block (8 tx) |
+|---|---:|---:|---:|---:|---:|
+| rWasm OpenVM Interruptions | 20.06 s | 802.18 s | 687.93 s | 94.66 s | 1,209.03 s |
+| RISC-V OpenVM General | 21.21 s | 860.60 s | 946.98 s | 99.54 s | 1,558.35 s |
+
+On the mixed Fluent Block, interruptions are **1.29× faster than RISC-V OpenVM General**. Interruption proving fell **37.7%**, from 1,940.63 s to 1,209.03 s. Executed instructions fell from 247.8M to 164.5M, with 41 → 25 segments. The bridge now accounts for 0.036% of execution instructions; this is not a percentage of proving time.
+
+All ten new proofs passed fresh-process verification. Invocation-field, memory and resume-replay attacks against a real receipt are rejected. There is one CPU proof per cell; small differences are not statistically established speedups. The root/native ABI, module authentication cache, copies and context saves were optimized; application compiler lowering is unchanged. This remains a benchmark-local STF integration.
+
+[Optimization results, profile and raw evidence](docs/benchmarks/2026-12-15-fluent-stf-bridge-optimized.md) · [Reproduce](benchmarks/fluent-stf/README.md#optimized-interruption-bridge)
+
+### Earlier four-backend baseline
+
+The following measurements predate the interruption-bridge optimization above.
+
 Real CPU compressed proofs on the Apple M5 Max with 48 GiB RAM and eight Rayon threads. All columns are full synthetic blocks; **Fluent Block** mixes eight signed transactions, nested rollback, EVM storage and direct rWasm storage.
 
 | Backend | Empty | Transfer-10 | A → B → C | rWasm storage | Fluent Block (8 tx) |
