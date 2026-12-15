@@ -210,6 +210,23 @@ impl RwasmProgram {
         Ok(crate::lower::general::lower_with_native_keccak(self, inputs, fuel_limit)?.exe)
     }
 
+    /// Build a Fluent ABI executable with constrained Keccak and secp256k1 base-field
+    /// multiplication. Configure modular index zero as secp256k1's coordinate modulus.
+    /// Other moduli and noncanonical operands retain their general arithmetic path.
+    /// Verification must derive the same executable from the approved invocation.
+    pub fn executable_with_native_crypto(
+        &self,
+        inputs: &[u32],
+        fuel_limit: u64,
+    ) -> Result<openvm_instructions::exe::VmExe<openvm_stark_sdk::p3_baby_bear::BabyBear>> {
+        ensure!(
+            self.fluent.is_some(),
+            "native crypto requires the Fluent ABI"
+        );
+        ensure!(inputs.len() == self.input_count, "input count mismatch");
+        Ok(crate::lower::general::lower_with_native_crypto(self, inputs, fuel_limit)?.exe)
+    }
+
     /// Metered SDK ABI profile with a committed fresh-frame context. This is not
     /// the unmetered system-runtime profile or a state-transition proof.
     pub fn compile_fluent(

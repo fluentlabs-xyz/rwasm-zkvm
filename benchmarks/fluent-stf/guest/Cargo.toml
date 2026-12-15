@@ -8,6 +8,7 @@ publish = false
 resolver = "2"
 
 [dependencies]
+k256 = { version = "=0.13.4", default-features = false, features = ["ecdsa"] }
 sha2 = { version = "0.10", default-features = false }
 fluent-native-abi = { path = "../abi" }
 openvm = { git = "https://github.com/openvm-org/openvm.git", rev = "05f3b73e7294fbb6d38155abafc98f1fe2bcfb73", features = ["std", "heap-embedded-alloc"] }
@@ -19,6 +20,9 @@ fluentbase-runtime = { path = "../runtime", features = ["native-exec"] }
 log = { version = "0.4", features = ["max_level_off", "release_max_level_off"] }
 tracing = { version = "0.1", features = ["max_level_off", "release_max_level_off"] }
 
+openvm-algebra-guest = { git = "https://github.com/openvm-org/openvm.git", rev = "05f3b73e7294fbb6d38155abafc98f1fe2bcfb73", default-features = false }
+openvm-ecc-guest = { git = "https://github.com/openvm-org/openvm.git", rev = "05f3b73e7294fbb6d38155abafc98f1fe2bcfb73", default-features = false }
+
 [profile.release]
 opt-level = 3
 lto = "thin"
@@ -27,6 +31,7 @@ panic = "abort"
 debug = 1
 
 [patch.crates-io]
+k256 = { path = "../crypto/k256-openvm" }
 keccak_01 = { package = "keccak", path = "../crypto/keccak-v1" }
 keccak_02 = { package = "keccak", path = "../crypto/keccak-v2" }
 rwasm = { git = "https://github.com/fluentlabs-xyz/rwasm.git", rev = "70629413bb4c155945d1010194a24e42c78db7c4" }
@@ -53,3 +58,7 @@ fluentbase-sdk = { path = "../../../artifacts/fluent-stf/fluentbase/crates/sdk" 
 [patch."https://github.com/fluentlabs-xyz/fluentbase".fluentbase-verified-runtime]
 package = "fluentbase-runtime"
 path = "../../../artifacts/fluent-stf/fluentbase/crates/runtime"
+
+[features]
+field-signatures = []
+signature-tests = []

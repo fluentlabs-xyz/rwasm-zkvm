@@ -16,7 +16,7 @@ import subprocess
 import time
 import run as common
 
-BACKENDS = ['interruptions', 'rv32', 'sp1', 'rwasm']
+BACKENDS = ['interruptions', 'rv32', 'interruptions-field', 'rv32-field', 'sp1', 'rwasm']
 CASES = ['empty', 'transfer-10', 'nested-abc', 'rwasm-storage', 'evm-block', 'fluent-block']
 
 
@@ -70,15 +70,19 @@ def main():
     output = args.output.resolve()
     output.mkdir(parents=True, exist_ok=args.resume)
     assets = {}
-    if any(backend in args.backends for backend in ['rv32', 'rwasm']):
+    if any(backend in args.backends for backend in ['rv32', 'rv32-field', 'rwasm']):
         assets['general-host'] = root / 'target/release/prove-general-stf'
     if 'rv32' in args.backends:
         assets['general-rv32-elf'] = root / 'artifacts/fluent-stf/general-stf.elf'
+    if 'rv32-field' in args.backends:
+        assets['general-rv32-field-elf'] = root / 'artifacts/fluent-stf/general-stf-field.elf'
     if 'rwasm' in args.backends:
         assets['general-wasm'] = root / 'artifacts/fluent-stf/general-stf.wasm'
-    if 'interruptions' in args.backends:
+    if any(b.startswith('interruptions') for b in args.backends):
         assets['native-host'] = root / 'target/release/prove-native-stf'
         assets['native-elf'] = root / 'artifacts/fluent-stf/native-stf.elf'
+    if 'interruptions-field' in args.backends:
+        assets['native-field-elf'] = root / 'artifacts/fluent-stf/native-stf-field.elf'
     if args.sp1_binary:
         assets['sp1-host'] = args.sp1_binary.resolve()
         assets['sp1-elf'] = args.sp1_elf.resolve()
@@ -96,7 +100,24 @@ def main():
         summary = {'scope': 'full-core-fluent-stf', 'witness_format': args.witness_format, 'legacy_input_sha256': {case: common.sha(common.fixture_dir(case) / 'input.bin') for case in args.cases}, 'started_utc': now(), 'threads': args.threads,
                    'machine': platform.platform(), 'revision': common.revision(root),
                    'fluentbase_revision': common.FLUENTBASE_REV, 'stf_revision': common.STF_REV,
-                   'asset_sha256': hashes, 'rows': []}
+                   'asset_sha256': hashes,
+                   'conditions': {
+                       'cpu_only': True, 'rayon_threads': args.threads,
+                       'sequential': True, 'proof_kind': 'compressed',
+                       'timing_boundary': 'proving call excluding build, discovery, executable preparation, keygen and verification',
+                       'openvm_trace_height': 24,
+                       'openvm_parameter_constructor': 'app_params_with_100_bits_security',
+                       'algorithm_aligned_openvm_rows': ['rwasm', 'rv32-field', 'interruptions-field'],
+                       'signature_acceleration': {
+                           'interruptions-field': 'RustCrypto recovery with OpenVM coordinate-field multiplication',
+                           'rv32-field': 'RustCrypto recovery with OpenVM coordinate-field multiplication',
+                           'interruptions': 'OpenVM secp256k1 ECC and coordinate/scalar fields',
+                           'rv32': 'OpenVM secp256k1 ECC and coordinate/scalar fields',
+                           'rwasm': 'OpenVM secp256k1 coordinate-field multiplication via canonical import',
+                           'sp1': 'existing pinned SP1 crypto patches',
+                       },
+                       'security_profiles_identical': False,
+                   }, 'rows': []}
         summary.update(fingerprint)
     env = dict(os.environ, RAYON_NUM_THREADS=str(args.threads), TOKIO_WORKER_THREADS=str(args.threads),
                SP1_WORKER_NUM_CORE_WORKERS='1', SP1_WORKER_NUM_RECURSION_PROVER_WORKERS='1',
@@ -113,10 +134,12 @@ def main():
             if mode != 'execute':
                 command += ['--proof', str(directory / 'stf.proof')]
         else:
-            command = [str(assets['native-host'] if backend == 'interruptions' else assets['general-host'])]
-            if backend != 'interruptions':
+            command = [str(assets['native-host'] if backend.startswith('interruptions') else assets['general-host'])]
+            if not backend.startswith('interruptions'):
                 command += [backend]
             command += [mode, str(fixtures[case]), str(directory)]
+            if backend == 'interruptions-field':
+                command += ['--field-signatures']
         started = time.monotonic()
         with (directory / (mode + '.log')).open('x') as log:
             common.command(command, cwd=root, env=env, stdout=log, stderr=subprocess.STDOUT)
@@ -135,6 +158,8 @@ def main():
                 raise RuntimeError('OpenVM public prefix differs')
             if mode != 'execute' and not result.get('verified'):
                 raise RuntimeError('OpenVM proof was not verified')
+        if backend != 'sp1' and result.get('openvm_trace_height') != 24:
+            raise RuntimeError('OpenVM backend used a different trace profile')
         if result['proof_generated'] != (mode == 'prove'):
             raise RuntimeError('wrong proving mode')
         result['prefix_sha256'] = digest

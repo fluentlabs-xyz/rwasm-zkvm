@@ -1,8 +1,25 @@
 use std::{fs, path::Path, process::Command};
 fn main() -> anyhow::Result<()> {
+    let arguments: Vec<_> = std::env::args().skip(1).collect();
+    let signatures = arguments.iter().any(|a| a == "--signature-tests");
+    let field = arguments.iter().any(|a| a == "--field-signatures");
+    anyhow::ensure!(
+        arguments
+            .iter()
+            .all(|a| a == "--signature-tests" || a == "--field-signatures"),
+        "unknown build mode"
+    );
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
-    let guest = root.join("benchmarks/fluent-stf/guest");
-    let target = root.join("target/fluent-stf-guest");
+    let guest = root.join(if field {
+        "benchmarks/fluent-stf/guest-field"
+    } else {
+        "benchmarks/fluent-stf/guest"
+    });
+    let target = root.join(if field {
+        "target/fluent-stf-guest-field"
+    } else {
+        "target/fluent-stf-guest"
+    });
     if std::env::var_os("OPENVM_UPDATE_GUEST_LOCK").is_none() {
         std::env::set_var("OPENVM_BUILD_LOCKED", "1");
     }
@@ -16,6 +33,9 @@ fn main() -> anyhow::Result<()> {
         } else {
             command.env_remove(key);
         }
+    }
+    if signatures {
+        command.args(["--features", "signature-tests"]);
     }
     let status = command
         .env("CARGO_BUILD_JOBS", "6")
@@ -34,6 +54,21 @@ fn main() -> anyhow::Result<()> {
     let elf = fs::read(directory.join("fluent-native-stf-guest"))?;
     let out = root.join("artifacts/fluent-stf");
     fs::create_dir_all(&out)?;
-    fs::write(out.join("native-stf.elf"), elf)?;
+    fs::write(
+        out.join(if signatures {
+            if field {
+                "signature-test-field-stf.elf"
+            } else {
+                "signature-test-stf.elf"
+            }
+        } else {
+            if field {
+                "native-stf-field.elf"
+            } else {
+                "native-stf.elf"
+            }
+        }),
+        elf,
+    )?;
     Ok(())
 }

@@ -1,4 +1,8 @@
 //! Full core STF with canonical rWasm interpretation inside the proved guest.
+#[cfg(not(feature = "field-signatures"))]
+#[allow(unused_imports)]
+use k256::Secp256k1Point;
+openvm::init!("../crypto/secp256k1-init.rs");
 #[path = "../../../../../fluent-stf-sp1/benchmarks/stf/shared.rs"]
 mod shared;
 openvm::entry!(main);

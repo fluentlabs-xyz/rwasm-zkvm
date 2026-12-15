@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Build the full core-STF Wasm interpreter guest with locked dependencies."""
+import argparse
 import json
 import os
 from pathlib import Path
@@ -9,6 +10,9 @@ import importlib.util
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--signature-tests", action="store_true")
+    args = parser.parse_args()
     root = common.ROOT
     prepare = importlib.util.spec_from_file_location('prepare_general', Path(__file__).with_name('prepare-general.py'))
     module = importlib.util.module_from_spec(prepare)
@@ -19,9 +23,9 @@ def main():
                CARGO_BUILD_JOBS='6', RUSTFLAGS='--cfg getrandom_backend="custom"')
     common.command(['cargo', '+1.96.0', 'build', '--release', '--locked', '--offline',
                     '--target', 'wasm32-unknown-unknown', '--manifest-path',
-                    str(root / 'benchmarks/fluent-stf/general-wasm/Cargo.toml')], cwd=root, env=env)
+                    str(root / 'benchmarks/fluent-stf/general-wasm/Cargo.toml')] + (['--features', 'signature-tests'] if args.signature_tests else []), cwd=root, env=env)
     source = target / 'wasm32-unknown-unknown/release/fluent_general_wasm.wasm'
-    output = root / 'artifacts/fluent-stf/general-stf.wasm'
+    output = root / 'artifacts/fluent-stf' / ('signature-test-stf.wasm' if args.signature_tests else 'general-stf.wasm')
     common.command(['wasm-opt', '-Oz', '--gufa-optimizing', '--enable-multivalue',
                     '--enable-bulk-memory', str(source), '-o', str(output)])
     metadata = {'rust': subprocess.check_output(['rustc', '+1.96.0', '--version'], text=True).strip(),

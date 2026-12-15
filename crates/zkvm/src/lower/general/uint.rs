@@ -121,6 +121,15 @@ impl General {
             self.put(c + 700 + i * 4, p)?;
         }
         if index == SysFuncIdx::UINT256_MUL_MOD {
+            let (fallbacks, finished) = if self.native_modular {
+                self.native_secp_mul()?
+            } else {
+                (vec![], None)
+            };
+            for branch in fallbacks {
+                self.l.patch_branch(branch, self.l.exe.program.len())?;
+            }
+            self.l.scratch.clear();
             let a = self.slot(8);
             let b = self.slot(9);
             let product = self.slot(40);
@@ -132,6 +141,9 @@ impl General {
             self.uint_remainder(product, result)?;
             self.limbs_to_bytes(result, c + 11000, 16)?;
             self.crypto_write(c + 700, 32, c + 11000)?;
+            if let Some(branch) = finished {
+                self.l.patch_branch(branch, self.l.exe.program.len())?;
+            }
         } else {
             let a = c + 8192;
             let b = c + 8256;

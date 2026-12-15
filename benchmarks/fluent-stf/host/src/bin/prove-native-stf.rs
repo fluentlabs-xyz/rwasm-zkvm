@@ -25,9 +25,10 @@ fn cv<T, E: std::fmt::Display>(result: std::result::Result<T, E>) -> Result<T> {
 fn main() -> Result<()> {
     let args: Vec<_> = env::args().skip(1).collect();
     ensure!(
-        args.len() == 3,
+        args.len() == 3 || (args.len() == 4 && args[3] == "--field-signatures"),
         "usage: prove-native-stf <execute|prove|verify|profile> <fixture-dir> <output-dir>"
     );
+    let field = args.len() == 4;
     let mode = &args[0];
     ensure!(
         ["execute", "prove", "verify", "profile"].contains(&mode.as_str()),
@@ -38,7 +39,11 @@ fn main() -> Result<()> {
     let fixture = Fixture::load(Path::new(&args[1]))?;
     let expected: [u8; 32] = Sha256::digest(fixture.expected.public_values()).into();
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
-    let elf = fs::read(root.join("artifacts/fluent-stf/native-stf.elf"))?;
+    let elf = fs::read(root.join(if field {
+        "artifacts/fluent-stf/native-stf-field.elf"
+    } else {
+        "artifacts/fluent-stf/native-stf.elf"
+    }))?;
     let started = Instant::now();
     let discovery = if mode == "verify" {
         let bytes = fluent_openvm_stf_bench::read_bounded(
@@ -78,13 +83,15 @@ fn main() -> Result<()> {
         .rv32m(Default::default())
         .io(Default::default())
         .keccak(Default::default())
+        .modular(fluent_openvm_stf_bench::crypto::modular())
+        .ecc(fluent_openvm_stf_bench::crypto::ecc())
         .build()
         .optimize();
     // The full root plus native images must fit this verifier-selected program policy.
     let sdk = cv(Sdk::builder()
         .app_config(AppConfig::new(
             config,
-            app_params_with_100_bits_security(22),
+            app_params_with_100_bits_security(fluent_openvm_stf_bench::crypto::TRACE_HEIGHT),
         ))
         .agg_params(AggregationConfig::default().params)
         .build())?;
@@ -97,6 +104,14 @@ fn main() -> Result<()> {
     let mut input = StdIn::default();
     input.write(&fixture.bytes);
     let mut report = serde_json::json!({"backend":"openvm-native-fluent-stf","scope":"full-core-stf","fixture":fixture.expected.name,"input_sha256":fixture.expected.input_sha256,"elf_sha256":hex::encode(Sha256::digest(&elf)),"proof_digest":hex::encode(expected),"discovery_ms":discovery_ms,"preparation_ms":preparation_ms,"bridge_calls":discovery.records.len(),"linked_instructions":exe.program.len()});
+    report["signature_acceleration"] = (if field {
+        "RustCrypto recovery with OpenVM coordinate-field multiplication"
+    } else {
+        "OpenVM secp256k1 ECC and coordinate/scalar fields"
+    })
+    .into();
+    report["openvm_trace_height"] = fluent_openvm_stf_bench::crypto::TRACE_HEIGHT.into();
+
     if mode == "profile" {
         let profile = fluent_openvm_stf_bench::profile::execute(&sdk, &exe, &regions, &elf, input)?;
         report["profile"] = profile;

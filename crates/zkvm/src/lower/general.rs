@@ -28,6 +28,7 @@ mod exec;
 mod fields;
 mod initialization;
 mod keccak;
+mod modular;
 mod native;
 mod register_ir;
 mod sha256;
@@ -126,6 +127,7 @@ struct General {
     cache_enabled: bool,
     output_always_empty: bool,
     native_keccak: bool,
+    native_modular: bool,
     specialize_empty_output: bool,
     fixups: Vec<(usize, usize)>,
     /// `LUI`/`OR` pairs to patch with the native address of a canonical instruction.
@@ -641,7 +643,7 @@ pub(crate) fn lower_placed(
     fuel_limit: u64,
     placement: Option<super::UnifiedPlacement>,
 ) -> Result<LoweredProgram> {
-    lower_configured(program, inputs, fuel_limit, placement, false)
+    lower_configured(program, inputs, fuel_limit, placement, false, false)
 }
 
 pub(crate) fn lower_with_native_keccak(
@@ -649,7 +651,15 @@ pub(crate) fn lower_with_native_keccak(
     inputs: &[u32],
     fuel_limit: u64,
 ) -> Result<LoweredProgram> {
-    lower_configured(program, inputs, fuel_limit, None, true)
+    lower_configured(program, inputs, fuel_limit, None, true, false)
+}
+
+pub(crate) fn lower_with_native_crypto(
+    program: &RwasmProgram,
+    inputs: &[u32],
+    fuel_limit: u64,
+) -> Result<LoweredProgram> {
+    lower_configured(program, inputs, fuel_limit, None, true, true)
 }
 
 fn lower_configured(
@@ -658,6 +668,7 @@ fn lower_configured(
     fuel_limit: u64,
     placement: Option<super::UnifiedPlacement>,
     native_keccak: bool,
+    native_modular: bool,
 ) -> Result<LoweredProgram> {
     let mut reserved = RESERVED.to_vec();
     if placement.is_some() {
@@ -695,6 +706,7 @@ fn lower_configured(
         cache_enabled: false,
         output_always_empty: program.options.optimize_memory && !program.can_write_output,
         specialize_empty_output: program.options.optimize_memory,
+        native_modular,
         native_keccak: native_keccak
             || program.continuations
             || (placement.is_some() && program.admitted),
@@ -722,6 +734,9 @@ fn lower_configured(
         inputs,
         fuel_limit,
     )?;
+    if native_modular {
+        g.setup_secp_modular()?;
+    }
     g.l.init_word(memory::INITIALIZING, u32::from(initial.is_none()));
     if let Some(image) = &initial {
         image.install(&mut g);

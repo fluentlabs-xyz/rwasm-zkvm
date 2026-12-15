@@ -28,7 +28,7 @@ fn main() -> Result<()> {
     );
     let backend = &args[0];
     ensure!(
-        ["rv32", "rwasm"].contains(&backend.as_str()),
+        ["rv32", "rv32-field", "rwasm"].contains(&backend.as_str()),
         "unsupported backend"
     );
     let mode = &args[1];
@@ -41,13 +41,17 @@ fn main() -> Result<()> {
     let fixture = Fixture::load(Path::new(&args[2]))?;
     let expected: [u8; 32] = Sha256::digest(fixture.expected.public_values()).into();
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
-    let path = root.join(if backend == "rv32" {
-        "artifacts/fluent-stf/general-stf.elf"
+    let path = root.join(if backend != "rwasm" {
+        if backend == "rv32-field" {
+            "artifacts/fluent-stf/general-stf-field.elf"
+        } else {
+            "artifacts/fluent-stf/general-stf.elf"
+        }
     } else {
         "artifacts/fluent-stf/general-stf.wasm"
     });
     let code = fs::read(path)?;
-    let expected_public = if backend == "rv32" {
+    let expected_public = if backend != "rwasm" {
         expected.to_vec()
     } else {
         let mut bytes = vec![0; 64];
@@ -83,7 +87,7 @@ fn main() -> Result<()> {
     };
     let compilation_ms = compilation.elapsed().as_secs_f64() * 1000.;
     let mut system =
-        SystemConfig::default().with_public_values(if backend == "rv32" { 32 } else { 64 });
+        SystemConfig::default().with_public_values(if backend != "rwasm" { 32 } else { 64 });
     system.memory_config.sparse_initial_memory = true;
     let config = SdkVmConfig::builder()
         .system(SdkSystemConfig { config: system })
@@ -91,28 +95,42 @@ fn main() -> Result<()> {
         .rv32m(Default::default())
         .io(Default::default())
         .keccak(Default::default())
+        .modular(fluent_openvm_stf_bench::crypto::modular())
+        .ecc(fluent_openvm_stf_bench::crypto::ecc())
         .build()
         .optimize();
     // The full root plus native images must fit this verifier-selected program policy.
     let sdk = cv(Sdk::builder()
         .app_config(AppConfig::new(
             config,
-            app_params_with_100_bits_security(if backend == "rv32" { 22 } else { 24 }),
+            app_params_with_100_bits_security(fluent_openvm_stf_bench::crypto::TRACE_HEIGHT),
         ))
         .agg_params(AggregationConfig::default().params)
         .build())?;
     let started = Instant::now();
     let exe = if let Some(program) = &program {
-        std::sync::Arc::new(program.executable_with_native_keccak(&[], 0)?)
+        std::sync::Arc::new(program.executable_with_native_crypto(&[], 0)?)
     } else {
         cv(sdk.convert_to_exe(link::sparse_elf(&code)?.as_slice()))?
     };
     let preparation_ms = started.elapsed().as_secs_f64() * 1000.;
     let mut input = StdIn::default();
-    if backend == "rv32" {
+    if backend != "rwasm" {
         input.write(&fixture.bytes);
     }
     let mut report = serde_json::json!({"backend":format!("{}-openvm-general",backend),"scope":"full-core-stf","fixture":fixture.expected.name,"input_sha256":fixture.expected.input_sha256,"guest_sha256":hex::encode(Sha256::digest(&code)),"proof_digest":hex::encode(expected),"compilation_ms":compilation_ms,"preparation_ms":preparation_ms,"linked_instructions":exe.program.len(),"canonical_instructions":program.as_ref().map(|p|p.opcodes().len()),"outer_fuel_metering":false,"inner_fuel_metering":true,"native_root_keccak":true});
+
+    report["signature_acceleration"] = (if backend != "rwasm" {
+        if backend == "rv32-field" {
+            "RustCrypto recovery with OpenVM coordinate-field multiplication"
+        } else {
+            "OpenVM secp256k1 ECC and coordinate/scalar fields"
+        }
+    } else {
+        "OpenVM secp256k1 coordinate-field multiplication via canonical import"
+    })
+    .into();
+    report["openvm_trace_height"] = fluent_openvm_stf_bench::crypto::TRACE_HEIGHT.into();
 
     if mode == "execute" {
         let started = Instant::now();

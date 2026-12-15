@@ -183,3 +183,35 @@ fuel, bounds checks and verifier reconstruction remain the same. This fits eight
 one-page contracts in the existing 192 MiB application arena without sharing their storage.
 
 [Matched four-profile Fluent Block results and proof evidence](../../docs/benchmarks/2026-12-15-direct-rwasm-block.md).
+
+## Accelerated signatures and matched field controls
+
+All OpenVM full-STF profiles now select trace height 24 and the same secp256k1 coordinate,
+scalar and ECC configuration. `interruptions` and `rv32` use the pinned OpenVM accelerated
+k256 fork. `interruptions-field`, `rv32-field` and `rwasm` retain the RustCrypto recovery
+algorithm and accelerate coordinate-field multiplication only. The field controls let the
+three OpenVM execution architectures use the same signature algorithm and primitive.
+The full-ECC rows separately measure the more specialized RV32 implementation.
+
+Every row proves the same raw-v1 Fluent Block, includes sender recovery and state/trie work,
+and retains contract fuel/gas accounting. General profiles interpret applications. The
+interruption profiles execute native rWasm frames in the same root proof. Proof-system
+segmentation is distinct from application interruptions and is available in both SDKs.
+SP1 retains its pinned RV64 guest and crypto patches. CPU, requested Rayon threads, input,
+public core-STF result, proof compression and timing boundaries are aligned; proof protocols,
+compiler targets, wrapper ABIs and security profiles differ.
+
+Build both controls after the regular guests/host:
+
+```sh
+target/release/build-native-stf --field-signatures
+target/release/build-general-stf --field-signatures
+make -C benchmarks/fluent-stf signature-tests
+python3 benchmarks/fluent-stf/run-matrix.py --backends interruptions rv32 interruptions-field rv32-field sp1 rwasm --cases fluent-block --witness-format raw --threads 8 --sp1-binary /absolute/path/to/stf-sp1-bench --sp1-elf /absolute/path/to/stf.elf --output artifacts/fluent-stf/accelerated-signatures
+```
+
+The field controls have separate manifests, lockfiles and ELF artifacts. `crypto/NOTICE.md`
+records the exact guest-only patches. The native modular API constrains the result to the
+canonical field residue before exposing its bytes. Tests reject a deliberately unreduced
+congruent result, preserve generic modulus/bounds/aliasing behavior, compare recovery against
+the software oracle and verify real proofs with freshly derived executable commitments.

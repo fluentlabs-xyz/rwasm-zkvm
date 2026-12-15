@@ -1,5 +1,8 @@
 use std::{fs, path::Path, process::Command};
 fn main() -> anyhow::Result<()> {
+    let args: Vec<_> = std::env::args().skip(1).collect();
+    let field = args.as_slice() == ["--field-signatures"];
+    anyhow::ensure!(args.is_empty() || field, "unknown build mode");
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
     anyhow::ensure!(
         Command::new("python3")
@@ -8,8 +11,16 @@ fn main() -> anyhow::Result<()> {
             .success(),
         "general source preparation failed"
     );
-    let guest = root.join("benchmarks/fluent-stf/general-rv32");
-    let target = root.join("target/fluent-general-rv32");
+    let guest = root.join(if field {
+        "benchmarks/fluent-stf/general-rv32-field"
+    } else {
+        "benchmarks/fluent-stf/general-rv32"
+    });
+    let target = root.join(if field {
+        "target/fluent-general-rv32-field"
+    } else {
+        "target/fluent-general-rv32"
+    });
     if std::env::var_os("OPENVM_UPDATE_GUEST_LOCK").is_none() {
         std::env::set_var("OPENVM_BUILD_LOCKED", "1");
     }
@@ -41,6 +52,13 @@ fn main() -> anyhow::Result<()> {
     let elf = fs::read(directory.join("fluent-general-rv32"))?;
     let out = root.join("artifacts/fluent-stf");
     fs::create_dir_all(&out)?;
-    fs::write(out.join("general-stf.elf"), elf)?;
+    fs::write(
+        out.join(if field {
+            "general-stf-field.elf"
+        } else {
+            "general-stf.elf"
+        }),
+        elf,
+    )?;
     Ok(())
 }

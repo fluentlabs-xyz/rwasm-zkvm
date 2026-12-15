@@ -1,0 +1,69 @@
+[package]
+name = "fluent-native-stf-guest"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[workspace]
+resolver = "2"
+
+[dependencies]
+k256 = { version = "=0.13.4", default-features = false, features = ["ecdsa"] }
+sha2 = { version = "0.10", default-features = false }
+fluent-native-abi = { path = "../abi" }
+openvm = { git = "https://github.com/openvm-org/openvm.git", rev = "05f3b73e7294fbb6d38155abafc98f1fe2bcfb73", features = ["std", "heap-embedded-alloc"] }
+bincode = "1.3.3"
+alloy-consensus = { version = "2.0.4", default-features = false }
+rsp-client-executor = { path = "../../../../fluent-stf-sp1/crates/executor/client", default-features = false, features = ["mainnet"] }
+fluent-stf-primitives = { path = "../../../../fluent-stf-sp1/crates/primitives", default-features = false, features = ["mainnet"] }
+fluentbase-runtime = { path = "../runtime", features = ["native-exec"] }
+log = { version = "0.4", features = ["max_level_off", "release_max_level_off"] }
+tracing = { version = "0.1", features = ["max_level_off", "release_max_level_off"] }
+
+openvm-algebra-guest = { git = "https://github.com/openvm-org/openvm.git", rev = "05f3b73e7294fbb6d38155abafc98f1fe2bcfb73", default-features = false }
+openvm-ecc-guest = { git = "https://github.com/openvm-org/openvm.git", rev = "05f3b73e7294fbb6d38155abafc98f1fe2bcfb73", default-features = false }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+panic = "abort"
+debug = 1
+
+[patch.crates-io]
+k256 = { path = "../crypto/k256" }
+keccak_01 = { package = "keccak", path = "../crypto/keccak-v1" }
+keccak_02 = { package = "keccak", path = "../crypto/keccak-v2" }
+rwasm = { git = "https://github.com/fluentlabs-xyz/rwasm.git", rev = "70629413bb4c155945d1010194a24e42c78db7c4" }
+# revm patches
+revm = { git = "https://github.com/fluentlabs-xyz/revm-rwasm.git", branch = "v107-patched" }
+revm-bytecode = { git = "https://github.com/fluentlabs-xyz/revm-rwasm.git", branch = "v107-patched" }
+revm-database = { git = "https://github.com/fluentlabs-xyz/revm-rwasm.git", branch = "v107-patched" }
+revm-state = { package = "revm-state", git = "https://github.com/fluentlabs-xyz/revm-rwasm.git", branch = "v107-patched" }
+revm-primitives = { git = "https://github.com/fluentlabs-xyz/revm-rwasm.git", branch = "v107-patched" }
+revm-interpreter = { git = "https://github.com/fluentlabs-xyz/revm-rwasm.git", branch = "v107-patched" }
+revm-inspector = { git = "https://github.com/fluentlabs-xyz/revm-rwasm.git", branch = "v107-patched" }
+revm-context = { git = "https://github.com/fluentlabs-xyz/revm-rwasm.git", branch = "v107-patched" }
+revm-context-interface = { git = "https://github.com/fluentlabs-xyz/revm-rwasm.git", branch = "v107-patched" }
+revm-database-interface = { git = "https://github.com/fluentlabs-xyz/revm-rwasm.git", branch = "v107-patched" }
+
+# reth codecs (rwasm/ownable Bytecode variants — required for build AND on-disk datadir compat)
+
+
+[patch."https://github.com/fluentlabs-xyz/fluentbase"]
+fluentbase-runtime = { path = "../runtime" }
+fluentbase-types = { path = "../../../artifacts/fluent-stf/fluentbase/crates/types" }
+fluentbase-sdk = { path = "../../../artifacts/fluent-stf/fluentbase/crates/sdk" }
+
+[patch."https://github.com/fluentlabs-xyz/fluentbase".fluentbase-verified-runtime]
+package = "fluentbase-runtime"
+path = "../../../artifacts/fluent-stf/fluentbase/crates/runtime"
+
+[features]
+default = ["field-signatures"]
+field-signatures = []
+signature-tests = []
+
+[[bin]]
+name = "fluent-native-stf-guest"
+path = "../guest/src/main.rs"

@@ -1,4 +1,5 @@
 //! Untrusted execution discovery for the full STF proof bridge.
+pub mod crypto;
 pub mod link;
 pub mod plan;
 use fluent_native_abi::{Call, Reply};
