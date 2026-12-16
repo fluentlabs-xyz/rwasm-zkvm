@@ -9,7 +9,7 @@ arithmetic AIRs.
 ## Code identity and proof work
 
 `FixedProgram::new` takes the expected native program and a region-size policy. The
-full-STF profile uses regions of 65,536 defined instructions. Each region has an AIR
+full-STF profile uses regions of 1,048,576 defined instructions. Each region has an AIR
 with preprocessed columns containing its original PCs, opcodes and operands. These
 columns are committed during key generation and authenticated by the selected VK.
 Code holes keep their original PCs. Changing code or region boundaries changes the VK.
@@ -49,6 +49,19 @@ changed-code rejection, sparse PC slots, serialized image validation, compressed
 proofs and verification with a freshly reconstructed expected baseline. Leaf circuit
 constraints are also checked directly on a proof with absent preprocessed regions.
 
+## Parameter-profile limits
+
+The full-STF host checks the pinned App constructor's assumptions: at most 100 AIRs,
+5,000 constraints per AIR, 1,000 interactions per AIR and 30,000 total trace columns.
+AIR count is checked before preprocessing; the complete dimensions are checked against
+key metadata before a result is accepted. The initial 141-region layout exceeded the
+AIR-count assumption and is excluded from measurements. The accepted layout uses nine
+regions for this STF image.
+
+Preprocessing commits each region using the height-24 stacked PCS layout. Many small
+regions therefore multiply setup work even when their logical tables are short. Larger
+regions amortize this cost while retaining omission at region granularity.
+
 ## Cost and scope
 
 Specialization moves code preprocessing into key generation. Report both key-generation
@@ -63,6 +76,9 @@ between 2^2 and 2^20. Fixed images are configuration data reconstructed from exp
 code, not an additional witness accepted from the prover.
 
 ## Run
+
+Run the circuit and profile-boundary tests with
+`make -C benchmarks/fluent-stf specialized-tests`.
 
 Build the usual full-ECC guests, then rebuild the General host after compiler/circuit
 changes. Keep the guest artifacts unchanged for a circuit-only comparison:

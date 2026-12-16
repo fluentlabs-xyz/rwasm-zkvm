@@ -1,8 +1,11 @@
 //! Full Fluent STF proofs; reconstruction never executes the application or STF in verification.
 use anyhow::{ensure, Result};
-use fluent_openvm_stf_bench::link;
+use fluent_openvm_stf_bench::{app_profile, link};
 use fluent_stf_benchmarks::fixture::Fixture;
-use openvm_circuit::{arch::SystemConfig, system::program::FixedProgram};
+use openvm_circuit::{
+    arch::{SystemConfig, VmCircuitConfig},
+    system::program::FixedProgram,
+};
 use openvm_sdk::{
     config::{AggregationConfig, AppConfig},
     Sdk, StdIn, VmStarkProof,
@@ -113,7 +116,7 @@ fn main() -> Result<()> {
     let specialization = if specialized {
         Some(cv(FixedProgram::new(
             &prepared_wasm.as_ref().expect("Wasm executable").program,
-            16,
+            20,
         ))?)
     } else {
         None
@@ -133,6 +136,9 @@ fn main() -> Result<()> {
         .ecc(fluent_openvm_stf_bench::crypto::ecc())
         .build()
         .optimize();
+    let app_air_count =
+        cv(<SdkVmConfig as VmCircuitConfig<openvm_sdk::SC>>::create_airs(&config))?.num_airs();
+    app_profile::validate_air_count(app_air_count)?;
     // The full root plus native images must fit this verifier-selected program policy.
     let sdk = cv(Sdk::builder()
         .app_config(AppConfig::new(
@@ -181,6 +187,7 @@ fn main() -> Result<()> {
         defined.next_power_of_two()
     });
     report["fixed_code_specialization"] = specialized.into();
+    report["app_air_count"] = app_air_count.into();
     if let Some(image) = &specialization {
         report["fixed_code_regions"] = image.num_regions().into();
         report["fixed_code_region_size"] = image.region_size().into();
@@ -210,7 +217,7 @@ fn main() -> Result<()> {
         report["proof_generated"] = false.into();
     } else {
         let setup = Instant::now();
-        let _ = sdk.app_vk();
+        report["app_profile"] = serde_json::to_value(app_profile::validate_vk(&sdk.app_vk().vk)?)?;
         let _ = sdk.agg_vk();
         report["keygen_ms"] = serde_json::json!(setup.elapsed().as_secs_f64() * 1000.);
         let started = Instant::now();
@@ -256,6 +263,9 @@ fn main() -> Result<()> {
         report["verified"] = true.into();
         report["proof_bytes"] =
             serde_json::json!(fs::metadata(directory.join("native-stf.proof"))?.len());
+    }
+    if mode == "execute" {
+        report["app_profile"] = serde_json::to_value(app_profile::validate_vk(&sdk.app_vk().vk)?)?;
     }
     if mode == "prove" {
         if let Some(image) = &specialization {

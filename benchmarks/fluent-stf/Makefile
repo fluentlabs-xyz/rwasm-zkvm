@@ -34,3 +34,8 @@ signature-tests:
 	python3 build-general-wasm.py --signature-tests
 	python3 build-general-wasm.py --signature-tests --field-signatures
 	RUSTC_WRAPPER= RAYON_NUM_THREADS=$(THREADS) CARGO_TARGET_DIR=$(abspath ../../target) cargo +1.96.0 test --release --locked --offline --manifest-path host/Cargo.toml --test signature_recovery -- --ignored --test-threads=1
+
+.PHONY: specialized-tests
+specialized-tests:
+	RUSTC_WRAPPER= RAYON_NUM_THREADS=$(THREADS) CARGO_TARGET_DIR=$(abspath ../../target) cargo +1.96.0 test --release --locked --offline --manifest-path ../../Cargo.toml -p rwasm-openvm --test fixed_program -- --test-threads=1
+	RUSTC_WRAPPER= RAYON_NUM_THREADS=$(THREADS) CARGO_TARGET_DIR=$(abspath ../../target) cargo +1.96.0 test --release --locked --offline --manifest-path host/Cargo.toml --lib app_profile
