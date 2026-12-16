@@ -219,3 +219,5 @@ Tests compare against software recovery, prove the Wasm implementation with inde
 verification, reject unreduced congruent results, and preserve bounds/aliasing and the chain
 curve ABI's degenerate-input behavior. The [earlier six-mode measurement](../../docs/benchmarks/2026-12-16-fluent-stf-signature-acceleration.md)
 predates full-ECC Wasm and records its previous field-only result.
+
+[Seven-mode full-ECC Wasm proof measurements](../../docs/benchmarks/2026-12-16-fluent-stf-wasm-ecc.md).

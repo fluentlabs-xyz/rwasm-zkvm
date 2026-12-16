@@ -469,12 +469,44 @@ profiles, diagnostic source and logs are retained locally under ignored
 
 ## Full Fluent block benchmarks
 
+Full-ECC acceleration is now available for the **Wasm/rWasm General root**, with the same
+pinned recovery/point algorithms and OpenVM ECC plus coordinate/scalar arithmetic circuits
+used by RV32. General modes retain application interpretation; Interruptions use native
+rWasm app frames. Fluent Block is the same eight signed direct rWasm contract calls,
+208,424 gas, and eight native interruptions/root resumptions in the interruption modes.
+
+| Execution mode | Signature acceleration | Proving | Executed instructions |
+|---|---|---:|---:|
+| rWasm OpenVM General | Full ECC | 256.25 s | 31,511,691 |
+| rWasm OpenVM Interruptions | Full ECC | 33.79 s | 1,908,050 |
+| RISC-V SP1 General | Pinned SP1 crypto | 428.10 s | 5,235,185 |
+| RISC-V OpenVM General | Full ECC | 36.91 s | 2,271,133 |
+| rWasm OpenVM General | Field only | 3,968.93 s | 535,752,097 |
+| rWasm OpenVM Interruptions | Field only | 591.17 s | 76,580,001 |
+| RISC-V OpenVM General | Field only | 619.27 s | 76,943,470 |
+
+Seven fresh compressed CPU proofs, each independently verified in a new process. Identical
+raw-v1 witnesses and core-STF result; M5 Max / 48 GiB / eight Rayon workers, sequential,
+one sample per mode. Proving excludes builds, preparation, key generation and verification.
+All OpenVM modes use the same height-24 crypto configuration; SP1 keeps its existing RV64
+guest and patched crypto. Protocols, wrapper ABIs and security profiles differ.
+
+Full-ECC Wasm improves from its new field-only control's **3,968.93 → 256.25 s**
+(**15.49×**), with 69 → 4 segments.
+Its root remains Wasm; this acceleration does not depend on app interruptions. Native
+interruptions and RV32 General remain separate full-ECC profiles. Small single-sample
+ordering differences are not statistically established speedups.
+
+[Full-ECC Wasm results, conditions, tests and raw evidence](docs/benchmarks/2026-12-16-fluent-stf-wasm-ecc.md) · [Reproduce](benchmarks/fluent-stf/README.md#accelerated-signatures-and-matched-field-controls)
+
+### Earlier field-only Wasm comparison
+
 **Fluent Block** contains eight signed calls to eight direct rWasm storage contracts. Each
 writes to its own account; all eight succeed, using 208,424 gas and eight `_exec`
 interruptions/root resumptions in the native mode. The earlier mixed fixture remains
 **EVM Block**, with its original input and block hash preserved.
 
-OpenVM signature acceleration now has two modes: full secp256k1 ECC for RV32 roots, and
+This earlier run used two acceleration levels: full secp256k1 ECC for RV32 roots, and
 RustCrypto recovery with accelerated coordinate-field multiplication for the field-only
 controls and Wasm root.
 
@@ -497,8 +529,8 @@ Full-ECC interruptions are **12.47× faster than SP1** here, while full-ECC Open
 **12.07× faster**. This improvement primarily comes from recovery/backend changes. Their
 32.78 vs 33.86 s difference is small, and the field-only controls reverse the ordering;
 one sample does not establish a small context-switching advantage. The three field-only
-OpenVM rows use the same RustCrypto recovery algorithm. Wasm General has **field-only**
-acceleration; it does not yet use the RV32 full-ECC path. General rows retain app interpretation.
+OpenVM rows use the same RustCrypto recovery algorithm. Wasm General had **field-only**
+acceleration in that measurement; the new table above uses its full-ECC backend. General rows retain app interpretation.
 
 [Accelerated results, conditions, tests and raw evidence](docs/benchmarks/2026-12-16-fluent-stf-signature-acceleration.md) · [Reproduce](benchmarks/fluent-stf/README.md#accelerated-signatures-and-matched-field-controls)
 
