@@ -29,12 +29,26 @@ modular(index: i32, operation: i32, dst: i32, left: i32, right: i32) -> i32
 ```
 
 Index 0 selects p and index 1 selects n. All operand/result buffers contain 32 little-endian
-bytes. Operations are Add, Sub, Mul, Div and Equal, with selectors defined by the shared
+bytes. Operations are Add, Sub, Mul, Div, Equal and Sqrt, with selectors defined by the shared
 `ModularOp` enum. Invalid indices/selectors, noncanonical operands and division by zero trap.
 All operands are bounds-checked and consumed before writes, supporting aliases and unaligned
 buffers. Arithmetic writes a canonical residue to dst and returns zero. Equal returns 0/1,
 writes no memory and deliberately ignores dst. Canonicality is also enforced in the proof;
 a congruent but unreduced result cannot cross the byte ABI.
+
+Sqrt consumes only left and deliberately ignores right, including its address. It writes
+an even canonical root and returns one for squares (including zero), or writes 32 zero
+bytes and returns zero for non-squares. Both source and destination may be unaligned or
+overlap. The even-root rule makes the observable result unique.
+
+Witnesses come from the pinned SDK's untrusted square-root and nonresidue hints. The
+lowering checks the success flag, canonical encoding and squared-root equation. A failure
+claim additionally requires nonzero input, a nonresidue with Euler criterion -1, and a
+root of input times that nonresidue. The nonresidue proof runs only for non-square inputs;
+normal sender recovery does not pay for modular exponentiation. No hint bypasses these
+checks. Aligned guest/scratch transfers use unrolled word copies; unaligned transfers
+retain their byte-copy fallback. Bounds and read-before-write alias semantics apply to
+both paths.
 
 This import is a proof-target extension, not a new Fluentbase chain syscall. Ordinary compiler
 constructors, including admitted contract construction, reject it. The original constructor
@@ -48,7 +62,7 @@ The [Wasm k256 backend](../../benchmarks/fluent-stf/crypto/k256-openvm/src/wasm.
 pinned OpenVM recovery, point/windowing, parsing and validation logic. Its arithmetic dispatch
 uses the modular ABI; its point operations use the existing `_secp256k1_add` and
 `_secp256k1_double` imports, which this profile lowers to ECC instructions. Square roots use
-deterministic exponentiation/Tonelli-Shanks over constrained field arithmetic. Arithmetic
+the constrained Sqrt operation described above. Arithmetic
 normalizes unchecked 256-bit encodings before dispatch; equality retains its canonical-input
 requirement. Normal host and RV32 dispatch are unchanged.
 

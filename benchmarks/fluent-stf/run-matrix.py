@@ -111,7 +111,7 @@ def main():
                        'openvm_parameter_constructor': 'app_params_with_100_bits_security',
                        'algorithm_aligned_openvm_rows': ['rwasm-field', 'rv32-field', 'interruptions-field'],
                        'full_ecc_openvm_rows': ['rwasm', 'rv32', 'interruptions'],
-                       'sqrt_backends': {'rwasm': 'deterministic constrained modular exponentiation/Tonelli-Shanks', 'rv32': 'OpenVM constrained sqrt hints', 'interruptions': 'OpenVM constrained sqrt hints'},
+                       'sqrt_backends': {'rwasm': 'OpenVM constrained sqrt hints with canonical even roots', 'rv32': 'OpenVM constrained sqrt hints', 'interruptions': 'OpenVM constrained sqrt hints'},
                        'signature_acceleration': {
                            'interruptions-field': 'RustCrypto recovery with OpenVM coordinate-field multiplication',
                            'rv32-field': 'RustCrypto recovery with OpenVM coordinate-field multiplication',
@@ -121,7 +121,8 @@ def main():
                            'rwasm': 'OpenVM secp256k1 ECC and coordinate/scalar fields via Wasm ABI',
                            'sp1': 'existing pinned SP1 crypto patches',
                        },
-                       'security_profiles_identical': False,
+                       'security_profiles_identical': 'sp1' not in args.backends,
+                       'program_commitment': 'cold program commitment inside sdk.prove is included',
                    }, 'rows': []}
         summary.update(fingerprint)
     env = dict(os.environ, RAYON_NUM_THREADS=str(args.threads), TOKIO_WORKER_THREADS=str(args.threads),

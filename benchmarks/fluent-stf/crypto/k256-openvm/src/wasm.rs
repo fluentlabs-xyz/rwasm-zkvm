@@ -52,111 +52,47 @@ extern "C" {
     fn _secp256k1_double(point: *mut u8);
 }
 pub unsafe fn point_add(dst: *mut u8, left: *const u8, right: *const u8) {
+    if core::ptr::eq(dst, left) {
+        _secp256k1_add(dst, right);
+        return;
+    }
     let mut a = core::ptr::read_unaligned(left as *const [u8; 64]);
-    let b = core::ptr::read_unaligned(right as *const [u8; 64]);
-    _secp256k1_add(a.as_mut_ptr(), b.as_ptr());
+    _secp256k1_add(a.as_mut_ptr(), right);
     core::ptr::write_unaligned(dst as *mut [u8; 64], a);
 }
 pub unsafe fn point_double(dst: *mut u8, point: *const u8) {
+    if core::ptr::eq(dst, point) {
+        _secp256k1_double(dst);
+        return;
+    }
     let mut a = core::ptr::read_unaligned(point as *const [u8; 64]);
     _secp256k1_double(a.as_mut_ptr());
     core::ptr::write_unaligned(dst as *mut [u8; 64], a);
 }
-fn shift(value: &mut [u8; 32]) {
-    let mut high = 0;
-    for v in value.iter_mut().rev() {
-        let next = *v & 1;
-        *v = (*v >> 1) | (high << 7);
-        high = next;
-    }
-}
-fn decrement(value: &mut [u8; 32]) {
-    for v in value {
-        let (next, borrow) = v.overflowing_sub(1);
-        *v = next;
-        if !borrow {
-            break;
-        }
-    }
-}
-fn increment(value: &mut [u8; 32]) {
-    for v in value {
-        let (next, carry) = v.overflowing_add(1);
-        *v = next;
-        if !carry {
-            break;
-        }
-    }
-}
-fn pow<T: IntMod>(value: &T, exponent: &[u8; 32]) -> T {
-    let mut result = T::ONE;
-    for byte in exponent.iter().rev() {
-        for bit in (0..8).rev() {
-            result = result.clone() * result;
-            if byte & (1 << bit) != 0 {
-                result = result * value.clone();
-            }
-        }
-    }
-    result
-}
-// Deterministic Tonelli-Shanks, with a shorter p == 3 mod 4 path. Every arithmetic
-// operation goes through the constrained modular ABI; no square-root hint is trusted.
+/// Square-root witness generation is untrusted. The native ABI constrains the
+/// result, its canonical encoding and the nonresidue certificate for None.
 pub fn sqrt<T: IntMod>(value: &T) -> Option<T> {
-    if value == &T::ZERO {
-        return Some(T::ZERO);
-    }
     let modulus: [u8; 32] = T::MODULUS.as_ref().try_into().expect("32-byte field");
-    if modulus[0] & 3 == 3 {
-        let mut exponent = modulus;
-        increment(&mut exponent);
-        shift(&mut exponent);
-        shift(&mut exponent);
-        let root = pow(value, &exponent);
-        return (root.clone() * root.clone() == *value).then_some(root);
-    }
-    let mut q = modulus;
-    decrement(&mut q);
-    let mut m = 0;
-    while q[0] & 1 == 0 {
-        shift(&mut q);
-        m += 1;
-    }
-    let mut legendre = modulus;
-    decrement(&mut legendre);
-    shift(&mut legendre);
-    let minus_one = -T::ONE;
-    if pow(value, &legendre) != T::ONE {
-        return None;
-    }
-    let mut z = T::from_u8(2);
-    while pow(&z, &legendre) != minus_one {
-        z += T::ONE;
-    }
-    let mut c = pow(&z, &q);
-    let mut exponent = q;
-    increment(&mut exponent);
-    shift(&mut exponent);
-    let mut root = pow(value, &exponent);
-    let mut t = pow(value, &q);
-    while t != T::ONE {
-        let mut i = 1;
-        let mut square = t.clone() * t.clone();
-        while square != T::ONE {
-            square = square.clone() * square;
-            i += 1;
-            if i >= m {
-                return None;
-            }
-        }
-        let mut b = c.clone();
-        for _ in 0..(m - i - 1) {
-            b = b.clone() * b;
-        }
-        root *= b.clone();
-        c = b.clone() * b;
-        t *= c.clone();
-        m = i;
-    }
-    Some(root)
+    let index = if modulus == COORDINATE_MODULUS {
+        0
+    } else {
+        assert_eq!(modulus, SCALAR_MODULUS, "unsupported Wasm modulus");
+        1
+    };
+    let mut input: [u8; 32] = value
+        .as_le_bytes_unchecked()
+        .try_into()
+        .expect("32-byte field");
+    normalize(&mut input, &modulus);
+    let mut root = [0u8; 32];
+    let success = unsafe {
+        rwasm_openvm_crypto_abi::modular(
+            index,
+            ModularOp::Sqrt as u32,
+            root.as_mut_ptr(),
+            input.as_ptr(),
+            core::ptr::null(),
+        )
+    };
+    (success == 1).then(|| T::from_le_bytes_unchecked(&root))
 }

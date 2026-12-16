@@ -56,8 +56,10 @@ compiler constructors reject these imports; the explicit full-crypto compiler pr
 and matching executable constructor bind the capability into the code commitment.
 The verifier reconstructs that same executable rather than trusting a supplied helper.
 
-Wasm square roots use deterministic exponentiation/Tonelli-Shanks over constrained
-modular operations. Native OpenVM ECC instructions accelerate the existing canonical
+Wasm square roots use the shared ABI's Sqrt operation. It obtains the pinned SDK's
+untrusted square-root hints, checks canonical roots and their equations, and proves
+nonresidue certificates on the failure path. The even-root result is deterministic.
+Aligned guest/scratch crypto transfers use word copies with an unaligned fallback. Native OpenVM ECC instructions accelerate the existing canonical
 `_secp256k1_add` and `_secp256k1_double` imports. The low-level chain ABI's degenerate
 zero-inverse and off-curve formula behavior is preserved by constrained modular
 subtractions; equal-point addition retains its existing malformed-input halt.

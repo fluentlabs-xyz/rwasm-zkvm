@@ -11,7 +11,7 @@ impl General {
         self.guest_range(ptr, len)?;
         let src = self.physical(ptr, memory::GUEST_MEMORY_BASE, false)?;
         let dst = self.tmp(Some(dst))?;
-        self.transfer(dst, Some(src), 0, len, false)?;
+        self.crypto_copy(dst, src, len, bytes)?;
         self.l.scratch.clear();
         Ok(())
     }
@@ -22,8 +22,30 @@ impl General {
         self.guest_range(ptr, len)?;
         let dst = self.physical(ptr, memory::GUEST_MEMORY_BASE, false)?;
         let src = self.tmp(Some(src))?;
-        self.transfer(dst, Some(src), 0, len, false)?;
+        self.crypto_copy(dst, src, len, bytes)?;
         self.l.scratch.clear();
+        Ok(())
+    }
+    /// Guest and protected scratch ranges are disjoint. Both guest ranges have
+    /// already been checked, including the complete length before any write.
+    fn crypto_copy(&mut self, dst: u32, src: u32, len: u32, bytes: u32) -> Result<()> {
+        if bytes.is_multiple_of(4) {
+            let alignment = self.tmp(None)?;
+            self.op(Alu::OR, alignment, dst, src);
+            self.imm(Alu::AND, alignment, alignment, 3)?;
+            let unaligned = self.l.branch(Branch::BNE, alignment, 0);
+            let value = self.tmp(None)?;
+            for offset in (0..bytes).step_by(4) {
+                self.l.memory_instruction(Mem::LOADW, value, src, offset);
+                self.l.memory_instruction(Mem::STOREW, value, dst, offset);
+            }
+            let done = self.l.branch(Branch::BEQ, 0, 0);
+            self.l.patch_branch(unaligned, self.l.exe.program.len())?;
+            self.transfer(dst, Some(src), 0, len, false)?;
+            self.l.patch_branch(done, self.l.exe.program.len())?;
+        } else {
+            self.transfer(dst, Some(src), 0, len, false)?;
+        }
         Ok(())
     }
     pub(super) fn word(&mut self, address: u32) -> Result<u32> {
