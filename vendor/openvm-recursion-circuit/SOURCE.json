@@ -1,0 +1,10 @@
+{
+  "repository": "https://github.com/openvm-org/openvm",
+  "revision": "05f3b73e7294fbb6d38155abafc98f1fe2bcfb73",
+  "path": "crates/recursion",
+  "modified_rust_files": [
+    "src/proof_shape/proof_shape/air.rs"
+  ],
+  "original_air_sha256": "c66f838d0c6bfb0d3f5fdf7644ee40c6d3863105b418a4bad34e6bd2548eb0bd",
+  "modified_air_sha256": "0e508caa7d6d5e47f1740b176a51434ff15d418ccfe91deefa7cb10214660cc2"
+}

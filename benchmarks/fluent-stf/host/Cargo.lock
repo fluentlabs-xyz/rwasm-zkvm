@@ -5254,7 +5254,6 @@ dependencies = [
 [[package]]
 name = "openvm-recursion-circuit"
 version = "2.1.0"
-source = "git+https://github.com/openvm-org/openvm.git?rev=05f3b73e7294fbb6d38155abafc98f1fe2bcfb73#05f3b73e7294fbb6d38155abafc98f1fe2bcfb73"
 dependencies = [
  "derive-new 0.6.0",
  "itertools 0.14.0",

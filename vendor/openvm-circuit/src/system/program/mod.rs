@@ -7,6 +7,8 @@ pub mod tests;
 
 mod air;
 mod bus;
+mod fixed;
+pub use fixed::{FixedProgram, FixedProgramAir, FixedProgramSegmentUsage};
 pub mod trace;
 
 pub use air::*;

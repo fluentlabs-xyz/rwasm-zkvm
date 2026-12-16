@@ -76,6 +76,7 @@ reth-codecs = { git = "https://github.com/fluentlabs-xyz/reth-core-rwasm", branc
 reth-primitives-traits = { git = "https://github.com/fluentlabs-xyz/reth-core-rwasm", branch = "v0.3.1-patched" }
 
 [patch."https://github.com/openvm-org/openvm.git"]
+openvm-recursion-circuit = { path = "../../../vendor/openvm-recursion-circuit" }
 openvm-circuit = { path = "../../../vendor/openvm-circuit" }
 
 [patch."https://github.com/fluentlabs-xyz/fluentbase"]

@@ -229,6 +229,9 @@ impl MemoryConfig {
 /// are managed by the architecture.
 #[derive(Debug, Clone, Serialize, Deserialize, Setters, WithSetters)]
 pub struct SystemConfig {
+    /// Experimental CPU fixed-code fetch circuits. Code is part of the verifying key.
+    #[serde(default)]
+    pub fixed_program: Option<crate::system::program::FixedProgram>,
     /// The maximum constraint degree any chip is allowed to use.
     #[getset(set_with = "pub")]
     pub max_constraint_degree: usize,
@@ -261,6 +264,7 @@ impl SystemConfig {
             memory_config,
             num_public_values,
             segmentation_max_memory: DEFAULT_MAX_MEMORY,
+            fixed_program: None,
         }
     }
 
@@ -299,7 +303,9 @@ impl SystemConfig {
     /// This is O(1) and returns the length of
     /// [`SystemAirInventory::into_airs`](crate::system::SystemAirInventory::into_airs).
     pub fn num_airs(&self) -> usize {
-        self.memory_boundary_air_id() + num_memory_airs()
+        self.memory_boundary_air_id()
+            + num_memory_airs()
+            + self.fixed_program.as_ref().map_or(0, |p| p.num_regions())
     }
 }
 

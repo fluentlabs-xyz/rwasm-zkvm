@@ -1,0 +1,30 @@
+--- upstream/src/proof_shape/proof_shape/air.rs
++++ local/src/proof_shape/proof_shape/air.rs
+@@ -337,7 +337,9 @@
+             }
+ 
+             if let Some(preprocessed) = &air_data.preprocessed_data {
+-                when_current.assert_eq(
++                // Optional AIRs use height zero when absent. A fixed preprocessed
++                // height is required only when this AIR participates in the proof.
++                when_current.when(local.is_present).assert_eq(
+                     local.log_height,
+                     AB::Expr::from_usize(
+                         self.l_skip.wrapping_add_signed(preprocessed.hypercube_dim),
+@@ -740,9 +742,14 @@
+             );
+         });
+ 
+-        builder
+-            .when(is_valid_transition)
++        // Present implies valid. Splitting the two cases keeps this constraint
++        // at the original degree while omitted AIRs consume no commitments.
++        builder
++            .when(local.is_present * not(next.is_last))
+             .assert_eq(local.starting_cidx + cidx_offset, next.starting_cidx);
++        builder
++            .when((local.is_valid - local.is_present) * not(next.is_last))
++            .assert_eq(local.starting_cidx, next.starting_cidx);
+ 
+         self.commitments_bus.add_key_with_lookups(
+             builder,
