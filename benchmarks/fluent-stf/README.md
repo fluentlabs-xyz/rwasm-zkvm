@@ -222,10 +222,16 @@ predates full-ECC Wasm and records its previous field-only result.
 
 [Seven-mode full-ECC Wasm proof measurements](../../docs/benchmarks/2026-12-16-fluent-stf-wasm-ecc.md).
 
-The latest [paired OpenVM General rerun](../../docs/benchmarks/2026-12-16-fluent-stf-sqrt-marshalling.md)
+The [square-root and marshalling rerun](../../docs/benchmarks/2026-12-16-fluent-stf-sqrt-marshalling.md)
 uses constrained square-root hints and aligned crypto word copies. To compare only these
 two modes on a quiet machine after building the host and full-ECC Wasm root:
 
 ```sh
 python3 benchmarks/fluent-stf/run-matrix.py --backends rv32 rwasm --cases fluent-block --witness-format raw --threads 8 --output artifacts/fluent-stf/sqrt-marshalling-rerun
 ```
+
+The latest [compiler compaction and trace-reduction comparison](../../docs/benchmarks/2026-12-16-fluent-stf-compiler-compaction.md)
+keeps both guest binaries unchanged and rebuilds only the General host/compiler. It measures
+the same two profiles and block using the command above with a new output directory.
+Compilation-only inspection is available via `prove-general-stf rwasm inspect FIXTURE OUTPUT`;
+inspection does not execute or prove the block. See [compiler invariants](../../docs/architecture/compiler-compaction.md).

@@ -87,7 +87,7 @@ cargo run --release --locked -- verify --no-fuel fixtures/add.wat main 0 artifac
 
 ### Full Fluent blocks
 
-The [Fluent Block comparisons](#full-fluent-block-benchmarks) cover eight direct rWasm contract calls across four execution profiles, with a fresh paired OpenVM rerun after square-root and marshalling optimizations. The following table retains the earlier fixture measurements.
+The [Fluent Block comparisons](#full-fluent-block-benchmarks) cover eight direct rWasm contract calls across four execution profiles, with a fresh paired OpenVM rerun after compiler compaction and trace reduction. The following table retains the earlier fixture measurements.
 
 Full core-STF fixtures run transaction recovery, REVM and trie processing, with application frames lowered natively, `_exec` interruptions and root-only `_resume`. On an M5 Max with eight CPU threads, isolated compressed-proof samples were:
 
@@ -469,9 +469,29 @@ profiles, diagnostic source and logs are retained locally under ignored
 
 ## Full Fluent block benchmarks
 
-The latest paired rerun adds constrained square-root hints, aligned crypto word copies
-and fewer guest point copies. Both rows below are fresh, independently verified compressed
-proofs of the same eight-transaction Fluent Block, on the same M5 Max with eight workers.
+The latest paired rerun adds compiler compaction and trace reduction. Both rows are
+fresh, independently verified compressed proofs of the same eight-transaction Fluent Block
+on M5 Max with eight CPU workers. Both General roots interpret applications.
+
+| Execution mode | Proving | Executed instructions | Segments | Fresh verification | Proof bytes |
+|---|---:|---:|---:|---:|---:|
+| rWasm OpenVM General | 144.81 s | 14,914,679 | 3 | 9.46 ms | 267,383 |
+| RISC-V OpenVM General | 33.84 s | 2,271,133 | 1 | 9.69 ms | 267,287 |
+
+rWasm proving changes **165.96 → 144.81 s (1.15x faster)**,
+with **10.50% fewer executed instructions**. Proof segments remain at three.
+Linked native code shrinks **18.16%**, but the padded program table stays at
+**16,777,216 rows**. rWasm still takes **4.28x** the fresh
+RV32 control's proving time. Guest binaries, input and proof configuration are unchanged.
+One sample per row.
+
+[Results, compiler changes, tests and raw evidence](docs/benchmarks/2026-12-16-fluent-stf-compiler-compaction.md)
+
+### Earlier square-root and marshalling rerun
+
+This earlier paired rerun adds constrained square-root hints, aligned crypto word copies
+and fewer guest point copies. These earlier, independently verified compressed proofs
+used the same eight-transaction Fluent Block, M5 Max and eight workers.
 
 | Execution mode | Proving | Executed instructions | Segments | Fresh verification | Proof bytes |
 |---|---:|---:|---:|---:|---:|
