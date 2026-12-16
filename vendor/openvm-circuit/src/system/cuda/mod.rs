@@ -41,10 +41,6 @@ impl SystemChipInventoryGPU {
         hasher_chip: Arc<Poseidon2PeripheryChipGPU>,
         device_ctx: GpuDeviceCtx,
     ) -> Self {
-        assert!(
-            config.fixed_program.is_none(),
-            "fixed-code circuits currently support CPU proving only"
-        );
         let cpu_range_checker = range_checker.cpu_chip.clone().unwrap();
 
         // We create an empty program chip: the program should be loaded later (and can be swapped

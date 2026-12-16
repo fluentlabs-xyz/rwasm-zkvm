@@ -87,7 +87,7 @@ cargo run --release --locked -- verify --no-fuel fixtures/add.wat main 0 artifac
 
 ### Full Fluent blocks
 
-The [Fluent Block comparisons](#full-fluent-block-benchmarks) cover eight direct rWasm contract calls across four execution profiles, including a fixed-code STF circuit experiment with freshly measured General controls. The following table retains the earlier fixture measurements.
+The [Fluent Block comparisons](#full-fluent-block-benchmarks) cover eight direct rWasm contract calls across four execution profiles, with a fresh paired OpenVM rerun after compiler compaction and trace reduction. The following table retains the earlier fixture measurements.
 
 Full core-STF fixtures run transaction recovery, REVM and trie processing, with application frames lowered natively, `_exec` interruptions and root-only `_resume`. On an M5 Max with eight CPU threads, isolated compressed-proof samples were:
 
@@ -469,29 +469,7 @@ profiles, diagnostic source and logs are retained locally under ignored
 
 ## Full Fluent block benchmarks
 
-The latest experiment freezes the STF instruction image into the verification key and
-omits untouched code regions. This specializes instruction fetching; arithmetic, memory,
-crypto and application interpretation retain the existing OpenVM circuits.
-
-| Execution mode | Proving | Key generation | Executed instructions | Segments |
-|---|---:|---:|---:|---:|
-| rWasm OpenVM General | 146.89 s | 1.20 s | 14,914,679 | 3 |
-| rWasm OpenVM Specialized STF (fixed fetch) | 141.19 s | 61.71 s | 14,914,679 | 2 |
-| RISC-V OpenVM General | 33.43 s | 1.18 s | 2,271,133 | 1 |
-
-Three fresh, independently verified compressed proofs of the same eight-transaction
-Fluent Block, M5 Max, eight CPU workers, one sample per row. Guest binaries and raw input
-are unchanged. Fixed-fetch proving is **1.04x faster** than general rWasm and
-takes **4.22x** the RV32 control's proving time. Code preprocessing moves into key
-generation; the [full report](docs/benchmarks/2026-12-16-fluent-stf-fixed-circuits.md) includes setup costs, actual
-code-region usage, validation and source/proof evidence. This mode changes verifier identity.
-The measured cold phase total is **205.46 s** versus **150.53 s** for general rWasm.
-The small single-sample proving reduction does not establish a useful speed advantage;
-this remains an opt-in experiment.
-
-### Earlier compiler-compaction rerun
-
-This earlier paired rerun adds compiler compaction and trace reduction. Both rows are
+The latest paired rerun adds compiler compaction and trace reduction. Both rows are
 fresh, independently verified compressed proofs of the same eight-transaction Fluent Block
 on M5 Max with eight CPU workers. Both General roots interpret applications.
 

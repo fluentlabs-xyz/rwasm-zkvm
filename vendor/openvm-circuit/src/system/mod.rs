@@ -134,7 +134,6 @@ pub struct SystemAirInventory {
     pub program: ProgramAir,
     pub connector: VmConnectorAir,
     pub memory: MemoryAirInventory,
-    pub fixed_program: Option<program::FixedProgram>,
 }
 
 impl SystemAirInventory {
@@ -150,8 +149,7 @@ impl SystemAirInventory {
             memory_bridge,
         } = port;
         let range_bus = memory_bridge.range_bus();
-        let mut program = ProgramAir::new(program_bus);
-        program.identity_only = config.fixed_program.is_some();
+        let program = ProgramAir::new(program_bus);
         let connector = VmConnectorAir::new(
             execution_bus,
             program_bus,
@@ -169,7 +167,6 @@ impl SystemAirInventory {
             program,
             connector,
             memory,
-            fixed_program: config.fixed_program.clone(),
         }
     }
 
@@ -183,17 +180,9 @@ impl SystemAirInventory {
 
     pub fn into_airs<SC: StarkProtocolConfig>(self) -> Vec<AirRefWithColumns<SC>> {
         let mut airs: Vec<AirRefWithColumns<SC>> = Vec::new();
-        let program_bus = self.program.bus;
         airs.push(Arc::new(self.program));
         airs.push(Arc::new(self.connector));
         airs.extend(self.memory.into_airs());
-        if let Some(image) = self.fixed_program {
-            airs.extend(
-                image
-                    .airs(program_bus)
-                    .map(|air| Arc::new(air) as AirRefWithColumns<SC>),
-            );
-        }
         airs
     }
 }
@@ -297,7 +286,6 @@ where
     Val<SC>: VmField,
 {
     pub program_chip: ProgramChip<SC>,
-    fixed_program: Option<program::FixedProgram>,
     pub connector_chip: VmConnectorChip<Val<SC>>,
     /// Contains all memory chips
     pub memory_controller: MemoryController<Val<SC>>,
@@ -334,7 +322,6 @@ where
 
         Self {
             program_chip,
-            fixed_program: config.fixed_program.clone(),
             connector_chip,
             memory_controller,
         }
@@ -369,16 +356,7 @@ where
             touched_memory,
         } = system_records;
 
-        let fixed_contexts = self
-            .fixed_program
-            .as_ref()
-            .map(|image| image.contexts::<SC>(&filtered_exec_frequencies))
-            .unwrap_or_default();
-        self.program_chip.filtered_exec_frequencies = if self.fixed_program.is_some() {
-            vec![]
-        } else {
-            filtered_exec_frequencies
-        };
+        self.program_chip.filtered_exec_frequencies = filtered_exec_frequencies;
         let program_ctx = self.program_chip.generate_proving_ctx(());
         self.connector_chip.begin(from_state);
         self.connector_chip.end(to_state, exit_code);
@@ -389,7 +367,6 @@ where
         [program_ctx, connector_ctx]
             .into_iter()
             .chain(memory_ctxs)
-            .chain(fixed_contexts)
             .collect()
     }
 

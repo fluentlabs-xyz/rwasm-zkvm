@@ -36,7 +36,6 @@ def sha(path):
 def fingerprint():
     paths = subprocess.check_output(['git', 'ls-files', '--cached', '--others', '--exclude-standard',
                                     'crates/crypto-abi', 'crates/zkvm', 'crates/stf', 'crates/stf-types', 'benchmarks/fluent-stf',
-                                    'vendor/openvm-circuit', 'vendor/openvm-recursion-circuit',
                                     'Cargo.toml', 'Cargo.lock', 'rust-toolchain.toml'], cwd=ROOT, text=True).splitlines()
     hashes = {name: sha(ROOT / name) for name in sorted(set(paths))
               if name.endswith(('.rs', '.toml', '.lock', '.py'))}

@@ -811,18 +811,7 @@ where
         &self,
         program: &Program<Val<E::SC>>,
     ) -> CommittedTraceData<E::PB> {
-        let marker;
-        let committed_program = if let Some(image) = &self.config().as_ref().fixed_program {
-            assert!(
-                image.matches(program),
-                "executable differs from fixed-code verifying-key image"
-            );
-            marker = crate::system::program::FixedProgram::marker();
-            &marker
-        } else {
-            program
-        };
-        let rm_trace = generate_cached_trace(committed_program);
+        let rm_trace = generate_cached_trace(program);
         let cm_trace = ColMajorMatrix::from_row_major(&rm_trace);
         let d_trace = self.engine.device().transport_matrix_to_device(&cm_trace);
         let (commitment, pcs) = self
@@ -866,11 +855,7 @@ where
     where
         Val<E::SC>: PrimeField32,
     {
-        let program_len = if self.config().as_ref().fixed_program.is_some() {
-            2
-        } else {
-            exe.program.num_defined_instructions()
-        };
+        let program_len = exe.program.num_defined_instructions();
 
         let (
             mut constant_trace_heights,

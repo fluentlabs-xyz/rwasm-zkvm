@@ -1,7 +1,7 @@
 [workspace]
 members = ["crates/crypto-abi", "benchmarks/stf-emulation/wasmi/runtime", "crates/zkvm", "crates/cli", "benchmarks/native", "benchmarks/continuations", "benchmarks/stf-emulation/runtime", "benchmarks/stf-emulation/native", "benchmarks/stf-emulation/openvm/host", "benchmarks/stf-emulation/wasm/host", "examples/apps", "examples/nested-exec", "crates/continuation-verifier", "crates/stf-types", "crates/stf", "examples/shared-state", "examples/block"]
 default-members = ["crates/zkvm", "crates/cli"]
-exclude = ["vendor/openvm-recursion-circuit", "benchmarks/fluent-stf/general-wasm-field", "benchmarks/fluent-stf/crypto/wasm-moduli-macros", "benchmarks/fluent-stf/crypto/wasm-sw-macros", "benchmarks/fluent-stf/guest-field", "benchmarks/fluent-stf/general-rv32-field", "benchmarks/fluent-stf/crypto/k256-openvm", "benchmarks/fluent-stf/crypto/k256", "benchmarks/fluent-stf/runtime-general", "artifacts/fluent-stf/general-fluentbase", "benchmarks/fluent-stf/general-rv32", "benchmarks/fluent-stf/general-wasm", "benchmarks/fluent-stf/guest", "benchmarks/fluent-stf/abi", "artifacts/fluent-stf/fluentbase", "benchmarks/fluent-stf/runtime", "benchmarks/fluent-stf/host", "benchmarks/stf-emulation/wasm/program", "benchmarks/stf-emulation/openvm/program", "crates/stf/unified-guest", "benchmarks/stf-emulation/sp1/host", "benchmarks/stf-emulation/sp1/program", "vendor/openvm-circuit", "crates/stf/guest", "examples/apps/guests", "examples/hello-world", "benchmarks/sp1/program", "benchmarks/sp1/host", "benchmarks/sp1-app/host", "benchmarks/sp1-app/program", "benchmarks/openvm-app/program", "benchmarks/powdr-app/program", "benchmarks/fib32/openvm"]
+exclude = ["benchmarks/fluent-stf/general-wasm-field", "benchmarks/fluent-stf/crypto/wasm-moduli-macros", "benchmarks/fluent-stf/crypto/wasm-sw-macros", "benchmarks/fluent-stf/guest-field", "benchmarks/fluent-stf/general-rv32-field", "benchmarks/fluent-stf/crypto/k256-openvm", "benchmarks/fluent-stf/crypto/k256", "benchmarks/fluent-stf/runtime-general", "artifacts/fluent-stf/general-fluentbase", "benchmarks/fluent-stf/general-rv32", "benchmarks/fluent-stf/general-wasm", "benchmarks/fluent-stf/guest", "benchmarks/fluent-stf/abi", "artifacts/fluent-stf/fluentbase", "benchmarks/fluent-stf/runtime", "benchmarks/fluent-stf/host", "benchmarks/stf-emulation/wasm/program", "benchmarks/stf-emulation/openvm/program", "crates/stf/unified-guest", "benchmarks/stf-emulation/sp1/host", "benchmarks/stf-emulation/sp1/program", "vendor/openvm-circuit", "crates/stf/guest", "examples/apps/guests", "examples/hello-world", "benchmarks/sp1/program", "benchmarks/sp1/host", "benchmarks/sp1-app/host", "benchmarks/sp1-app/program", "benchmarks/openvm-app/program", "benchmarks/powdr-app/program", "benchmarks/fib32/openvm"]
 resolver = "2"
 
 [workspace.package]
@@ -85,7 +85,6 @@ debug = "line-tables-only"
 [patch.crates-io]
 rwasm = { git = "https://github.com/fluentlabs-xyz/rwasm.git", rev = "70629413bb4c155945d1010194a24e42c78db7c4" }
 
-# Pinned circuit patches: sparse memory, opt-in fixed-code STF fetch, and optional-AIR recursion.
+# CPU witness-generation patch; AIRs, keys and the default dense profile are unchanged.
 [patch."https://github.com/openvm-org/openvm.git"]
-openvm-recursion-circuit = { path = "vendor/openvm-recursion-circuit" }
 openvm-circuit = { path = "vendor/openvm-circuit" }

@@ -16,7 +16,7 @@ import subprocess
 import time
 import run as common
 
-BACKENDS = ['interruptions', 'rv32', 'interruptions-field', 'rv32-field', 'sp1', 'rwasm', 'rwasm-field', 'rwasm-specialized']
+BACKENDS = ['interruptions', 'rv32', 'interruptions-field', 'rv32-field', 'sp1', 'rwasm', 'rwasm-field']
 CASES = ['empty', 'transfer-10', 'nested-abc', 'rwasm-storage', 'evm-block', 'fluent-block']
 
 
@@ -70,13 +70,13 @@ def main():
     output = args.output.resolve()
     output.mkdir(parents=True, exist_ok=args.resume)
     assets = {}
-    if any(backend in args.backends for backend in ['rv32', 'rv32-field', 'rwasm', 'rwasm-field', 'rwasm-specialized']):
+    if any(backend in args.backends for backend in ['rv32', 'rv32-field', 'rwasm', 'rwasm-field']):
         assets['general-host'] = root / 'target/release/prove-general-stf'
     if 'rv32' in args.backends:
         assets['general-rv32-elf'] = root / 'artifacts/fluent-stf/general-stf.elf'
     if 'rv32-field' in args.backends:
         assets['general-rv32-field-elf'] = root / 'artifacts/fluent-stf/general-stf-field.elf'
-    if any(b in args.backends for b in ['rwasm', 'rwasm-specialized']):
+    if 'rwasm' in args.backends:
         assets['general-wasm'] = root / 'artifacts/fluent-stf/general-stf.wasm'
     if 'rwasm-field' in args.backends:
         assets['general-wasm-field'] = root / 'artifacts/fluent-stf/general-stf-field.wasm'
@@ -110,9 +110,8 @@ def main():
                        'openvm_trace_height': 24,
                        'openvm_parameter_constructor': 'app_params_with_100_bits_security',
                        'algorithm_aligned_openvm_rows': ['rwasm-field', 'rv32-field', 'interruptions-field'],
-                       'full_ecc_openvm_rows': ['rwasm', 'rv32', 'interruptions', 'rwasm-specialized'],
-                       'specialized_stf_rows': ['rwasm-specialized'],
-                       'sqrt_backends': {'rwasm-specialized': 'OpenVM constrained sqrt hints with canonical even roots', 'rwasm': 'OpenVM constrained sqrt hints with canonical even roots', 'rv32': 'OpenVM constrained sqrt hints', 'interruptions': 'OpenVM constrained sqrt hints'},
+                       'full_ecc_openvm_rows': ['rwasm', 'rv32', 'interruptions'],
+                       'sqrt_backends': {'rwasm': 'OpenVM constrained sqrt hints with canonical even roots', 'rv32': 'OpenVM constrained sqrt hints', 'interruptions': 'OpenVM constrained sqrt hints'},
                        'signature_acceleration': {
                            'interruptions-field': 'RustCrypto recovery with OpenVM coordinate-field multiplication',
                            'rv32-field': 'RustCrypto recovery with OpenVM coordinate-field multiplication',
@@ -120,7 +119,6 @@ def main():
                            'rv32': 'OpenVM secp256k1 ECC and coordinate/scalar fields',
                            'rwasm-field': 'OpenVM secp256k1 coordinate-field multiplication via canonical import',
                            'rwasm': 'OpenVM secp256k1 ECC and coordinate/scalar fields via Wasm ABI',
-                           'rwasm-specialized': 'OpenVM secp256k1 ECC and coordinate/scalar fields via Wasm ABI',
                            'sp1': 'existing pinned SP1 crypto patches',
                        },
                        'security_profiles_identical': 'sp1' not in args.backends,

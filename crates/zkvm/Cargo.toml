@@ -39,7 +39,6 @@ wasmparser = { workspace = true }
 wat = { workspace = true }
 
 [dev-dependencies]
-openvm-continuations = { workspace = true }
 openvm-ecc-circuit = { workspace = true }
 openvm-verify-stark-host = { workspace = true }
 openvm-sdk = { workspace = true }

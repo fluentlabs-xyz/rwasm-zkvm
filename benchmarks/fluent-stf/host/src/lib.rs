@@ -1,5 +1,4 @@
 //! Untrusted execution discovery for the full STF proof bridge.
-pub mod app_profile;
 pub mod crypto;
 pub mod link;
 pub mod plan;

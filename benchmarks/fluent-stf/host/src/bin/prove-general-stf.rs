@@ -1,11 +1,8 @@
 //! Full Fluent STF proofs; reconstruction never executes the application or STF in verification.
 use anyhow::{ensure, Result};
-use fluent_openvm_stf_bench::{app_profile, link};
+use fluent_openvm_stf_bench::link;
 use fluent_stf_benchmarks::fixture::Fixture;
-use openvm_circuit::{
-    arch::{SystemConfig, VmCircuitConfig},
-    system::program::FixedProgram,
-};
+use openvm_circuit::arch::SystemConfig;
 use openvm_sdk::{
     config::{AggregationConfig, AppConfig},
     Sdk, StdIn, VmStarkProof,
@@ -27,22 +24,14 @@ fn main() -> Result<()> {
     let args: Vec<_> = env::args().skip(1).collect();
     ensure!(
         args.len() == 4,
-        "usage: prove-general-stf <rv32|rv32-field|rwasm|rwasm-field|rwasm-specialized> <inspect|execute|prove|verify> <fixture-dir> <output-dir>"
+        "usage: prove-general-stf <rv32|rv32-field|rwasm|rwasm-field> <inspect|execute|prove|verify> <fixture-dir> <output-dir>"
     );
     let backend = &args[0];
     ensure!(
-        [
-            "rv32",
-            "rv32-field",
-            "rwasm",
-            "rwasm-field",
-            "rwasm-specialized"
-        ]
-        .contains(&backend.as_str()),
+        ["rv32", "rv32-field", "rwasm", "rwasm-field"].contains(&backend.as_str()),
         "unsupported backend"
     );
     let wasm_backend = backend.starts_with("rwasm");
-    let specialized = backend == "rwasm-specialized";
     let mode = &args[1];
     ensure!(
         ["inspect", "execute", "prove", "verify"].contains(&mode.as_str()),
@@ -105,27 +94,9 @@ fn main() -> Result<()> {
         None
     };
     let compilation_ms = compilation.elapsed().as_secs_f64() * 1000.;
-    let preparation = Instant::now();
-    let prepared_wasm = program
-        .as_ref()
-        .map(|p| {
-            p.executable_with_native_crypto(&[], 0)
-                .map(std::sync::Arc::new)
-        })
-        .transpose()?;
-    let specialization = if specialized {
-        Some(cv(FixedProgram::new(
-            &prepared_wasm.as_ref().expect("Wasm executable").program,
-            20,
-        ))?)
-    } else {
-        None
-    };
-    let wasm_preparation_ms = preparation.elapsed().as_secs_f64() * 1000.;
     let mut system =
         SystemConfig::default().with_public_values(if !wasm_backend { 32 } else { 64 });
     system.memory_config.sparse_initial_memory = true;
-    system.fixed_program = specialization.clone();
     let config = SdkVmConfig::builder()
         .system(SdkSystemConfig { config: system })
         .rv32i(Default::default())
@@ -136,9 +107,6 @@ fn main() -> Result<()> {
         .ecc(fluent_openvm_stf_bench::crypto::ecc())
         .build()
         .optimize();
-    let app_air_count =
-        cv(<SdkVmConfig as VmCircuitConfig<openvm_sdk::SC>>::create_airs(&config))?.num_airs();
-    app_profile::validate_air_count(app_air_count)?;
     // The full root plus native images must fit this verifier-selected program policy.
     let sdk = cv(Sdk::builder()
         .app_config(AppConfig::new(
@@ -148,12 +116,12 @@ fn main() -> Result<()> {
         .agg_params(AggregationConfig::default().params)
         .build())?;
     let started = Instant::now();
-    let exe = if let Some(prepared) = prepared_wasm {
-        prepared
+    let exe = if let Some(program) = &program {
+        std::sync::Arc::new(program.executable_with_native_crypto(&[], 0)?)
     } else {
         cv(sdk.convert_to_exe(link::sparse_elf(&code)?.as_slice()))?
     };
-    let preparation_ms = wasm_preparation_ms + started.elapsed().as_secs_f64() * 1000.;
+    let preparation_ms = started.elapsed().as_secs_f64() * 1000.;
     let mut input = StdIn::default();
     if !wasm_backend {
         input.write(&fixture.bytes);
@@ -181,22 +149,7 @@ fn main() -> Result<()> {
         .filter(|entry| entry.is_some())
         .count();
     report["defined_instructions"] = serde_json::json!(defined);
-    report["program_trace_height"] = serde_json::json!(if specialized {
-        2
-    } else {
-        defined.next_power_of_two()
-    });
-    report["fixed_code_specialization"] = specialized.into();
-    report["app_air_count"] = app_air_count.into();
-    if let Some(image) = &specialization {
-        report["fixed_code_regions"] = image.num_regions().into();
-        report["fixed_code_region_size"] = image.region_size().into();
-        report["fixed_code_total_preprocessed_rows"] = (0..image.num_regions())
-            .map(|r| image.region_height(r))
-            .sum::<usize>()
-            .into();
-        report["dense_equivalent_program_trace_height"] = defined.next_power_of_two().into();
-    }
+    report["program_trace_height"] = serde_json::json!(defined.next_power_of_two());
     if mode == "inspect" {
         report["inspection_only"] = true.into();
         report["execution_performed"] = false.into();
@@ -217,7 +170,7 @@ fn main() -> Result<()> {
         report["proof_generated"] = false.into();
     } else {
         let setup = Instant::now();
-        report["app_profile"] = serde_json::to_value(app_profile::validate_vk(&sdk.app_vk().vk)?)?;
+        let _ = sdk.app_vk();
         let _ = sdk.agg_vk();
         report["keygen_ms"] = serde_json::json!(setup.elapsed().as_secs_f64() * 1000.);
         let started = Instant::now();
@@ -263,14 +216,6 @@ fn main() -> Result<()> {
         report["verified"] = true.into();
         report["proof_bytes"] =
             serde_json::json!(fs::metadata(directory.join("native-stf.proof"))?.len());
-    }
-    if mode == "execute" {
-        report["app_profile"] = serde_json::to_value(app_profile::validate_vk(&sdk.app_vk().vk)?)?;
-    }
-    if mode == "prove" {
-        if let Some(image) = &specialization {
-            report["fixed_code_segment_usage"] = serde_json::to_value(image.proved_region_usage())?;
-        }
     }
     fs::write(
         directory.join(format!("{mode}.json")),

@@ -230,20 +230,8 @@ two modes on a quiet machine after building the host and full-ECC Wasm root:
 python3 benchmarks/fluent-stf/run-matrix.py --backends rv32 rwasm --cases fluent-block --witness-format raw --threads 8 --output artifacts/fluent-stf/sqrt-marshalling-rerun
 ```
 
-The [compiler compaction and trace-reduction comparison](../../docs/benchmarks/2026-12-16-fluent-stf-compiler-compaction.md)
+The latest [compiler compaction and trace-reduction comparison](../../docs/benchmarks/2026-12-16-fluent-stf-compiler-compaction.md)
 keeps both guest binaries unchanged and rebuilds only the General host/compiler. It measures
 the same two profiles and block using the command above with a new output directory.
 Compilation-only inspection is available via `prove-general-stf rwasm inspect FIXTURE OUTPUT`;
 inspection does not execute or prove the block. See [compiler invariants](../../docs/architecture/compiler-compaction.md).
-
-## Experimental fixed-code STF circuits
-
-`rwasm-specialized` preprocesses the expected native STF instruction image into fixed
-region AIRs. This changes app/verifier identity. General modes retain their program ROM.
-See [circuit invariants and setup](../../docs/architecture/fixed-stf-circuits.md) and
-[measured results](../../docs/benchmarks/2026-12-16-fluent-stf-fixed-circuits.md). Key generation is reported separately
-because fixed-code preprocessing moves work into setup. After building the host:
-
-```sh
-python3 benchmarks/fluent-stf/run-matrix.py --backends rv32 rwasm rwasm-specialized --cases fluent-block --witness-format raw --threads 8 --output artifacts/fluent-stf/fixed-code-rerun
-```

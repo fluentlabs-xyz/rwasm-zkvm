@@ -47,8 +47,6 @@ pub struct ProgramExecutionCols<T> {
 #[columns_via(ProgramCols<u8>)]
 pub struct ProgramAir {
     pub bus: ProgramBus,
-    #[new(value = "false")]
-    pub identity_only: bool,
 }
 
 impl<F: Field> BaseAirWithPublicValues<F> for ProgramAir {}
@@ -80,9 +78,6 @@ impl<AB: PartitionedAirBuilder + InteractionBuilder> Air<AB> for ProgramAir {
         builder.assert_eq(cached_cols.exec_end, AB::Expr::ONE + builder.is_last_row());
         builder.assert_eq(cached_cols.exec_start, builder.is_first_row());
 
-        if self.identity_only {
-            builder.assert_zero(exec_freq);
-        }
         self.bus.inner.add_key_with_lookups(
             builder,
             cached_row[1..cached_row.len() - 1].iter().copied(),
