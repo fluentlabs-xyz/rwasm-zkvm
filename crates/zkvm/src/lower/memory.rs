@@ -101,6 +101,7 @@ impl Lowerer {
     }
 
     pub(super) fn branch(&mut self, opcode: impl LocalOpcode, lhs: u32, rhs: u32) -> usize {
+        self.flush_steps();
         let at = self.exe.program.len();
         self.emit(Instruction::from_usize(
             opcode.global_opcode(),
@@ -196,6 +197,41 @@ impl Lowerer {
         let aligned = width > 1 && displacement % width == 0;
         let mut done = None;
         let known_alignment = known.map(|a| a.wrapping_add(offset) % width == 0);
+        // Keep the common aligned path as fallthrough after one taken branch.
+        // Only the cold path calls a helper and jumps over the direct access.
+        if self.memory_optimizations
+            && self.batch_steps
+            && width == 4
+            && aligned
+            && known_alignment.is_none()
+        {
+            self.compute_imm(Alu::AND, work, ptr, width - 1)?;
+            let fast = self.branch(Branch::BEQ, work, 0);
+            self.call_memory_slow_path(
+                width,
+                signed,
+                store,
+                value,
+                ptr,
+                work,
+                result,
+                displacement,
+            )?;
+            let done = self.branch(Branch::BEQ, 0, 0);
+            self.patch_branch(fast, self.exe.program.len())?;
+            self.memory_instruction(
+                if store { Mem::STOREW } else { Mem::LOADW },
+                if store { value } else { result },
+                ptr,
+                displacement,
+            );
+            self.patch_branch(done, self.exe.program.len())?;
+            if !store {
+                self.push(result)?;
+            }
+            self.checked_addresses.insert(address, required);
+            return Ok(());
+        }
         if aligned && known_alignment != Some(false) {
             let unaligned = if known_alignment == Some(true) {
                 None
@@ -228,29 +264,19 @@ impl Lowerer {
                 return Ok(());
             }
         }
-        if store {
-            // The entire range was checked above, so a trapping store never writes a prefix.
-            self.memory_instruction(Mem::STOREB, value, ptr, displacement);
-            for i in 1..width {
-                self.compute_imm(Shift::SRL, work, value, i * 8)?;
-                self.memory_instruction(Mem::STOREB, work, ptr, displacement + i);
-            }
-        } else if width == 1 {
-            let direct = if signed { Mem::LOADB } else { Mem::LOADBU };
-            self.memory_instruction(direct, result, ptr, displacement);
+        if self.memory_optimizations && self.batch_steps && width == 4 {
+            self.call_memory_slow_path(
+                width,
+                signed,
+                store,
+                value,
+                ptr,
+                work,
+                result,
+                displacement,
+            )?;
         } else {
-            self.memory_instruction(Mem::LOADBU, result, ptr, displacement);
-            for i in 1..width {
-                // The most significant byte of a signed access carries the sign.
-                let byte = if signed && i == width - 1 {
-                    Mem::LOADB
-                } else {
-                    Mem::LOADBU
-                };
-                self.memory_instruction(byte, work, ptr, displacement + i);
-                self.compute_imm(Shift::SLL, work, work, i * 8)?;
-                self.compute(Alu::OR, result, result, work);
-            }
+            self.inline_memory_bytes(width, signed, store, value, ptr, work, result, displacement)?;
         }
         if let Some(done) = done {
             self.patch_branch(done, self.exe.program.len())?;

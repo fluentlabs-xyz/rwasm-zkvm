@@ -10,7 +10,8 @@ pub const DEFAULT_CODE_LEN: u32 = 65536;
 pub const MAX_MEMORY_PAGES: u32 = 4096;
 pub const DEFAULT_MEMORY_PAGES: u32 = 1024;
 /// Largest selectable execution budget. The proved step counter is a signed 32-bit word that is
-/// decremented once per canonical instruction and checked at every control transfer.
+/// charged for every canonical instruction (in exact batches where possible) and checked
+/// at every canonical control transfer and before publishing an outcome.
 pub const MAX_EXECUTION_STEPS: u32 = i32::MAX as u32;
 /// Default execution budget in canonical instructions. This is a service bound on prover work,
 /// not a canonical limit: canonical execution is bounded by fuel, and one unit of fuel can cover

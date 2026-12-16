@@ -18,6 +18,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::{program::MAX_STACK_SLOTS, ResourceLimits, RwasmProgram};
 
+mod compact;
 pub(crate) mod general;
 pub(crate) mod integer;
 pub(crate) mod memory;
@@ -131,6 +132,10 @@ struct Lowerer {
     checked_addresses: BTreeMap<u32, u64>,
     minimum_memory: u64,
     memory_optimizations: bool,
+    batch_steps: bool,
+    pending_steps: u32,
+    memory_slow_paths: BTreeMap<compact::MemorySlowPath, Vec<usize>>,
+    memory_island_start: usize,
 }
 
 /// Relocatable app lowering for one shared native execution. The two reserved registers
@@ -553,6 +558,10 @@ fn lower_static(program: &RwasmProgram, inputs: &[u32], fuel_limit: u64) -> Resu
         checked_addresses: BTreeMap::new(),
         minimum_memory: program.memory.as_ref().map_or(0, |m| m.len()) as u64,
         memory_optimizations: program.options.optimize_memory,
+        batch_steps: false,
+        pending_steps: 0,
+        memory_slow_paths: BTreeMap::new(),
+        memory_island_start: 0,
     };
     // Initial-memory commitment binds the canonical code identity and the entire invocation,
     // including unused inputs. The verifier reconstructs this memory and the lowered program.
@@ -675,6 +684,7 @@ fn lower_static(program: &RwasmProgram, inputs: &[u32], fuel_limit: u64) -> Resu
         }
         lowerer.finish(0, Some(exit.trap), exit.consumed)?;
     }
+    lowerer.emit_memory_slow_paths()?;
     lowerer.check_capacity()?;
     let stats = LoweringStats {
         register_ir_nodes: 0,

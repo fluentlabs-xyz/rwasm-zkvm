@@ -24,7 +24,7 @@ fn main() -> Result<()> {
     let args: Vec<_> = env::args().skip(1).collect();
     ensure!(
         args.len() == 4,
-        "usage: prove-general-stf <rv32|rv32-field|rwasm|rwasm-field> <execute|prove|verify> <fixture-dir> <output-dir>"
+        "usage: prove-general-stf <rv32|rv32-field|rwasm|rwasm-field> <inspect|execute|prove|verify> <fixture-dir> <output-dir>"
     );
     let backend = &args[0];
     ensure!(
@@ -34,7 +34,7 @@ fn main() -> Result<()> {
     let wasm_backend = backend.starts_with("rwasm");
     let mode = &args[1];
     ensure!(
-        ["execute", "prove", "verify"].contains(&mode.as_str()),
+        ["inspect", "execute", "prove", "verify"].contains(&mode.as_str()),
         "unknown mode"
     );
     let directory = PathBuf::from(&args[3]);
@@ -142,7 +142,19 @@ fn main() -> Result<()> {
     .into();
     report["openvm_trace_height"] = fluent_openvm_stf_bench::crypto::TRACE_HEIGHT.into();
 
-    if mode == "execute" {
+    let defined = exe
+        .program
+        .instructions_and_debug_infos
+        .iter()
+        .filter(|entry| entry.is_some())
+        .count();
+    report["defined_instructions"] = serde_json::json!(defined);
+    report["program_trace_height"] = serde_json::json!(defined.next_power_of_two());
+    if mode == "inspect" {
+        report["inspection_only"] = true.into();
+        report["execution_performed"] = false.into();
+        report["proof_generated"] = false.into();
+    } else if mode == "execute" {
         let started = Instant::now();
         let (values, segments) = cv(sdk.execute_metered(exe, input))?;
         ensure!(

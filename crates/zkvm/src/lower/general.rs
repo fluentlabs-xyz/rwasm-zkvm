@@ -282,6 +282,7 @@ impl General {
         }
     }
     fn jalr(&mut self, address: u32) {
+        self.l.flush_steps();
         self.l.emit(Instruction::from_usize(
             Rv32JalrOpcode::JALR.global_opcode(),
             [0, address as usize, 0, 1],
@@ -704,6 +705,10 @@ fn lower_configured(
             checked_addresses: BTreeMap::new(),
             minimum_memory: 0,
             memory_optimizations: program.options.optimize_memory,
+            batch_steps: program.options.optimize_memory,
+            pending_steps: 0,
+            memory_slow_paths: BTreeMap::new(),
+            memory_island_start: 0,
         },
         cache: Vec::new(),
         sp_delta: 0,
@@ -866,11 +871,18 @@ fn lower_configured(
         if initial.is_some() && pc < program.module.source_pc as usize {
             continue;
         }
+        g.l.memory_island(matches!(opcode, Opcode::Call(_) | Opcode::ReturnCall(_)))?;
         g.l.stack.clear();
         g.l.scratch.clear();
         let ir_node = g.ir_plan.nodes[pc]
             .as_ref()
             .map(|n| (n.region, n.height, n.entry, n.low, n.high));
+        // Fallthrough pays the previous block; transfers already paid before
+        // branching and enter after this flush. IR nodes inside one block can
+        // share a charge just like the ordinary stack cache.
+        if leaders[pc] || !cache::simple(opcode) || ir_node.is_some_and(|n| n.2) {
+            g.l.flush_steps();
+        }
         if ir_node.is_some() || leaders[pc] || !cache::simple(opcode) {
             g.flush_cache()?;
         }
@@ -898,9 +910,12 @@ fn lower_configured(
         g.cache_enabled =
             ir_node.is_some() || (program.options.stack_cache && cache::simple(opcode));
         g.l.check_capacity()?;
-        // One step per canonical instruction. The counter may run below zero until the next
-        // control transfer or outcome, which is at most one pass over the code away.
-        g.imm(Alu::SUB, STEPS, STEPS, 1)?;
+        // Defer only through linear, cached code. Every native branch flushes
+        // the executed prefix, including trap edges and shared helper calls.
+        g.l.count_step();
+        if !cache::simple(opcode) {
+            g.l.flush_steps();
+        }
         if transfers_control(opcode) {
             g.check_budget();
         }
@@ -931,12 +946,32 @@ fn lower_configured(
             Opcode::BrTable(targets) => {
                 let index = g.pop()?;
                 ensure!(targets > 0, "invalid empty branch table");
-                for i in 0..targets - 1 {
-                    let value = g.tmp(Some(i))?;
-                    g.jump_if(Branch::BEQ, index, value, pc + 2 * i as usize + 1);
-                    g.l.scratch.pop();
+                ensure!(
+                    pc.checked_add(2 * targets as usize)
+                        .is_some_and(|end| end <= program.module.code_section.len()),
+                    "branch table exceeds canonical code"
+                );
+                if program.options.optimize_memory && targets >= 8 {
+                    // Clamp unsigned indices to the default entry. Only the
+                    // compiler-owned PC table supplies destinations to JALR.
+                    let last = g.tmp(Some(targets - 1))?;
+                    let selected = g.l.branch(BranchLt::BLTU, index, last);
+                    g.op(Alu::ADD, index, last, 0);
+                    g.l.patch_branch(selected, g.l.exe.program.len())?;
+                    g.imm(Shift::SLL, index, index, 3)?;
+                    let base = g.tmp(Some(g.layout.pcs.base + (pc as u32 + 1) * 4))?;
+                    g.op(Alu::ADD, index, index, base);
+                    let address = g.tmp(None)?;
+                    g.load(address, index);
+                    g.jalr(address);
+                } else {
+                    for i in 0..targets - 1 {
+                        let value = g.tmp(Some(i))?;
+                        g.jump_if(Branch::BEQ, index, value, pc + 2 * i as usize + 1);
+                        g.l.scratch.pop();
+                    }
+                    g.jump(pc + 2 * (targets - 1) as usize + 1);
                 }
-                g.jump(pc + 2 * (targets - 1) as usize + 1);
             }
             Opcode::ReturnCallInternal(target) => g.jump(target as usize),
             Opcode::CallInternal(target) => {
@@ -988,7 +1023,10 @@ fn lower_configured(
                 }
             }
             Opcode::BulkDrop(n) => {
-                if g.ir_active.is_some() {
+                if g.cache_enabled {
+                    if (i64::from(g.sp_delta) - i64::from(n)).unsigned_abs() > STACK_SLOTS as u64 {
+                        g.flush_cache()?;
+                    }
                     g.cached_drop(n);
                 } else {
                     g.imm(
@@ -1106,6 +1144,7 @@ fn lower_configured(
     }
     g.flush_cache()?;
     g.cache_enabled = false;
+    g.l.flush_steps();
     let initialized = g.l.exe.program.len();
     if let Some(at) = enter {
         g.l.patch_branch(at, initialized)?;
@@ -1130,6 +1169,7 @@ fn lower_configured(
         g.l.patch_branch(at, success)?;
     }
     g.finish(None)?;
+    g.l.memory_island(true)?;
     // finish can add stack-shape traps, so collect exits only after constructing success.
     let exits = std::mem::take(&mut g.l.exits);
     let mut trap_targets = BTreeMap::new();
@@ -1196,6 +1236,20 @@ fn lower_configured(
             }
         }))
         .map(|pc| pc as usize)
+        .chain(
+            program
+                .module
+                .code_section
+                .iter()
+                .enumerate()
+                .flat_map(|(pc, op)| {
+                    let count = match op {
+                        Opcode::BrTable(n) if *n >= 8 => *n as usize,
+                        _ => 0,
+                    };
+                    (0..count).map(move |i| pc + 2 * i + 1)
+                }),
+        )
         .collect();
     for (pc, at) in g
         .pcs
@@ -1213,6 +1267,8 @@ fn lower_configured(
                 .insert((2, g.layout.pcs.base + pc as u32 * 4 + i as u32), byte);
         }
     }
+    g.l.check_capacity()?;
+    g.l.emit_memory_slow_paths()?;
     g.l.check_capacity()?;
     let stats = LoweringStats {
         register_ir_nodes: g.ir_plan.nodes.iter().filter(|n| n.is_some()).count(),

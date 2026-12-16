@@ -13,13 +13,16 @@ pub(super) fn simple(op: Opcode) -> bool {
     matches!(
         op,
         Opcode::I32Const(_)
+            | Opcode::GlobalGet(_)
+            | Opcode::GlobalSet(_)
             | Opcode::RefFunc(_)
             | Opcode::LocalGet(_)
             | Opcode::LocalSet(_)
             | Opcode::LocalTee(_)
             | Opcode::Drop
             | Opcode::ConsumeFuel(_)
-    ) || integer::supported(op)
+    ) || matches!(op, Opcode::BulkDrop(n) if n <= STACK_SLOTS as u32)
+        || integer::supported(op)
         || memory::supported(op)
 }
 
@@ -45,6 +48,11 @@ pub(super) fn leaders(program: &RwasmProgram) -> Vec<bool> {
             | Opcode::ReturnCallInternal(target)
             | Opcode::RefFunc(target) => mark(target as usize),
             Opcode::SignatureCheck(_) => mark(pc),
+            Opcode::BrTable(n) => {
+                for i in 0..n {
+                    mark(pc + 2 * i as usize + 1);
+                }
+            }
             Opcode::TableInit(_) | Opcode::CallIndirect(_) | Opcode::ReturnCallIndirect(_) => {
                 mark(pc + 2)
             }
