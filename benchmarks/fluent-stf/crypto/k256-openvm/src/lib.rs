@@ -112,3 +112,6 @@ impl core::ops::Mul for FieldElement {
         Self(self.0 * rhs.0)
     }
 }
+
+#[cfg(target_arch = "wasm32")]
+mod wasm;

@@ -35,6 +35,7 @@ pub struct RwasmProgram {
     pub(crate) result_count: usize,
     pub(crate) system_runtime: bool,
     pub(crate) admitted: bool,
+    pub(crate) native_crypto_imports: bool,
 }
 
 pub(crate) fn compilation_config(entrypoint: &str, limits: ResourceLimits) -> CompilationConfig {
@@ -134,6 +135,7 @@ impl RwasmProgram {
             result_count: 0,
             system_runtime: false,
             admitted: true,
+            native_crypto_imports: false,
         })
     }
 
@@ -210,10 +212,12 @@ impl RwasmProgram {
         Ok(crate::lower::general::lower_with_native_keccak(self, inputs, fuel_limit)?.exe)
     }
 
-    /// Build a Fluent ABI executable with constrained Keccak and secp256k1 base-field
-    /// multiplication. Configure modular index zero as secp256k1's coordinate modulus.
-    /// Other moduli and noncanonical operands retain their general arithmetic path.
-    /// Verification must derive the same executable from the approved invocation.
+    /// Build a Fluent ABI executable with constrained Keccak and coordinate-field multiplication.
+    /// Programs compiled with `compile_fluent_with_native_crypto` additionally use the explicit
+    /// p/n modular ABI and native secp256k1 point operations. That profile requires coordinate
+    /// modulus index 0, scalar modulus index 1 and the secp256k1 ECC circuit. Ordinary programs
+    /// retain the previous multiplication-only behavior, including general modulus fallback.
+    /// Verification must reconstruct the same executable from the approved invocation.
     pub fn executable_with_native_crypto(
         &self,
         inputs: &[u32],
@@ -268,6 +272,29 @@ impl RwasmProgram {
             options,
             None,
             false,
+            false,
+        )
+    }
+
+    /// Compile the explicit proof-target modular ABI in addition to the chain ABI.
+    /// Execution must use executable_with_native_crypto; ordinary constructors reject it.
+    pub fn compile_fluent_with_native_crypto(
+        wasm: &[u8],
+        entrypoint: &str,
+        context: crate::FluentContext,
+        limits: ResourceLimits,
+        options: CompilerOptions,
+    ) -> Result<Self> {
+        context.validate()?;
+        Self::compile_inner(
+            wasm,
+            entrypoint,
+            limits,
+            Some(context),
+            options,
+            None,
+            false,
+            true,
         )
     }
 
@@ -279,6 +306,7 @@ impl RwasmProgram {
             self.options,
             self.exec.is_some(),
             self.continuations,
+            self.native_crypto_imports,
         )
     }
 
@@ -289,15 +317,17 @@ impl RwasmProgram {
         options: CompilerOptions,
         exec: bool,
         continuations: bool,
+        native_crypto_imports: bool,
     ) -> CompilationConfig {
         if !fluent {
             return compilation_config(entrypoint, limits).with_consume_fuel(options.fuel_metering);
         }
         CompilationConfig::default()
             .with_entrypoint_name(entrypoint.into())
-            .with_import_linker(crate::syscall::import_linker_for_profile(
+            .with_import_linker(crate::syscall::import_linker_with_crypto(
                 exec,
                 continuations,
+                native_crypto_imports,
             ))
             .with_consume_fuel(options.fuel_metering)
             .with_builtins_consume_fuel(options.fuel_metering)
@@ -324,9 +354,10 @@ impl RwasmProgram {
         limits: ResourceLimits,
         options: CompilerOptions,
     ) -> Result<Self> {
-        Self::compile_inner(wasm, entrypoint, limits, None, options, None, false)
+        Self::compile_inner(wasm, entrypoint, limits, None, options, None, false, false)
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn compile_inner(
         wasm: &[u8],
         entrypoint: &str,
@@ -335,6 +366,7 @@ impl RwasmProgram {
         options: CompilerOptions,
         exec: Option<Vec<crate::exec::Call>>,
         continuations: bool,
+        native_crypto_imports: bool,
     ) -> Result<Self> {
         limits.validate()?;
         ensure!(
@@ -350,6 +382,7 @@ impl RwasmProgram {
                 options,
                 exec.is_some(),
                 continuations,
+                native_crypto_imports,
             ),
             wasm,
         )
@@ -396,9 +429,10 @@ impl RwasmProgram {
                         let wasmparser::TypeRef::Func(ty) = import.ty else {
                             bail!("only allowlisted function imports are supported");
                         };
-                        let linker = crate::syscall::import_linker_for_profile(
+                        let linker = crate::syscall::import_linker_with_crypto(
                             exec.is_some(),
                             continuations,
+                            native_crypto_imports,
                         );
                         ensure!(
                             linker
@@ -540,7 +574,7 @@ impl RwasmProgram {
             ensure!(
                 supported(*opcode)
                     || (fluent.is_some()
-                        && matches!(opcode, Opcode::Call(id) | Opcode::ReturnCall(id) if crate::syscall::import_linker_for_profile(exec.is_some(),continuations).resolve_by_func_idx(*id).is_some())),
+                        && matches!(opcode, Opcode::Call(id) | Opcode::ReturnCall(id) if crate::syscall::import_linker_with_crypto(exec.is_some(),continuations,native_crypto_imports).resolve_by_func_idx(*id).is_some())),
                 "unsupported rWasm opcode at pc {pc}: {opcode:?}"
             );
             ensure!(
@@ -573,6 +607,9 @@ impl RwasmProgram {
         let mut hash = Sha256::new();
         hash.update(b"rwasm-openvm/code/v4\0");
         hash.update(options.identity());
+        if native_crypto_imports {
+            hash.update(b"rwasm_openvm_crypto_v1\0");
+        }
         if fluent.is_some() {
             hash.update(crate::syscall::ABI);
             if exec.is_some() {
@@ -605,6 +642,7 @@ impl RwasmProgram {
             result_count: signature.results().len(),
             system_runtime: false,
             admitted: false,
+            native_crypto_imports,
             fluent,
             exec,
             continuations,
@@ -630,6 +668,7 @@ impl RwasmProgram {
             CompilerOptions::default(),
             Some(calls),
             continuations,
+            false,
         )
     }
 

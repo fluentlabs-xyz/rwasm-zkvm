@@ -7737,6 +7737,7 @@ dependencies = [
  "openvm-algebra-transpiler",
  "openvm-circuit",
  "openvm-cpu-backend",
+ "openvm-ecc-transpiler",
  "openvm-instructions",
  "openvm-keccak256-circuit",
  "openvm-keccak256-transpiler",
@@ -7747,6 +7748,7 @@ dependencies = [
  "p256",
  "postcard",
  "rwasm",
+ "rwasm-openvm-crypto-abi",
  "serde",
  "serde_json",
  "sha2",
@@ -7755,6 +7757,10 @@ dependencies = [
  "wasmparser 0.248.0",
  "wat",
 ]
+
+[[package]]
+name = "rwasm-openvm-crypto-abi"
+version = "0.1.0"
 
 [[package]]
 name = "rwasm-stf"

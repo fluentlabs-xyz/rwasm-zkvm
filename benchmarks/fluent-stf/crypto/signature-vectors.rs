@@ -12,6 +12,14 @@ pub fn check(bytes: &[u8]) -> [u8; 32] {
     assert_ne!(bool::from(root.is_odd()), bool::from(negative.is_odd()));
     let zero = k256::Scalar::from_repr([0u8; 32].into()).unwrap();
     assert!(bool::from(zero.invert().is_none()));
+    // Both coordinate and scalar square-root backends are part of the Wasm port.
+    use k256::elliptic_curve::ff::Field;
+    let scalar = k256::Scalar::from_repr(four.into()).unwrap();
+    let root = Field::sqrt(&scalar).unwrap();
+    assert_eq!(root * root, scalar);
+    assert_eq!(Field::sqrt(&zero).unwrap(), zero);
+    let non_qr = k256::Scalar::from(5u64);
+    assert!(bool::from(Field::sqrt(&non_qr).is_none()));
     type Case = ([u8; 32], Vec<u8>, u8, Option<Vec<u8>>);
     let cases: Vec<Case> = bincode::deserialize(bytes).unwrap();
     assert!(cases.len() <= 128);

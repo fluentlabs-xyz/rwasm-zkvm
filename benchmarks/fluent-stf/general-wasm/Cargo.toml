@@ -32,7 +32,7 @@ panic = "abort"
 debug = 1
 
 [patch.crates-io]
-k256 = { path = "../crypto/k256" }
+k256 = { path = "../crypto/k256-openvm" }
 ahash = { path = "../crypto/ahash" }
 keccak_01 = { package = "keccak", path = "../crypto/keccak-v1" }
 keccak_02 = { package = "keccak", path = "../crypto/keccak-v2" }
@@ -63,3 +63,7 @@ path = "../../../artifacts/fluent-stf/general-fluentbase/crates/runtime"
 
 [features]
 signature-tests = []
+
+[patch."https://github.com/openvm-org/openvm.git"]
+openvm-algebra-moduli-macros = { path = "../crypto/wasm-moduli-macros" }
+openvm-ecc-sw-macros = { path = "../crypto/wasm-sw-macros" }

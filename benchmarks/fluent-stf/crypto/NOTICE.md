@@ -19,7 +19,7 @@ MIT OR Apache-2.0). The standalone manifest expands upstream workspace dependenc
 Compatibility additions are confined to `src/lib.rs` (FieldBytes and FieldElement facade
 used by the legacy Fluentbase/SP1 precompile helpers) and `src/scalar.rs` (inherent
 zero-safe inversion). The arithmetic, ECDSA recovery, point operations and validation
-remain upstream OpenVM code. Only the isolated RV32 proof guests select this dependency.
+remain upstream OpenVM code. The isolated RV32 guests and the full-ECC Wasm guest select this dependency. The field-only guests retain RustCrypto.
 
 `k256/` retains crates.io RustCrypto k256 0.13.4 and its licenses. Development-only
 bench targets were removed from the manifest. On wasm32, `FieldElement10x26::mul` and
@@ -36,3 +36,33 @@ the general arithmetic implementation. All reads and writes preserve canonical b
 alignment and aliasing semantics. Prover and verifier select the same circuit parameters
 and reconstruct the executable independently. This is primitive arithmetic acceleration;
 no recovered key or signature validity is supplied as an unchecked host result.
+
+
+# Wasm backend for OpenVM k256
+
+`wasm-moduli-macros/` and `wasm-sw-macros/` copy the respective OpenVM macro sources
+at `05f3b73e7294fbb6d38155abafc98f1fe2bcfb73`, with the original MIT and Apache licenses.
+Only the full-ECC Wasm workspace patches these packages. Manifests expand upstream pins.
+Additional wasm32 branches route arithmetic and point operations through
+`k256-openvm/src/wasm.rs`; host and RV32 instruction dispatch remain unchanged.
+The generic OpenVM recovery, point/windowing, parsing and validation logic is reused.
+
+The Wasm modular backend supports only secp256k1 p and n. It uses the separately
+versioned `rwasm_openvm_crypto_v1.modular` ABI from `crates/crypto-abi`, without
+repurposing chain syscall IDs. It normalizes unchecked arithmetic operands and
+constrains canonical inputs/results; equality preserves the original canonicality
+requirement. All source buffers are consumed before destination writes. Ordinary
+compiler constructors reject these imports; the explicit full-crypto compiler profile
+and matching executable constructor bind the capability into the code commitment.
+The verifier reconstructs that same executable rather than trusting a supplied helper.
+
+Wasm square roots use deterministic exponentiation/Tonelli-Shanks over constrained
+modular operations. Native OpenVM ECC instructions accelerate the existing canonical
+`_secp256k1_add` and `_secp256k1_double` imports. The low-level chain ABI's degenerate
+zero-inverse and off-curve formula behavior is preserved by constrained modular
+subtractions; equal-point addition retains its existing malformed-input halt.
+This profile requires both p/n modular circuits and the secp256k1 ECC circuit.
+No signature validity, key or square root is accepted as an unchecked host result.
+
+`general-wasm-field/` is the separately locked previous field-only control, sharing the
+STF source entrypoint with the full-ECC guest. `rwasm-field` selects it in the matrix.

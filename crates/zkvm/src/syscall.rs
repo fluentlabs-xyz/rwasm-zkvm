@@ -11,6 +11,7 @@ use tiny_keccak::{Hasher, Keccak};
 use crate::ExecutionOutcome;
 pub(crate) mod crypto_params;
 pub(crate) mod crypto_reference;
+mod native_crypto;
 
 pub const FLUENTBASE_REVISION: &str = "5f1012a7294f73b5b290e0fa92046e99c00906fe";
 pub(crate) const ABI: &[u8] = b"fluentbase_v1preview/openvm/metered-sdk/fresh-frame/v2\0";
@@ -104,6 +105,27 @@ pub(crate) fn import_linker() -> Arc<ImportLinker> {
     import_linker_for_profile(false, false)
 }
 
+pub(crate) fn import_linker_with_crypto(
+    exec: bool,
+    continuations: bool,
+    enabled: bool,
+) -> Arc<ImportLinker> {
+    let mut linker = (*import_linker_for_profile(exec, continuations)).clone();
+    if enabled {
+        linker.insert_function(
+            rwasm::ImportName::new(
+                rwasm_openvm_crypto_abi::MODULE,
+                rwasm_openvm_crypto_abi::FUNCTION,
+            ),
+            rwasm_openvm_crypto_abi::FUNCTION_ID,
+            Default::default(),
+            &[rwasm::ValType::I32; 5],
+            &[rwasm::ValType::I32],
+        );
+    }
+    Arc::new(linker)
+}
+
 pub(crate) fn import_linker_for_profile(exec: bool, continuations: bool) -> Arc<ImportLinker> {
     let mut linker = ImportLinker::default();
     for (name, entity) in import_linker_v1_preview().iter() {
@@ -141,6 +163,9 @@ pub(crate) fn reference_handler(
     params: &[Value],
     result: &mut [Value],
 ) -> std::result::Result<(), TrapCode> {
+    if index == rwasm_openvm_crypto_abi::FUNCTION_ID {
+        return native_crypto::reference(caller, params, result);
+    }
     use SysFuncIdx::*;
     let p = |i: usize| params[i].i32().unwrap() as u32 as usize;
     let halt = |caller: &mut TypedCaller<'_, ReferenceContext>, code| {
@@ -304,7 +329,11 @@ impl crate::RwasmProgram {
             pending: None,
         };
         let mut executor = rwasm::RwasmStore::new(
-            import_linker_for_profile(self.exec.is_some(), self.continuations),
+            import_linker_with_crypto(
+                self.exec.is_some(),
+                self.continuations,
+                self.native_crypto_imports,
+            ),
             ctx,
             reference_handler,
             self.options.fuel_metering.then_some(fuel_limit),

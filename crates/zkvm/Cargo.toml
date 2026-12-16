@@ -9,6 +9,8 @@ publish.workspace = true
 description = "Native rWasm proving and verification with OpenVM"
 
 [dependencies]
+rwasm-openvm-crypto-abi = { workspace = true }
+openvm-ecc-transpiler = { workspace = true }
 openvm-algebra-transpiler = { workspace = true }
 fluentbase-types = { workspace = true }
 anyhow = { workspace = true }
@@ -37,6 +39,7 @@ wasmparser = { workspace = true }
 wat = { workspace = true }
 
 [dev-dependencies]
+openvm-ecc-circuit = { workspace = true }
 openvm-verify-stark-host = { workspace = true }
 openvm-sdk = { workspace = true }
 openvm-sdk-config = { workspace = true }

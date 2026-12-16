@@ -24,13 +24,14 @@ fn main() -> Result<()> {
     let args: Vec<_> = env::args().skip(1).collect();
     ensure!(
         args.len() == 4,
-        "usage: prove-general-stf <rv32|rwasm> <execute|prove|verify> <fixture-dir> <output-dir>"
+        "usage: prove-general-stf <rv32|rv32-field|rwasm|rwasm-field> <execute|prove|verify> <fixture-dir> <output-dir>"
     );
     let backend = &args[0];
     ensure!(
-        ["rv32", "rv32-field", "rwasm"].contains(&backend.as_str()),
+        ["rv32", "rv32-field", "rwasm", "rwasm-field"].contains(&backend.as_str()),
         "unsupported backend"
     );
+    let wasm_backend = backend.starts_with("rwasm");
     let mode = &args[1];
     ensure!(
         ["execute", "prove", "verify"].contains(&mode.as_str()),
@@ -41,17 +42,19 @@ fn main() -> Result<()> {
     let fixture = Fixture::load(Path::new(&args[2]))?;
     let expected: [u8; 32] = Sha256::digest(fixture.expected.public_values()).into();
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
-    let path = root.join(if backend != "rwasm" {
+    let path = root.join(if !wasm_backend {
         if backend == "rv32-field" {
             "artifacts/fluent-stf/general-stf-field.elf"
         } else {
             "artifacts/fluent-stf/general-stf.elf"
         }
+    } else if backend == "rwasm-field" {
+        "artifacts/fluent-stf/general-stf-field.wasm"
     } else {
         "artifacts/fluent-stf/general-stf.wasm"
     });
     let code = fs::read(path)?;
-    let expected_public = if backend != "rwasm" {
+    let expected_public = if !wasm_backend {
         expected.to_vec()
     } else {
         let mut bytes = vec![0; 64];
@@ -60,7 +63,7 @@ fn main() -> Result<()> {
         bytes
     };
     let compilation = Instant::now();
-    let program = if backend == "rwasm" {
+    let program = if wasm_backend {
         let limits = rwasm_openvm::ResourceLimits {
             max_wasm_bytes: 128 * 1024 * 1024,
             max_compiled_instructions: 1 << 22,
@@ -68,7 +71,12 @@ fn main() -> Result<()> {
             max_memory_pages: 4096,
             max_execution_steps: i32::MAX as u32,
         };
-        Some(rwasm_openvm::RwasmProgram::compile_fluent_with_options(
+        let compile = if backend == "rwasm-field" {
+            rwasm_openvm::RwasmProgram::compile_fluent_with_options
+        } else {
+            rwasm_openvm::RwasmProgram::compile_fluent_with_native_crypto
+        };
+        Some(compile(
             &code,
             "main",
             rwasm_openvm::FluentContext {
@@ -87,7 +95,7 @@ fn main() -> Result<()> {
     };
     let compilation_ms = compilation.elapsed().as_secs_f64() * 1000.;
     let mut system =
-        SystemConfig::default().with_public_values(if backend != "rwasm" { 32 } else { 64 });
+        SystemConfig::default().with_public_values(if !wasm_backend { 32 } else { 64 });
     system.memory_config.sparse_initial_memory = true;
     let config = SdkVmConfig::builder()
         .system(SdkSystemConfig { config: system })
@@ -115,19 +123,21 @@ fn main() -> Result<()> {
     };
     let preparation_ms = started.elapsed().as_secs_f64() * 1000.;
     let mut input = StdIn::default();
-    if backend != "rwasm" {
+    if !wasm_backend {
         input.write(&fixture.bytes);
     }
     let mut report = serde_json::json!({"backend":format!("{}-openvm-general",backend),"scope":"full-core-stf","fixture":fixture.expected.name,"input_sha256":fixture.expected.input_sha256,"guest_sha256":hex::encode(Sha256::digest(&code)),"proof_digest":hex::encode(expected),"compilation_ms":compilation_ms,"preparation_ms":preparation_ms,"linked_instructions":exe.program.len(),"canonical_instructions":program.as_ref().map(|p|p.opcodes().len()),"outer_fuel_metering":false,"inner_fuel_metering":true,"native_root_keccak":true});
 
-    report["signature_acceleration"] = (if backend != "rwasm" {
+    report["signature_acceleration"] = (if !wasm_backend {
         if backend == "rv32-field" {
             "RustCrypto recovery with OpenVM coordinate-field multiplication"
         } else {
             "OpenVM secp256k1 ECC and coordinate/scalar fields"
         }
-    } else {
+    } else if backend == "rwasm-field" {
         "OpenVM secp256k1 coordinate-field multiplication via canonical import"
+    } else {
+        "OpenVM secp256k1 ECC and coordinate/scalar fields via Wasm ABI"
     })
     .into();
     report["openvm_trace_height"] = fluent_openvm_stf_bench::crypto::TRACE_HEIGHT.into();

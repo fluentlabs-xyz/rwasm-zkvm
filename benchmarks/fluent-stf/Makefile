@@ -22,6 +22,7 @@ build-general:
 	../../target/release/build-general-stf
 	../../target/release/build-general-stf --field-signatures
 	python3 build-general-wasm.py
+	python3 build-general-wasm.py --field-signatures
 matrix:
 	python3 run-matrix.py --threads $(THREADS) --output $(OUTPUT) $(MATRIX_ARGS)
 
@@ -31,4 +32,5 @@ signature-tests:
 	../../target/release/build-native-stf --signature-tests
 	../../target/release/build-native-stf --signature-tests --field-signatures
 	python3 build-general-wasm.py --signature-tests
+	python3 build-general-wasm.py --signature-tests --field-signatures
 	RUSTC_WRAPPER= RAYON_NUM_THREADS=$(THREADS) CARGO_TARGET_DIR=$(abspath ../../target) cargo +1.96.0 test --release --locked --offline --manifest-path host/Cargo.toml --test signature_recovery -- --ignored --test-threads=1

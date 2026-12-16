@@ -46,7 +46,7 @@ The public statement is SHA-256 of the existing 128-byte core-STF public prefix.
 
 The root ELF reserves 192 MiB of application arena and 256 bytes of bridge state in BSS, before the root allocator's `_end`. Compiler-derived bounds isolate application memories and private frame data. The loader omits implicit BSS zeroes; file-backed ELF bytes and the heap boundary are preserved. Supported deterministic initializers may be evaluated during authenticated executable construction; insufficient fuel retains the original proved initialization path. This specialization is confined to the admitted-module profile.
 
-Keccak in the Rust root and admitted frames’ `_keccak256`/`_keccak256_permute` imports uses the pinned OpenVM Keccak circuit. Software hashing compiled into the historical genesis runtime’s Wasm is preserved. `crypto/` contains two small upstream RustCrypto permutation crates because dependencies use both SHA3 API generations. Only the proof-target full 24-round permutation dispatch changes; digest encoding, padding and streaming remain upstream. See [the patch record](crypto/NOTICE.md). Default RV32 roots now use the pinned OpenVM ECC-accelerated k256 fork with a small `FieldElement` compatibility facade for `sp1-curves`. Field-only RV32 controls and the Wasm root retain RustCrypto recovery with accelerated coordinate-field multiplication. See [the signature modes](#accelerated-signatures-and-matched-field-controls); earlier reports retain their original software-recovery measurements.
+Keccak in the Rust root and admitted frames’ `_keccak256`/`_keccak256_permute` imports uses the pinned OpenVM Keccak circuit. Software hashing compiled into the historical genesis runtime’s Wasm is preserved. `crypto/` contains two small upstream RustCrypto permutation crates because dependencies use both SHA3 API generations. Only the proof-target full 24-round permutation dispatch changes; digest encoding, padding and streaming remain upstream. See [the patch record](crypto/NOTICE.md). Default RV32 roots now use the pinned OpenVM ECC-accelerated k256 fork with a small `FieldElement` compatibility facade for `sp1-curves`. Field-only controls retain RustCrypto recovery with accelerated coordinate-field multiplication; the default Wasm root now has a full-ECC backend. See [the signature modes](#accelerated-signatures-and-matched-field-controls); earlier reports retain their original software-recovery measurements.
 
 ## Bounds and unsupported cases
 
@@ -186,12 +186,11 @@ one-page contracts in the existing 192 MiB application arena without sharing the
 
 ## Accelerated signatures and matched field controls
 
-All OpenVM full-STF profiles now select trace height 24 and the same secp256k1 coordinate,
-scalar and ECC configuration. `interruptions` and `rv32` use the pinned OpenVM accelerated
-k256 fork. `interruptions-field`, `rv32-field` and `rwasm` retain the RustCrypto recovery
-algorithm and accelerate coordinate-field multiplication only. The field controls let the
-three OpenVM execution architectures use the same signature algorithm and primitive.
-The full-ECC rows separately measure the more specialized RV32 implementation.
+All current OpenVM full-STF profiles select trace height 24 and the same secp256k1 coordinate,
+scalar and ECC configuration. `interruptions`, `rv32` and `rwasm` use the pinned OpenVM k256
+recovery/point algorithms. The Wasm guest has an explicit instruction bridge; the root and
+application interpreter remain Wasm. `interruptions-field`, `rv32-field` and `rwasm-field`
+retain RustCrypto recovery with accelerated coordinate-field multiplication only.
 
 Every row proves the same raw-v1 Fluent Block, includes sender recovery and state/trie work,
 and retains contract fuel/gas accounting. General profiles interpret applications. The
@@ -204,16 +203,19 @@ compiler targets, wrapper ABIs and security profiles differ.
 Build both controls after the regular guests/host:
 
 ```sh
-target/release/build-native-stf --field-signatures
-target/release/build-general-stf --field-signatures
+make -C benchmarks/fluent-stf build build-general
 make -C benchmarks/fluent-stf signature-tests
-python3 benchmarks/fluent-stf/run-matrix.py --backends interruptions rv32 interruptions-field rv32-field sp1 rwasm --cases fluent-block --witness-format raw --threads 8 --sp1-binary /absolute/path/to/stf-sp1-bench --sp1-elf /absolute/path/to/stf.elf --output artifacts/fluent-stf/accelerated-signatures
+python3 benchmarks/fluent-stf/run-matrix.py --backends interruptions rv32 rwasm sp1 interruptions-field rv32-field rwasm-field --cases fluent-block --witness-format raw --threads 8 --sp1-binary /absolute/path/to/stf-sp1-bench --sp1-elf /absolute/path/to/stf.elf --output artifacts/fluent-stf/wasm-full-ecc
 ```
 
-The field controls have separate manifests, lockfiles and ELF artifacts. `crypto/NOTICE.md`
-records the exact guest-only patches. The native modular API constrains the result to the
-canonical field residue before exposing its bytes. Tests reject a deliberately unreduced
-congruent result, preserve generic modulus/bounds/aliasing behavior, compare recovery against
-the software oracle and verify real proofs with freshly derived executable commitments.
+The field controls have separate manifests, lockfiles and guest artifacts. `crypto/NOTICE.md`
+records the exact guest-only patches. The native modular API constrains results to canonical
+residues before exposing bytes. The explicit Wasm modular import is separate from the chain
+ABI and ordinary compiler constructors reject it. Full-ECC compilation requires the matching
+executable/circuit profile. Existing constructors and the canonical syscall ABI remain valid.
+See [native crypto configuration](../../docs/guides/native-crypto.md).
 
-[Measured six-mode Fluent Block results and verification evidence](../../docs/benchmarks/2026-12-16-fluent-stf-signature-acceleration.md).
+Tests compare against software recovery, prove the Wasm implementation with independent
+verification, reject unreduced congruent results, and preserve bounds/aliasing and the chain
+curve ABI's degenerate-input behavior. The [earlier six-mode measurement](../../docs/benchmarks/2026-12-16-fluent-stf-signature-acceleration.md)
+predates full-ECC Wasm and records its previous field-only result.

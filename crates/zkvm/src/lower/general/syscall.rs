@@ -84,6 +84,13 @@ impl General {
             program.fluent.is_some(),
             "host calls require Fluentbase ABI"
         );
+        if index == rwasm_openvm_crypto_abi::FUNCTION_ID {
+            ensure!(
+                program.native_crypto_imports && self.native_ecc,
+                "native crypto profile is required"
+            );
+            return self.native_modular_call();
+        }
         let f = self.layout.fluent.clone().unwrap();
         let index = SysFuncIdx::from_repr(index).context("unknown syscall ID")?;
         match index {

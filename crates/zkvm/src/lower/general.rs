@@ -24,6 +24,7 @@ mod bigint;
 mod blake3;
 mod cache;
 mod curves;
+mod ecc;
 mod exec;
 mod fields;
 mod initialization;
@@ -128,6 +129,7 @@ struct General {
     output_always_empty: bool,
     native_keccak: bool,
     native_modular: bool,
+    native_ecc: bool,
     specialize_empty_output: bool,
     fixups: Vec<(usize, usize)>,
     /// `LUI`/`OR` pairs to patch with the native address of a canonical instruction.
@@ -670,6 +672,10 @@ fn lower_configured(
     native_keccak: bool,
     native_modular: bool,
 ) -> Result<LoweredProgram> {
+    ensure!(
+        !program.native_crypto_imports || native_modular,
+        "native crypto imports require executable_with_native_crypto"
+    );
     let mut reserved = RESERVED.to_vec();
     if placement.is_some() {
         ensure!(
@@ -707,6 +713,7 @@ fn lower_configured(
         output_always_empty: program.options.optimize_memory && !program.can_write_output,
         specialize_empty_output: program.options.optimize_memory,
         native_modular,
+        native_ecc: program.native_crypto_imports,
         native_keccak: native_keccak
             || program.continuations
             || (placement.is_some() && program.admitted),
@@ -736,6 +743,9 @@ fn lower_configured(
     )?;
     if native_modular {
         g.setup_secp_modular()?;
+        if g.native_ecc {
+            g.setup_full_crypto()?;
+        }
     }
     g.l.init_word(memory::INITIALIZING, u32::from(initial.is_none()));
     if let Some(image) = &initial {

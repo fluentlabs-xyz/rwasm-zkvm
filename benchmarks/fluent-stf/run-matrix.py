@@ -16,7 +16,7 @@ import subprocess
 import time
 import run as common
 
-BACKENDS = ['interruptions', 'rv32', 'interruptions-field', 'rv32-field', 'sp1', 'rwasm']
+BACKENDS = ['interruptions', 'rv32', 'interruptions-field', 'rv32-field', 'sp1', 'rwasm', 'rwasm-field']
 CASES = ['empty', 'transfer-10', 'nested-abc', 'rwasm-storage', 'evm-block', 'fluent-block']
 
 
@@ -70,7 +70,7 @@ def main():
     output = args.output.resolve()
     output.mkdir(parents=True, exist_ok=args.resume)
     assets = {}
-    if any(backend in args.backends for backend in ['rv32', 'rv32-field', 'rwasm']):
+    if any(backend in args.backends for backend in ['rv32', 'rv32-field', 'rwasm', 'rwasm-field']):
         assets['general-host'] = root / 'target/release/prove-general-stf'
     if 'rv32' in args.backends:
         assets['general-rv32-elf'] = root / 'artifacts/fluent-stf/general-stf.elf'
@@ -78,6 +78,8 @@ def main():
         assets['general-rv32-field-elf'] = root / 'artifacts/fluent-stf/general-stf-field.elf'
     if 'rwasm' in args.backends:
         assets['general-wasm'] = root / 'artifacts/fluent-stf/general-stf.wasm'
+    if 'rwasm-field' in args.backends:
+        assets['general-wasm-field'] = root / 'artifacts/fluent-stf/general-stf-field.wasm'
     if any(b.startswith('interruptions') for b in args.backends):
         assets['native-host'] = root / 'target/release/prove-native-stf'
         assets['native-elf'] = root / 'artifacts/fluent-stf/native-stf.elf'
@@ -107,13 +109,16 @@ def main():
                        'timing_boundary': 'proving call excluding build, discovery, executable preparation, keygen and verification',
                        'openvm_trace_height': 24,
                        'openvm_parameter_constructor': 'app_params_with_100_bits_security',
-                       'algorithm_aligned_openvm_rows': ['rwasm', 'rv32-field', 'interruptions-field'],
+                       'algorithm_aligned_openvm_rows': ['rwasm-field', 'rv32-field', 'interruptions-field'],
+                       'full_ecc_openvm_rows': ['rwasm', 'rv32', 'interruptions'],
+                       'sqrt_backends': {'rwasm': 'deterministic constrained modular exponentiation/Tonelli-Shanks', 'rv32': 'OpenVM constrained sqrt hints', 'interruptions': 'OpenVM constrained sqrt hints'},
                        'signature_acceleration': {
                            'interruptions-field': 'RustCrypto recovery with OpenVM coordinate-field multiplication',
                            'rv32-field': 'RustCrypto recovery with OpenVM coordinate-field multiplication',
                            'interruptions': 'OpenVM secp256k1 ECC and coordinate/scalar fields',
                            'rv32': 'OpenVM secp256k1 ECC and coordinate/scalar fields',
-                           'rwasm': 'OpenVM secp256k1 coordinate-field multiplication via canonical import',
+                           'rwasm-field': 'OpenVM secp256k1 coordinate-field multiplication via canonical import',
+                           'rwasm': 'OpenVM secp256k1 ECC and coordinate/scalar fields via Wasm ABI',
                            'sp1': 'existing pinned SP1 crypto patches',
                        },
                        'security_profiles_identical': False,

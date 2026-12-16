@@ -14,6 +14,9 @@ impl General {
         }
         let first = self.pop()?;
         self.put(c + 700, first)?;
+        if self.native_ecc && matches!(prime, Prime::Secp256k1) && !decompress {
+            return self.native_curve_arithmetic(double);
+        }
         let n = self.math_init(prime)?;
         if decompress {
             self.curve_decompress(prime, n)?;

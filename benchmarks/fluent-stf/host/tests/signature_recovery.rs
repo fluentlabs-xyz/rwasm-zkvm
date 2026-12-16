@@ -57,6 +57,21 @@ fn vectors() -> Result<Vec<Case>> {
     for id in [4, 255] {
         cases.push(case([2; 32], vec![1; 64], id));
     }
+    // Unreduced prehash encodings exercise the Wasm backend's normalization before
+    // scalar division, including the scalar-order boundary and the largest digest.
+    let n =
+        k256::U256::from_be_hex("FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141");
+    use k256::elliptic_curve::bigint::Encoding;
+    for digest in [
+        n.to_be_bytes(),
+        n.wrapping_sub(&k256::U256::ONE).to_be_bytes(),
+        [255; 32],
+    ] {
+        let key = SigningKey::from_bytes((&[17; 32]).into())?;
+        let (sig, id) = key.sign_prehash_recoverable(&digest)?;
+        cases.push(case(digest, sig.to_bytes().to_vec(), id.to_byte()));
+        cases.push(case(digest, sig.to_bytes().to_vec(), id.to_byte() ^ 1));
+    }
     assert!(cases.iter().any(|c| c.2 == 2 && c.3.is_some()));
     assert!(cases.iter().any(|c| c.2 == 3 && c.3.is_some()));
     Ok(cases)
@@ -157,19 +172,37 @@ fn prove_recovery(artifact: &str) -> Result<()> {
 
 #[test]
 #[ignore = "requires build-general-wasm.py --signature-tests"]
-fn wasm_signature_recovery_matches_canonical() -> Result<()> {
+fn wasm_signature_recovery_matches_canonical_and_has_real_proof() -> Result<()> {
+    check_wasm_recovery(false)
+}
+#[test]
+#[ignore = "requires build-general-wasm.py --signature-tests --field-signatures"]
+fn wasm_field_signature_recovery_matches_canonical() -> Result<()> {
+    check_wasm_recovery(true)
+}
+fn check_wasm_recovery(field_only: bool) -> Result<()> {
     use rwasm_openvm::{CompilerOptions, FluentContext, ResourceLimits, RwasmProgram};
     let cases: Vec<_> = vectors()?
         .into_iter()
         .enumerate()
-        .filter(|(i, _)| *i < 9 || (36..44).contains(i) || *i >= 52)
+        .filter(|(i, _)| !field_only || *i < 9 || (36..44).contains(i) || *i >= 52)
         .map(|(_, c)| c)
         .collect();
     let bytes = bincode::serialize(&cases)?;
     let expected: [u8; 32] = Sha256::digest(&bytes).into();
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
-    let wasm = fs::read(root.join("artifacts/fluent-stf/signature-test-stf.wasm"))?;
-    let program = RwasmProgram::compile_fluent_with_options(
+    let artifact = if field_only {
+        "signature-test-field-stf.wasm"
+    } else {
+        "signature-test-stf.wasm"
+    };
+    let wasm = fs::read(root.join("artifacts/fluent-stf").join(artifact))?;
+    let compile = if field_only {
+        RwasmProgram::compile_fluent_with_options
+    } else {
+        RwasmProgram::compile_fluent_with_native_crypto
+    };
+    let program = compile(
         &wasm,
         "main",
         FluentContext {
@@ -201,21 +234,48 @@ fn wasm_signature_recovery_matches_canonical() -> Result<()> {
         .ecc(fluent_openvm_stf_bench::crypto::ecc())
         .build()
         .optimize();
-    let sdk = cv(Sdk::builder()
-        .app_config(AppConfig::new(
-            config,
-            app_params_with_100_bits_security(24),
-        ))
-        .agg_params(AggregationConfig::default().params)
-        .build())?;
-    let (actual, _) = cv(sdk.execute_metered(
-        std::sync::Arc::new(program.executable_with_native_crypto(&[], 0)?),
-        StdIn::default(),
-    ))?;
+    let make_sdk = || {
+        cv(Sdk::builder()
+            .app_config(AppConfig::new(
+                config.clone(),
+                app_params_with_100_bits_security(24),
+            ))
+            .agg_params(AggregationConfig::default().params)
+            .build())
+    };
+    let sdk = make_sdk()?;
+    let exe = std::sync::Arc::new(program.executable_with_native_crypto(&[], 0)?);
+    let (actual, segments) = cv(sdk.execute_metered(exe.clone(), StdIn::default()))?;
+    println!(
+        "Wasm recovery: {} native instructions, {} segments",
+        segments.iter().map(|s| s.num_insns).sum::<u64>(),
+        segments.len()
+    );
     let mut public = vec![0; 64];
     public[28..32].copy_from_slice(&32u32.to_le_bytes());
     public[32..].copy_from_slice(fluentbase_types::keccak256(expected).as_slice());
     assert_eq!(actual, public);
+    if !field_only {
+        let (mut proof, _) = cv(sdk.prove(exe, StdIn::default(), &[]))?;
+        let verifier = make_sdk()?;
+        let expected_exe = std::sync::Arc::new(program.executable_with_native_crypto(&[], 0)?);
+        let baseline = cv(verifier.prover(expected_exe))?.generate_baseline();
+        let vk = VmStarkVerifyingKey {
+            mvk: verifier.agg_vk().as_ref().clone(),
+            baseline,
+        };
+        cv(verify_vm_stark_proof_decoded(&vk, &proof))?;
+        let public: Vec<_> = proof
+            .user_pvs_proof
+            .public_values
+            .iter()
+            .map(|v| v.as_canonical_u32() as u8)
+            .collect();
+        assert_eq!(public, actual);
+        proof.user_pvs_proof.public_values[0] += openvm_stark_sdk::p3_baby_bear::BabyBear::ONE;
+        assert!(verify_vm_stark_proof_decoded(&vk, &proof).is_err());
+        println!("Wasm full-ECC recovery proof independently verified");
+    }
     println!(
         "{} Wasm recovery cases matched the canonical oracle",
         cases.len()

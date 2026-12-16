@@ -3381,6 +3381,7 @@ dependencies = [
  "openvm-algebra-moduli-macros",
  "openvm-ecc-guest",
  "openvm-ecc-sw-macros",
+ "rwasm-openvm-crypto-abi",
  "serde",
 ]
 
@@ -5735,6 +5736,10 @@ checksum = "b7e02e763613bd2fd4effe354cae257a9477e414bf09a83110cbcf92850afe6e"
 dependencies = [
  "wasmparser 0.243.0",
 ]
+
+[[package]]
+name = "rwasm-openvm-crypto-abi"
+version = "0.1.0"
 
 [[package]]
 name = "ryu"
