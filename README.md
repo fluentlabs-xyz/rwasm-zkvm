@@ -87,7 +87,7 @@ cargo run --release --locked -- verify --no-fuel fixtures/add.wat main 0 artifac
 
 ### Full Fluent blocks
 
-The latest [Fluent Block comparison](#full-fluent-block-benchmarks) proves eight direct rWasm contract calls across four execution profiles, including full-ECC and field-only signature controls. The following table retains the earlier fixture measurements.
+The [Fluent Block comparisons](#full-fluent-block-benchmarks) cover eight direct rWasm contract calls across four execution profiles, with a fresh paired OpenVM rerun after square-root and marshalling optimizations. The following table retains the earlier fixture measurements.
 
 Full core-STF fixtures run transaction recovery, REVM and trie processing, with application frames lowered natively, `_exec` interruptions and root-only `_resume`. On an M5 Max with eight CPU threads, isolated compressed-proof samples were:
 
@@ -468,6 +468,25 @@ profiles, diagnostic source and logs are retained locally under ignored
 `artifacts/stf-emulation/interpreter-profile-20261210/`.
 
 ## Full Fluent block benchmarks
+
+The latest paired rerun adds constrained square-root hints, aligned crypto word copies
+and fewer guest point copies. Both rows below are fresh, independently verified compressed
+proofs of the same eight-transaction Fluent Block, on the same M5 Max with eight workers.
+
+| Execution mode | Proving | Executed instructions | Segments | Fresh verification | Proof bytes |
+|---|---:|---:|---:|---:|---:|
+| rWasm OpenVM General | 165.96 s | 16,663,768 | 3 | 9.58 ms | 267,383 |
+| RISC-V OpenVM General | 36.06 s | 2,271,133 | 1 | 10.63 ms | 267,287 |
+
+rWasm improves **256.25 → 165.96 s (1.54x)**, with
+**47.12% fewer instructions** and **4 → 3 segments**.
+It still takes **4.60x** the fresh RV32 control's proving time. Both General modes
+interpret applications; this change adds no application interruptions. One sample per row.
+The larger rWasm program table remains; these counters do not divide proof time by cause.
+
+[Paired results, conditions, tests and raw evidence](docs/benchmarks/2026-12-16-fluent-stf-sqrt-marshalling.md)
+
+### Earlier seven-mode full-ECC matrix
 
 Full-ECC acceleration is now available for the **Wasm/rWasm General root**, with the same
 pinned recovery/point algorithms and OpenVM ECC plus coordinate/scalar arithmetic circuits

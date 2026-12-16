@@ -221,3 +221,11 @@ curve ABI's degenerate-input behavior. The [earlier six-mode measurement](../../
 predates full-ECC Wasm and records its previous field-only result.
 
 [Seven-mode full-ECC Wasm proof measurements](../../docs/benchmarks/2026-12-16-fluent-stf-wasm-ecc.md).
+
+The latest [paired OpenVM General rerun](../../docs/benchmarks/2026-12-16-fluent-stf-sqrt-marshalling.md)
+uses constrained square-root hints and aligned crypto word copies. To compare only these
+two modes on a quiet machine after building the host and full-ECC Wasm root:
+
+```sh
+python3 benchmarks/fluent-stf/run-matrix.py --backends rv32 rwasm --cases fluent-block --witness-format raw --threads 8 --output artifacts/fluent-stf/sqrt-marshalling-rerun
+```
